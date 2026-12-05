@@ -21,6 +21,8 @@ const moduleLoaders = {
   driver_panel: () => import('./admin/DriverDeliveryPanel'),
   kds: () => import('./admin/KitchenDisplaySystem'),
   locations: () => import('./CartLocationsView'),
+  whatsapp: () => import('./admin/WhatsAppChats'),
+  releases: () => import('./admin/AppReleaseManager'),
 };
 const preloadedModules = new Map();
 const preloadModule = (key) => {
@@ -48,6 +50,8 @@ const CustomerCRM = lazyModule('crm');
 const DriverDeliveryPanel = lazyModule('driver_panel');
 const KitchenDisplaySystem = lazyModule('kds');
 const CartLocationsView = lazyModule('locations');
+const WhatsAppChats = lazyModule('whatsapp');
+const AppReleaseManager = lazyModule('releases');
 import './admin/AdminGrowth.css';
 import { readRememberedOperator } from '../utils/rememberedOperator';
 import { sanitizeHTML } from '../utils/security';
@@ -55,6 +59,8 @@ import { triggerDeviceVibration } from '../utils/appAudioNotifications';
 import { orderAttention, formatWait } from '../utils/orderAttention';
 import PushAlertsToggle from './admin/PushAlertsToggle';
 import Icon from './Icon';
+import UpdateBanner from './admin/UpdateBanner';
+import { botChats } from '../utils/botChats';
 
 // eslint-disable-next-line no-unused-vars
 const isValidEmail = (email) => {
@@ -208,6 +214,8 @@ export default function AdminPanel({
 
   // --- Estados de UI ---
   const [activeTab, setActiveTab] = useState('operations');
+  const [waWaiting, setWaWaiting] = useState(0);
+  const [waChat, setWaChat] = useState('');
   // A transition keeps the current module on screen while the next one finishes loading,
   // instead of blanking the panel with a loading message.
   const [isSwitchingTab, startTabTransition] = useTransition();
@@ -506,12 +514,28 @@ export default function AdminPanel({
 
     const role = normalizeText(currentUser.role);
     if (role.includes('vendedor')) return ['orders', 'crm', 'ordertaker', 'inventory', 'surveys', 'table_orders', 'locations'].includes(tabId);
-    if (role.includes('cajero')) return ['orders', 'crm', 'ordertaker', 'finance'].includes(tabId);
+    if (role.includes('cajero')) return ['orders', 'crm', 'ordertaker', 'finance', 'whatsapp'].includes(tabId);
     if (role.includes('cocina')) return ['orders', 'kds'].includes(tabId);
     if (role.includes('repartidor') || role.includes('delivery')) return ['driver_panel', 'orders', 'locations'].includes(tabId);
     if (role.includes('mozo') || role.includes('salon')) return ['table_orders', 'ordertaker'].includes(tabId);
     return false;
   }, [currentUser, staffPermissions]);
+
+  // Customers waiting for a reply on WhatsApp (badge in the sidebar), checked every minute.
+  useEffect(() => {
+    if (!currentUser || !isTabAllowed('whatsapp')) return undefined;
+    let alive = true;
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const state = await botChats('state');
+        if (alive) setWaWaiting(Number(state?.atencion) || 0);
+      } catch { /* bot not connected yet */ }
+    };
+    check();
+    const timer = setInterval(check, 60000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [currentUser, isTabAllowed]);
 
   useEffect(() => {
     if (currentUser && !isTabAllowed(activeTab)) {
@@ -890,6 +914,11 @@ export default function AdminPanel({
         <PushAlertsToggle />
         <nav className="sidebar-menu" aria-label="Secciones del panel">
           {isAdminUser(currentUser) && <button aria-current={navTab === 'operations' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'operations' ? 'active' : ''}`} onClick={() => switchTab('operations')}><Icon name="pulse" />Centro de operaciones</button>}
+          {isTabAllowed('whatsapp') && (
+            <button aria-current={navTab === 'whatsapp' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'whatsapp' ? 'active' : ''}`} onClick={() => switchTab('whatsapp')}>
+              <Icon name="chat" />Chats WhatsApp{waWaiting > 0 && <span className="sidebar-alert" aria-label={`${waWaiting} clientes esperan respuesta`}>{waWaiting}</span>}
+            </button>
+          )}
           {isTabAllowed('driver_panel') && (
             <button aria-current={navTab === 'driver_panel' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'driver_panel' ? 'active' : ''}`} onClick={() => switchTab('driver_panel')}>
               <Icon name="scooter" />Mis Repartos ({orders.filter(o => {
@@ -1014,7 +1043,11 @@ export default function AdminPanel({
             )}
           </section>
         )}
+          <UpdateBanner />
           <Suspense fallback={<div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-light)' }}>Cargando módulo...</div>}>
+        {activeTab === 'whatsapp' && isTabAllowed('whatsapp') && (
+          <WhatsAppChats initialChat={waChat} onAttention={setWaWaiting} onOpenOrder={() => switchTab('orders')} />
+        )}
           {activeTab === 'operations' && isAdminUser(currentUser) && <OperationsCenter orders={orders} salesGoal={salesGoal} shopOpen={shopOpen} onNavigate={switchTab} onUpdateOrderStatus={onUpdateOrderStatus} groups={[
           {key:'flavors',name:'Sabores',items:flavors,update:onUpdateFlavors},
           {key:'bases',name:'Envases',items:bases,update:onUpdateBases},
@@ -1065,6 +1098,7 @@ export default function AdminPanel({
 
         {(activeTab === 'orders' || activeTab === 'surveys') && (
           <OrderManager
+            onOpenWhatsApp={isTabAllowed('whatsapp') ? (wa) => { setWaChat(wa); switchTab('whatsapp'); } : undefined}
             focus={ordersFocus}
             orders={orders}
             onUpdateOrders={onUpdateOrders}
@@ -1277,6 +1311,7 @@ export default function AdminPanel({
             onOpenAnalytics={() => switchTab('analytics')}
           />
         )}
+        {activeTab === 'settings' && isAdminUser(currentUser) && <AppReleaseManager />}
 
         {activeTab === 'stats' && (
           <DashboardView

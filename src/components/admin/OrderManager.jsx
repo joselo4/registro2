@@ -13,6 +13,7 @@ import { sanitizeHTML } from '../../utils/security';
 
 
 export default function OrderManager({
+  onOpenWhatsApp,
   orders,
   onUpdateOrders,
   onUpdateOrderStatus,
@@ -1231,6 +1232,14 @@ export default function OrderManager({
                       <td data-label="Cliente">
                         <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>{order.customer.name}</div>
                         <div style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>{order.customer.address}</div>
+                        {order.source === 'whatsapp' && (
+                          <div className="wa-order-source">
+                            <span className="wa-source-badge">WhatsApp</span>
+                            {onOpenWhatsApp && order.waId && (
+                              <button type="button" className="wa-source-open" onClick={() => onOpenWhatsApp(order.waId)}>Abrir chat</button>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td data-label="Monto y pago">
                         <strong style={{ color: 'var(--primary-color)', fontSize: '0.95rem', display: 'block' }}>

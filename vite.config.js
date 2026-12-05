@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import { readFileSync } from 'node:fs'
 import { onRequestPost as handleAdminAuthUser } from './functions/api/admin-auth-user.js'
 import { onRequestPost as handleR2Upload } from './functions/api/r2-upload.js'
 import { onRequestPost as handleR2Post } from './functions/api/r2.js'
@@ -12,6 +13,9 @@ import { onRequestGet as handleStoreReportGet } from './functions/api/store-repo
 import { onRequestGet as handlePushGet, onRequestPost as handlePushPost } from './functions/api/push.js'
 import { onRequestGet as handleCatalogGet } from './functions/api/catalog.js'
 import { onRequestPost as handleCouponPost } from './functions/api/coupon.js'
+import { onRequestGet as handleBotGet, onRequestPost as handleBotPost } from './functions/api/bot.js'
+import { onRequestGet as handleBotChatsGet, onRequestPost as handleBotChatsPost } from './functions/api/bot-chats.js'
+import { onRequestGet as handleAppReleaseGet, onRequestPost as handleAppReleasePost } from './functions/api/app-release.js'
 
 const apiRoutes = {
   '/api/admin-auth-user': { POST: handleAdminAuthUser },
@@ -26,6 +30,9 @@ const apiRoutes = {
   '/api/push': { GET: handlePushGet, POST: handlePushPost },
   '/api/catalog': { GET: handleCatalogGet },
   '/api/coupon': { POST: handleCouponPost },
+  '/api/bot': { GET: handleBotGet, POST: handleBotPost },
+  '/api/bot-chats': { GET: handleBotChatsGet, POST: handleBotChatsPost },
+  '/api/app-release': { GET: handleAppReleaseGet, POST: handleAppReleasePost },
 }
 
 function localPagesApiPlugin(env) {
@@ -91,7 +98,9 @@ function localPagesApiPlugin(env) {
                 R2_BUCKET_NAME: env.R2_BUCKET_NAME,
                 R2_PUBLIC_URL: env.R2_PUBLIC_URL,
                 GA4_PROPERTY_ID: env.GA4_PROPERTY_ID,
-                GA4_SERVICE_ACCOUNT_JSON: env.GA4_SERVICE_ACCOUNT_JSON
+                GA4_SERVICE_ACCOUNT_JSON: env.GA4_SERVICE_ACCOUNT_JSON,
+                BOT_SECRET: env.BOT_SECRET,
+                BOT_PANEL_URL: env.BOT_PANEL_URL
               }
             })
 
@@ -110,11 +119,42 @@ function localPagesApiPlugin(env) {
   }
 }
 
+// Version stamp: the admin compares it with /version.json to offer "Actualizar"
+// after a deploy, and the Android build knows its own versionCode.
+function buildInfo(env) {
+  const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+  const commit = String(env.CF_PAGES_COMMIT_SHA || process.env.CF_PAGES_COMMIT_SHA || '').slice(0, 7)
+  const date = new Date().toISOString()
+  let android = { code: 0, name: '' }
+  try {
+    const gradle = readFileSync(new URL('./android/app/build.gradle', import.meta.url), 'utf8')
+    android = { code: Number(gradle.match(/versionCode\s+(\d+)/)?.[1]) || 0, name: gradle.match(/versionName\s+"([^"]+)"/)?.[1] || '' }
+  } catch { /* the web build does not need Android */ }
+  return { id: `${pkg.version}-${commit || date.replace(/\D/g, '').slice(0, 14)}`, version: pkg.version, commit, date, android }
+}
+
+function versionFilePlugin(info) {
+  return {
+    name: 'version-file',
+    apply: 'build',
+    generateBundle() {
+      const web = { id: info.id, version: info.version, commit: info.commit, date: info.date }
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(web) })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
+  const info = buildInfo(env)
   return {
-    plugins: [react(), localPagesApiPlugin(env)],
+    plugins: [react(), localPagesApiPlugin(env), versionFilePlugin(info)],
+    define: {
+      __APP_BUILD__: JSON.stringify({ id: info.id, version: info.version, commit: info.commit, date: info.date }),
+      __ANDROID_VERSION_CODE__: JSON.stringify(info.android.code),
+      __ANDROID_VERSION_NAME__: JSON.stringify(info.android.name),
+    },
     build: {
       minify: 'esbuild',
       sourcemap: false,

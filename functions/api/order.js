@@ -15,7 +15,7 @@ import { notifyStaff } from './_pushStore.js';
 // The server announces each new order itself (Telegram and staff phones), so the notice
 // no longer depends on the customer's phone staying online after checkout.
 // A failed notice never fails the order.
-async function announceNewOrder(env, order, waitUntil, client) {
+export async function announceNewOrder(env, order, waitUntil, client) {
   if (!order?.id || order.status === 'Entregado') return;
   const tasks = [];
   const token = String(env.TELEGRAM_BOT_TOKEN || '').trim();

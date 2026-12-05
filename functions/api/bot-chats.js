@@ -1,0 +1,90 @@
+import { fail, getAuthenticatedUser, json, sameOriginRequest, tooManyRequests } from './_security.js';
+import { orderStaffRole } from './_orderAccess.js';
+import { botSecret } from './_botAuth.js';
+
+// The admin panel reads and answers WhatsApp chats through this proxy.
+// Only Administrador and Cajero can use it; the bot secret never reaches the browser.
+export const CHAT_ROLES = ['admin', 'cajero'];
+const WA_RE = /^\d{6,20}$/;
+const MEDIA_RE = /^[\w.-]{1,200}$/;
+
+export function botRequest(op, params, body) {
+  const wa = String(params.get('wa') || '');
+  const needsChat = ['chat', 'send', 'mode', 'attended', 'suggest'].includes(op);
+  if (needsChat && !WA_RE.test(wa)) return null;
+  switch (op) {
+    case 'state': return { method: 'GET', path: '/api/estado' };
+    case 'list': return { method: 'GET', path: `/api/chats?buscar=${encodeURIComponent(String(params.get('q') || '').slice(0, 60))}` };
+    case 'chat': return { method: 'GET', path: `/api/chats/${wa}?ultimos=${Math.min(Math.max(Number(params.get('ultimos')) || 60, 20), 300)}` };
+    case 'templates': return { method: 'GET', path: '/api/plantillas' };
+    case 'send': {
+      const texto = String(body?.texto || '').trim().slice(0, 4000);
+      if (!texto) return null;
+      return { method: 'POST', path: `/api/chats/${wa}/enviar`, body: { texto, id_envio: String(body?.id_envio || '').slice(0, 64) } };
+    }
+    case 'mode': return ['bot', 'humano'].includes(body?.modo) ? { method: 'POST', path: `/api/chats/${wa}/modo`, body: { modo: body.modo } } : null;
+    case 'attended': return { method: 'POST', path: `/api/chats/${wa}/atendido` };
+    case 'suggest': return { method: 'POST', path: `/api/chats/${wa}/ia?tipo=respuesta`, timeout: 70000 };
+    case 'media': {
+      const id = String(params.get('id') || '');
+      return MEDIA_RE.test(id) ? { method: 'GET', path: `/api/media/${id}`, binary: true } : null;
+    }
+    default: return null;
+  }
+}
+
+// /api/estado of the bot has settings details the web does not need.
+const stateView = (data) => ({
+  atencion: Number(data?.atencion) || 0,
+  atencion_motivo: String(data?.atencion_motivo || ''),
+  bot_activo: data?.bot_activo !== false,
+  abierto: data?.abierto === true,
+  version: String(data?.version || ''),
+});
+
+async function handle(context, body) {
+  const { request, env } = context;
+  if (!sameOriginRequest(request)) return fail(403, 'origin', 'Origen no permitido.');
+  const base = String(env.BOT_PANEL_URL || '').trim().replace(/\/+$/, '');
+  if (!base || botSecret(env).length < 32) return fail(503, 'config', 'Falta conectar el bot de WhatsApp (BOT_PANEL_URL y BOT_SECRET en Cloudflare).');
+  if (tooManyRequests(request, 'bot-chats', 240, 60000)) return fail(429, 'limit', 'Demasiadas consultas seguidas. Espera un momento.');
+  const { user, error } = await getAuthenticatedUser(request, env);
+  if (!user) return fail(401, 'auth', error || 'Inicia sesión.');
+  if (!CHAT_ROLES.includes(orderStaffRole(user))) return fail(403, 'auth', 'Tu rol no tiene acceso a los chats de WhatsApp.');
+  const params = new URL(request.url).searchParams;
+  const op = params.get('op');
+  const target = botRequest(op, params, body);
+  if (!target) return fail(400, 'input', 'Solicitud inválida.');
+  const operator = String(user.user_metadata?.name || user.user_metadata?.full_name || user.email || 'Operador').slice(0, 50);
+  let response;
+  try {
+    response = await fetch(base + target.path, {
+      method: target.method,
+      headers: {
+        Authorization: `Bearer ${botSecret(env)}`,
+        'X-Operador': encodeURIComponent(operator),          // headers are ASCII-only; the bot decodes it
+        ...(target.body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: target.body ? JSON.stringify(target.body) : undefined,
+      signal: AbortSignal.timeout(target.timeout || 25000),
+    });
+  } catch {
+    return fail(504, 'bot', 'El bot no respondió. Revisa que esté encendido.');
+  }
+  if (target.binary) {
+    if (!response.ok) return fail(response.status, 'bot', 'No se pudo obtener el archivo.');
+    return new Response(response.body, { headers: { 'Content-Type': response.headers.get('Content-Type') || 'application/octet-stream', 'Cache-Control': 'private, max-age=3600' } });
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) return fail(response.status >= 500 ? 502 : response.status, 'bot', String(data?.detail || 'El bot rechazó la solicitud.'));
+  return json({ ok: true, data: op === 'state' ? stateView(data) : data });
+}
+
+export async function onRequestGet(context) {
+  try { return await handle(context, null); } catch (err) { return json({ ok: false, error: err.message || 'Error inesperado.' }, 500); }
+}
+
+export async function onRequestPost(context) {
+  const body = await context.request.json().catch(() => null);
+  try { return await handle(context, body); } catch (err) { return json({ ok: false, error: err.message || 'Error inesperado.' }, 500); }
+}

@@ -1,0 +1,121 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { onRequestGet as botGet, onRequestPost as botPost, validateBotOrder, buildBotOrder } from '../functions/api/bot.js';
+import { botRequest, CHAT_ROLES } from '../functions/api/bot-chats.js';
+import { isApk, nextReleaseState, withdrawState } from '../functions/api/app-release.js';
+import { sameSecret } from '../functions/api/_botAuth.js';
+import { androidUpdate, newerWebBuild } from '../src/utils/appVersion.js';
+
+const SECRET = 's'.repeat(43);
+const env = { BOT_SECRET: SECRET, BOT_PANEL_URL: 'https://panel.test' };
+
+// Minimal PostgREST stand-in for helados_sync.
+function database(initial = []) {
+  const rows = new Map(initial.map(row => [row.key, structuredClone(row)]));
+  return {
+    rows,
+    from() {
+      let mode = 'read', record, conds = [], limit = Infinity;
+      const q = {
+        select() { return q; },
+        like(key, pattern) { const re = new RegExp(`^${pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*')}$`); conds.push(r => re.test(r[key])); return q; },
+        gte(key, value) { conds.push(r => String(r[key]) >= value); return q; },
+        eq(key, value) { conds.push(r => r[key] === value); return q; },
+        order() { return q; },
+        limit(n) { limit = n; return q; },
+        insert(value) { mode = 'insert'; record = value; return q; },
+        async maybeSingle() { const r = await q.run(); return { data: r.data?.[0] || null, error: r.error }; },
+        then(resolve) { return q.run().then(resolve); },
+        async run() {
+          if (mode === 'insert') {
+            if (rows.has(record.key)) return { error: { code: '23505' } };
+            rows.set(record.key, structuredClone(record));
+            return { data: [structuredClone(record)] };
+          }
+          return { data: [...rows.values()].filter(r => conds.every(c => c(r))).slice(0, limit).map(r => structuredClone(r)) };
+        },
+      };
+      return q;
+    },
+  };
+}
+
+const botOrder = (over = {}) => ({
+  id: 'PED-WA-AB12-7', botId: 7, waId: '51987654321',
+  items: [{ id: 'LITRO', name: 'Litro (Lúcuma, Fresa)', price: 22, quantity: 1 }],
+  total: 22, deliveryFee: 4, grandTotal: 26, date: '2026-12-05T20:00:00Z',
+  customer: { name: 'Ana', phone: '987654321', orderType: 'Delivery', address: 'Jr. Lima 100', paymentMethod: 'Por definir', paymentTiming: 'Al llegar' },
+  ...over,
+});
+const auth = (secret = SECRET) => ({ Authorization: `Bearer ${secret}` });
+
+test('secret comparison is exact', async () => {
+  assert.equal(await sameSecret(SECRET, SECRET), true);
+  assert.equal(await sameSecret(SECRET, `${SECRET}x`), false);
+});
+
+test('WhatsApp orders are validated and enter as Por Corroborar', () => {
+  assert.equal(validateBotOrder(botOrder()), null);
+  assert.match(validateBotOrder(botOrder({ grandTotal: 99 })), /total/);
+  assert.match(validateBotOrder(botOrder({ id: 'PED-123' })), /inválido/);
+  const order = buildBotOrder(botOrder(), '2026-12-05T20:00:01.000Z');
+  assert.equal(order.status, 'Por Corroborar');
+  assert.equal(order.source, 'whatsapp');
+  assert.equal(order.customer.paymentTiming, 'Al llegar');
+  assert.equal(order.grandTotal, 26);
+});
+
+test('the bot creates orders idempotently and reads changes', async () => {
+  const db = database();
+  const make = async () => db;
+  const create = () => botPost({ request: new Request('https://shop.test/api/bot', { method: 'POST', headers: { ...auth(), 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', order: botOrder() }) }), env }, make);
+  const first = await create();
+  assert.equal(first.status, 200);
+  assert.equal((await first.json()).order.id, 'PED-WA-AB12-7');
+  const again = await (await create()).json();
+  assert.equal(again.repeated, true);
+  assert.equal(db.rows.size, 1);
+  const list = await botGet({ request: new Request('https://shop.test/api/bot?action=orders&since=2026-12-01T00:00:00Z', { headers: auth() }), env }, make);
+  const payload = await list.json();
+  assert.deepEqual(payload.orders.map(o => [o.id, o.status, o.paymentVerified]), [['PED-WA-AB12-7', 'Por Corroborar', false]]);
+});
+
+test('without the right secret the bot API refuses everything', async () => {
+  const wrong = await botGet({ request: new Request('https://shop.test/api/bot?action=ping', { headers: auth('x'.repeat(43)) }), env });
+  assert.equal(wrong.status, 401);
+  const unset = await botGet({ request: new Request('https://shop.test/api/bot?action=ping', { headers: auth() }), env: {} });
+  assert.equal(unset.status, 401);
+  const ping = await botGet({ request: new Request('https://shop.test/api/bot?action=ping', { headers: auth() }), env });
+  assert.equal((await ping.json()).chats, true);
+});
+
+test('the chat proxy only maps known operations to chat routes', () => {
+  const p = (o) => new URLSearchParams(o);
+  assert.deepEqual(botRequest('list', p({ q: 'ana' })), { method: 'GET', path: '/api/chats?buscar=ana' });
+  assert.equal(botRequest('send', p({ wa: '51987654321' }), { texto: 'Hola' }).path, '/api/chats/51987654321/enviar');
+  assert.equal(botRequest('send', p({ wa: '../ajustes' }), { texto: 'Hola' }), null);
+  assert.equal(botRequest('mode', p({ wa: '51987654321' }), { modo: 'root' }), null);
+  assert.equal(botRequest('media', p({ id: '../../x' })), null);
+  assert.equal(botRequest('settings', p({})), null);
+  assert.deepEqual(CHAT_ROLES, ['admin', 'cajero']);
+});
+
+test('APK releases keep history and can be withdrawn', () => {
+  const zip = new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...new TextEncoder().encode('....AndroidManifest.xml....classes.dex')]);
+  assert.equal(isApk(zip), true);
+  assert.equal(isApk(new TextEncoder().encode('<html>')), false);
+  let state = nextReleaseState({ current: null, history: [] }, { versionCode: 3, versionName: '1.2' });
+  state = nextReleaseState(state, { versionCode: 4, versionName: '1.3' });
+  assert.equal(state.current.versionCode, 4);
+  state = withdrawState(state, 4);
+  assert.equal(state.current.versionCode, 3);
+  assert.equal(androidUpdate({ versionCode: 4, url: 'https://x/app.apk' }, 3).versionCode, 4);
+  assert.equal(androidUpdate({ versionCode: 3, url: 'https://x/app.apk' }, 3), null);
+});
+
+test('the panel detects a newer web deploy', async () => {
+  const fetcher = async () => new Response(JSON.stringify({ id: '0.0.0-new' }));
+  assert.equal((await newerWebBuild(fetcher, { id: '0.0.0-old' })).id, '0.0.0-new');
+  assert.equal(await newerWebBuild(fetcher, { id: '0.0.0-new' }), null);
+  assert.equal(await newerWebBuild(fetcher, { id: 'dev' }), null);
+});

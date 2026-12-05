@@ -1,0 +1,151 @@
+import { createAdminClient, fail, json } from './_security.js';
+import { isBotRequest } from './_botAuth.js';
+import { announceNewOrder } from './order.js';
+import { money } from '../../src/utils/checkout.js';
+
+// API for the WhatsApp bot (server to server, authenticated with BOT_SECRET):
+//   GET  ?action=ping                  → the bot checks the connection
+//   GET  ?action=orders&since=ISO      → WhatsApp orders changed here since that moment
+//   POST {action:'create', order}      → an order closed by the bot enters as "Por Corroborar"
+// Staff validate and dispatch WhatsApp orders here; the bot tells the customer each change.
+
+export const BOT_ORDER_ID_RE = /^PED-WA-[A-F0-9]{4}-\d{1,9}$/;
+const text = (value, max = 160) => String(value ?? '').trim().slice(0, max);
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+export function validateBotOrder(order) {
+  if (!isObject(order) || JSON.stringify(order).length > 40000) return 'Pedido inválido.';
+  if (!BOT_ORDER_ID_RE.test(String(order.id || ''))) return 'Código de pedido de WhatsApp inválido.';
+  if (!Array.isArray(order.items) || !order.items.length || order.items.length > 40) return 'El pedido no tiene productos.';
+  for (const item of order.items) {
+    const quantity = Number(item?.quantity);
+    const price = Number(item?.price);
+    if (!isObject(item) || !text(item.name) || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) return 'Producto inválido.';
+    if (!Number.isFinite(price) || price < 0 || price > 10000) return 'Precio inválido.';
+  }
+  if (!isObject(order.customer) || !text(order.customer.name, 80) || !text(order.customer.phone, 40)) return 'Faltan los datos del cliente.';
+  if (!['Delivery', 'Llevar'].includes(order.customer.orderType)) return 'Tipo de entrega inválido.';
+  if (order.customer.orderType === 'Delivery' && text(order.customer.address, 200).length < 3) return 'Falta la dirección de entrega.';
+  const subtotal = money(order.items.reduce((sum, item) => sum + money(item.price) * Number(item.quantity), 0));
+  const deliveryFee = Number(order.deliveryFee ?? 0);
+  if (!Number.isFinite(deliveryFee) || deliveryFee < 0 || deliveryFee > 1000) return 'Costo de envío inválido.';
+  if (!Number.isFinite(Number(order.grandTotal)) || Math.abs(Number(order.grandTotal) - money(subtotal + deliveryFee)) > 0.011) {
+    return 'El total no coincide con los productos y el envío.';
+  }
+  return null;
+}
+
+export function buildBotOrder(order, now = new Date().toISOString()) {
+  const c = order.customer;
+  const items = order.items.map(item => ({
+    id: text(item.id, 60) || 'WHATSAPP',
+    type: 'whatsapp',
+    name: text(item.name, 160),
+    price: money(item.price),
+    quantity: Number(item.quantity),
+    ...(Array.isArray(item.flavors) && item.flavors.length ? { flavors: item.flavors.slice(0, 10).map(f => text(f, 40)) } : {}),
+    ...(Array.isArray(item.extras) && item.extras.length ? { extras: item.extras.slice(0, 10).map(f => text(f, 40)) } : {}),
+  }));
+  const total = money(items.reduce((sum, item) => sum + item.price * item.quantity, 0));
+  const deliveryFee = money(order.deliveryFee || 0);
+  return {
+    id: order.id,
+    revision: 1,
+    source: 'whatsapp',
+    waId: text(order.waId, 20).replace(/\D/g, ''),
+    botId: Number(order.botId) || null,
+    customer: {
+      name: text(c.name, 80),
+      phone: text(c.phone, 40),
+      orderType: c.orderType,
+      address: c.orderType === 'Delivery' ? text(c.address, 200) : '',
+      reference: text(c.reference, 200),
+      zone: text(c.zone, 80),
+      paymentMethod: text(c.paymentMethod, 60) || 'Por definir',
+      paymentTiming: 'Al llegar',
+      notes: text(c.notes, 300),
+    },
+    items,
+    total,
+    deliveryFee,
+    discount: 0,
+    grandTotal: money(total + deliveryFee),
+    paymentVerified: false,
+    tablePaid: false,
+    assignedDriver: null,
+    status: 'Por Corroborar',
+    statusHistory: [{ status: 'Por Corroborar', timestamp: now, by: 'whatsapp' }],
+    date: Number.isNaN(Date.parse(order.date)) ? now : new Date(order.date).toISOString(),
+    createdAt: now,
+    updatedAt: now,
+    outOfHours: order.outOfHours === true,
+    urgent: order.urgent === true,
+  };
+}
+
+const sinceParam = (value) => {
+  const date = Date.parse(value || '');
+  const floor = Date.now() - 7 * 86400000;              // never scan more than a week
+  return new Date(Number.isNaN(date) ? Date.now() - 86400000 : Math.max(date, floor)).toISOString();
+};
+
+export async function onRequestGet({ request, env }, makeClient = createAdminClient) {
+  try {
+    if (!await isBotRequest(request, env)) return fail(401, 'auth', 'Clave del bot incorrecta o sin configurar (BOT_SECRET).');
+    const url = new URL(request.url);
+    const action = url.searchParams.get('action');
+    if (action === 'ping') return json({ ok: true, version: env.CF_PAGES_COMMIT_SHA ? String(env.CF_PAGES_COMMIT_SHA).slice(0, 7) : '', chats: Boolean(String(env.BOT_PANEL_URL || '').trim()) });
+    if (action !== 'orders') return fail(400, 'input', 'Acción desconocida.');
+    const client = await makeClient(env);
+    const { data, error } = await client.from('helados_sync')
+      .select('key,value,updated_at')
+      .like('key', 'order_PED-WA-%')
+      .gte('updated_at', sinceParam(url.searchParams.get('since')))
+      .order('updated_at', { ascending: true })
+      .limit(200);
+    if (error) return fail(502, 'read', 'No se pudieron leer los pedidos.');
+    const orders = (data || []).filter(row => row.value?.id).map(row => ({
+      id: row.value.id,
+      botId: row.value.botId ?? null,
+      status: row.value.status,
+      paymentVerified: row.value.paymentVerified === true,
+      paymentMethod: row.value.customer?.paymentMethod || '',
+      updatedAt: row.updated_at,
+    }));
+    return json({ ok: true, orders });
+  } catch (err) {
+    return json({ ok: false, error: err.message || 'Error inesperado.' }, 500);
+  }
+}
+
+export async function onRequestPost(context, makeClient = createAdminClient) {
+  const { request, env } = context;
+  const waitUntil = typeof context.waitUntil === 'function' ? context.waitUntil.bind(context) : null;
+  try {
+    if (!await isBotRequest(request, env)) return fail(401, 'auth', 'Clave del bot incorrecta o sin configurar (BOT_SECRET).');
+    let body;
+    try { body = await request.json(); } catch { return fail(400, 'input', 'Solicitud inválida.'); }
+    if (body?.action !== 'create') return fail(400, 'input', 'Acción desconocida.');
+    const problem = validateBotOrder(body.order);
+    if (problem) return fail(400, 'input', problem);
+    const client = await makeClient(env);
+    const key = `order_${body.order.id}`;
+    const { data: existing, error: readError } = await client.from('helados_sync').select('value').eq('key', key).maybeSingle();
+    if (readError) return fail(502, 'read', 'No se pudo validar el pedido.');
+    if (existing?.value) return json({ ok: true, order: existing.value, repeated: true });   // the bot retried
+    const order = buildBotOrder(body.order);
+    const { data: saved, error } = await client.from('helados_sync')
+      .insert({ key, value: order, updated_at: order.updatedAt })
+      .select('value')
+      .maybeSingle();
+    if (error?.code === '23505') {
+      const { data: again } = await client.from('helados_sync').select('value').eq('key', key).maybeSingle();
+      if (again?.value) return json({ ok: true, order: again.value, repeated: true });
+    }
+    if (error || !saved?.value) return fail(502, 'write', 'No se pudo guardar el pedido de WhatsApp.');
+    await announceNewOrder(env, saved.value, waitUntil, client);
+    return json({ ok: true, order: saved.value });
+  } catch (err) {
+    return json({ ok: false, error: err.message || 'Error inesperado.' }, 500);
+  }
+}

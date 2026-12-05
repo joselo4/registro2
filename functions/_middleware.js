@@ -41,7 +41,10 @@ export async function onRequest(context) {
       '/api/store-report',
       '/api/push',
       '/api/catalog',
-      '/api/coupon'
+      '/api/coupon',
+      '/api/bot',
+      '/api/bot-chats',
+      '/api/app-release'
     ];
 
     if (!validApiRoutes.includes(path)) {

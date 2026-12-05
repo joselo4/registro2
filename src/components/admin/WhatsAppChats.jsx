@@ -1,0 +1,239 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { botChats, botMediaUrl, newSendId, phoneLabel, waitingForReply } from '../../utils/botChats';
+import Icon from '../Icon';
+import './whatsapp.css';
+
+const FILTERS = [['todos', 'Todos'], ['espera', 'Te esperan'], ['bot', 'Bot'], ['tu', 'Atendidos por ti']];
+const AUTHOR = { bot: 'Bot', dueno: 'Equipo', sistema: '' };
+const ORDER_STATE = { nuevo: 'por validar', confirmado: 'en preparación', pagado: 'pagado', en_camino: 'en camino', entregado: 'entregado', cancelado: 'cancelado' };
+
+function timeLabel(ts) {
+  if (!ts) return '';
+  const date = new Date(ts * 1000);
+  const today = new Date();
+  return date.toDateString() === today.toDateString()
+    ? date.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })
+    : date.toLocaleDateString('es-PE', { day: 'numeric', month: 'short' });
+}
+
+function useVisiblePolling(callback, ms, deps) {
+  useEffect(() => {
+    let timer;
+    const tick = () => { if (document.visibilityState === 'visible') callback(); timer = setTimeout(tick, ms); };
+    timer = setTimeout(tick, ms);
+    const onVisible = () => { if (document.visibilityState === 'visible') callback(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+}
+
+function Media({ message }) {
+  const [url, setUrl] = useState('');
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    let objectUrl = '';
+    botMediaUrl(message.media_id).then(u => { objectUrl = u; if (alive) setUrl(u); else URL.revokeObjectURL(u); }).catch(() => alive && setFailed(true));
+    return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [message.media_id]);
+  if (failed) return <span className="wa-file">📎 Archivo no disponible</span>;
+  if (!url) return <span className="wa-file">Cargando archivo…</span>;
+  if (message.tipo === 'image') return <a href={url} target="_blank" rel="noopener noreferrer"><img className="wa-img" src={url} alt="Imagen del cliente" /></a>;
+  if (message.tipo === 'audio') return <audio controls preload="none" src={url} />;
+  return <a className="wa-file" href={url} target="_blank" rel="noopener noreferrer">📎 Abrir archivo</a>;
+}
+
+function Bubble({ message }) {
+  const failed = String(message.estado || '').startsWith('failed');
+  const mark = failed ? ' · no enviado' : message.estado === 'read' ? ' · leído' : message.estado === 'delivered' ? ' · entregado' : '';
+  return (
+    <div className={`wa-bubble wa-${message.autor}${failed ? ' wa-failed' : ''}`}>
+      {message.media_id && message.autor === 'cliente' && <Media message={message} />}
+      {message.texto && <p>{message.texto}</p>}
+      {message.autor !== 'sistema' && (
+        <span className="wa-meta">{AUTHOR[message.autor] ? `${AUTHOR[message.autor]} · ` : ''}{timeLabel(message.ts)}{mark}</span>
+      )}
+    </div>
+  );
+}
+
+export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrder }) {
+  const [chats, setChats] = useState([]);
+  const [listError, setListError] = useState('');
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('todos');
+  const [openId, setOpenId] = useState(initialChat);
+  const [chat, setChat] = useState(null);
+  const [chatError, setChatError] = useState('');
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState('');
+  const [notice, setNotice] = useState('');
+  const endRef = useRef(null);
+  const lastCount = useRef(0);
+
+  const loadList = useCallback(async () => {
+    try {
+      const data = await botChats('list', { params: { q: search } });
+      setChats(Array.isArray(data) ? data : []);
+      setListError('');
+      onAttention?.((Array.isArray(data) ? data : []).filter(waitingForReply).length);
+    } catch (error) { setListError(error.message); }
+  }, [search, onAttention]);
+
+  const loadChat = useCallback(async (id = openId) => {
+    if (!id) return;
+    try {
+      const data = await botChats('chat', { params: { wa: id, ultimos: 80 } });
+      setChat(data);
+      setChatError('');
+    } catch (error) { setChatError(error.message); }
+  }, [openId]);
+
+  useEffect(() => { const t = setTimeout(loadList, search ? 300 : 0); return () => clearTimeout(t); }, [loadList, search]);
+  useEffect(() => { setChat(null); setDraft(''); if (openId) loadChat(openId); }, [openId, loadChat]);
+  useVisiblePolling(loadList, 8000, [loadList]);
+  useVisiblePolling(() => loadChat(), 5000, [loadChat]);
+  useEffect(() => { if (initialChat) setOpenId(initialChat); }, [initialChat]);
+
+  useEffect(() => {
+    const count = chat?.mensajes?.length || 0;
+    if (count !== lastCount.current) { lastCount.current = count; endRef.current?.scrollIntoView({ block: 'end' }); }
+  }, [chat]);
+
+  const visible = useMemo(() => chats.filter(c => (
+    filter === 'todos' ? true : filter === 'espera' ? waitingForReply(c) : filter === 'bot' ? c.modo === 'bot' : c.modo === 'humano' && !waitingForReply(c)
+  )), [chats, filter]);
+  const waiting = chats.filter(waitingForReply).length;
+
+  const act = async (label, op, body) => {
+    setBusy(label);
+    try {
+      await botChats(op, { params: { wa: openId }, body });
+      setNotice('');
+      await Promise.all([loadChat(), loadList()]);
+    } catch (error) { setNotice(error.message); } finally { setBusy(''); }
+  };
+
+  const send = async (event) => {
+    event?.preventDefault();
+    const texto = draft.trim();
+    if (!texto || busy) return;
+    setBusy('send');
+    try {
+      await botChats('send', { params: { wa: openId }, body: { texto, id_envio: newSendId() } });
+      setDraft('');
+      setNotice('');
+      await loadChat();
+    } catch (error) { setNotice(error.message); } finally { setBusy(''); }
+  };
+
+  const suggest = async () => {
+    setBusy('suggest');
+    try {
+      const data = await botChats('suggest', { params: { wa: openId }, body: {}, timeoutMs: 75000 });
+      if (data?.texto) setDraft(data.texto);
+    } catch (error) { setNotice(error.message); } finally { setBusy(''); }
+  };
+
+  const windowClosed = chat && !chat.ventana_abierta;
+
+  return (
+    <section className={`wa-panel${openId ? ' wa-has-chat' : ''}`} aria-label="Chats de WhatsApp">
+      <aside className="wa-list">
+        <header className="wa-list-head">
+          <h2><Icon name="chat" /> WhatsApp {waiting > 0 && <span className="wa-count" aria-label={`${waiting} esperan respuesta`}>{waiting}</span>}</h2>
+          <label className="wa-search">
+            <Icon name="search" size={16} />
+            <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar nombre, número o texto" aria-label="Buscar chats" />
+          </label>
+          <div className="wa-filters" role="tablist" aria-label="Filtrar chats">
+            {FILTERS.map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={filter === id} className={filter === id ? 'active' : ''} onClick={() => setFilter(id)}>
+                {label}{id === 'espera' && waiting ? ` (${waiting})` : ''}
+              </button>
+            ))}
+          </div>
+        </header>
+        {listError && <p className="wa-error" role="alert">{listError}</p>}
+        <ul className="wa-items">
+          {visible.map(c => (
+            <li key={c.wa_id}>
+              <button type="button" className={`wa-item${c.wa_id === openId ? ' active' : ''}`} onClick={() => setOpenId(c.wa_id)}>
+                <span className="wa-avatar" aria-hidden="true">{(c.nombre || '?').trim().charAt(0).toUpperCase() || '?'}</span>
+                <span className="wa-item-body">
+                  <span className="wa-item-top">
+                    <b>{c.nombre || phoneLabel(c.wa_id)}</b>
+                    <small>{timeLabel(c.ultimo_mensaje)}</small>
+                  </span>
+                  <span className="wa-item-text">{c.ultimo_texto || '—'}</span>
+                  <span className="wa-tags">
+                    {waitingForReply(c) && <span className="wa-tag wait">Te espera: {c.motivo}</span>}
+                    {c.modo === 'bot' && <span className="wa-tag">Bot</span>}
+                    {c.no_leidos > 0 && <span className="wa-tag unread">{c.no_leidos} nuevo{c.no_leidos > 1 ? 's' : ''}</span>}
+                    {c.items_en_curso > 0 && <span className="wa-tag">Armando pedido</span>}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+          {!visible.length && !listError && <li className="wa-empty">{chats.length ? 'Nada en este filtro.' : 'Cargando chats…'}</li>}
+        </ul>
+      </aside>
+
+      <div className="wa-chat">
+        {!openId && <div className="wa-placeholder"><Icon name="chat" size={36} /><p>Elige un chat para leerlo y responder.</p></div>}
+        {openId && (
+          <>
+            <header className="wa-chat-head">
+              <button type="button" className="wa-back" onClick={() => setOpenId('')} aria-label="Volver a la lista">←</button>
+              <div className="wa-who">
+                <b>{chat?.nombre || phoneLabel(openId)}</b>
+                <small>{phoneLabel(openId)}{chat?.total_gastado ? ` · compró S/. ${Number(chat.total_gastado).toFixed(2)}` : ''}</small>
+              </div>
+              <div className="wa-actions">
+                {chat?.modo === 'bot'
+                  ? <button type="button" className="wa-btn" disabled={!!busy} onClick={() => act('mode', 'mode', { modo: 'humano' })}>Atender yo</button>
+                  : <button type="button" className="wa-btn" disabled={!!busy} onClick={() => act('mode', 'mode', { modo: 'bot' })}>Devolver al bot</button>}
+                {waitingForReply(chat) && <button type="button" className="wa-btn" disabled={!!busy} onClick={() => act('attended', 'attended', {})}>Atendido</button>}
+                <a className="wa-btn" href={`tel:+${openId}`}>Llamar</a>
+              </div>
+            </header>
+            {chat?.modo === 'humano' && (
+              <p className={`wa-status${waitingForReply(chat) ? ' wait' : ''}`}>
+                {waitingForReply(chat) ? `Te espera: ${chat.motivo}. El bot no responde en este chat.` : 'Lo atiende el equipo: el bot no responde en este chat.'}
+              </p>
+            )}
+            {chatError && <p className="wa-error" role="alert">{chatError}</p>}
+            <div className="wa-messages" aria-live="polite">
+              {(chat?.mensajes || []).map(m => <Bubble key={m.id} message={m} />)}
+              <div ref={endRef} />
+            </div>
+            {chat?.pedidos?.length > 0 && (
+              <div className="wa-orders">
+                {chat.pedidos.slice(0, 3).map(p => (
+                  <button key={p.id} type="button" className="wa-order" onClick={() => p.web_id && onOpenOrder?.(p.web_id)} disabled={!p.web_id}>
+                    #{p.id}{p.web_id ? ` · ${p.web_id}` : ''} · S/. {Number(p.total).toFixed(2)} · {ORDER_STATE[p.estado] || p.estado}
+                  </button>
+                ))}
+              </div>
+            )}
+            {notice && <p className="wa-error" role="alert">{notice}</p>}
+            {windowClosed
+              ? <p className="wa-closed">Pasaron más de 24 h desde su último mensaje: WhatsApp solo permite escribirle cuando él vuelva a escribir. Puedes llamarlo.</p>
+              : (
+                <form className="wa-compose" onSubmit={send}>
+                  <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={2} placeholder="Escribe tu respuesta…" aria-label="Mensaje para el cliente"
+                    onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e); }} />
+                  <div className="wa-compose-actions">
+                    <button type="button" className="wa-btn" disabled={!!busy} onClick={suggest}>{busy === 'suggest' ? 'Pensando…' : 'Sugerir'}</button>
+                    <button type="submit" className="wa-send" disabled={!draft.trim() || !!busy}>{busy === 'send' ? 'Enviando…' : 'Enviar'}</button>
+                  </div>
+                </form>
+              )}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

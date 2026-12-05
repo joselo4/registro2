@@ -11,6 +11,9 @@ import { onRequestGet as storeReportGet } from '../functions/api/store-report.js
 import { onRequestGet as pushGet, onRequestPost as pushPost } from '../functions/api/push.js';
 import { onRequestGet as catalogGet } from '../functions/api/catalog.js';
 import { onRequestPost as couponPost } from '../functions/api/coupon.js';
+import { onRequestGet as botGet, onRequestPost as botPost } from '../functions/api/bot.js';
+import { onRequestGet as botChatsGet, onRequestPost as botChatsPost } from '../functions/api/bot-chats.js';
+import { onRequestGet as appReleaseGet, onRequestPost as appReleasePost } from '../functions/api/app-release.js';
 import { json } from '../functions/api/_security.js';
 
 const routes = {
@@ -26,6 +29,9 @@ const routes = {
   '/api/push': { GET: pushGet, POST: pushPost },
   '/api/catalog': { GET: catalogGet },
   '/api/coupon': { POST: couponPost },
+  '/api/bot': { GET: botGet, POST: botPost },
+  '/api/bot-chats': { GET: botChatsGet, POST: botChatsPost },
+  '/api/app-release': { GET: appReleaseGet, POST: appReleasePost },
 };
 
 export default {
