@@ -265,9 +265,18 @@ test('el panel puede escribir con plantillas a números nuevos y a chats con la 
   assert.equal(botRequest('waTemplates', p({}), null).path, '/api/wa/plantillas');
   assert.equal(botRequest('waTemplates', p({ refresh: '1' }), null).path, '/api/wa/plantillas?actualizar=true');
   const nuevo = botRequest('newChat', p({}), { numero: '987 654 321', plantilla: 'retomar_pedido', parametros: ['Ana', 'litro'], atiende: 'bot' });
-  assert.deepEqual(nuevo, { method: 'POST', path: '/api/chats/nuevo', body: { plantilla: 'retomar_pedido', parametros: ['Ana', 'litro'], numero: '987 654 321', atiende: 'bot' } });
+  assert.deepEqual(nuevo, { method: 'POST', path: '/api/chats/nuevo', body: { plantilla: 'retomar_pedido', parametros: ['Ana', 'litro'], numero: '987 654 321', atiende: 'bot' }, timeout: 40000 });
   assert.equal(botRequest('newChat', p({}), { numero: '987654321', plantilla: 'Mal Nombre!' }), null);
   assert.equal(botRequest('newChat', p({}), { plantilla: 'retomar_pedido' }), null);
   assert.equal(botRequest('sendTemplate', p({ wa: '51987654321' }), { plantilla: 'retomar_pedido', parametros: [] }).path, '/api/chats/51987654321/plantilla');
   assert.equal(botRequest('sendTemplate', p({ wa: 'x' }), { plantilla: 'retomar_pedido' }), null);
+});
+
+test('los errores del bot llegan al panel con su motivo y sin 502', async () => {
+  const { botStatus, botDetail } = await import('../functions/api/_botAuth.js');
+  assert.equal(botStatus(502), 424);
+  assert.equal(botStatus(409), 409);
+  assert.equal(botDetail({ detail: 'WhatsApp no aceptó la plantilla (131058)' }, 502), 'WhatsApp no aceptó la plantilla (131058)');
+  assert.match(botDetail({ detail: [{ msg: 'Field required' }] }, 422), /Field required/);
+  assert.match(botDetail(null, 500), /error 500/);
 });

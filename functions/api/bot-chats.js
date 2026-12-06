@@ -1,6 +1,6 @@
 import { fail, getAuthenticatedUser, json, sameOriginRequest, tooManyRequests } from './_security.js';
 import { orderStaffRole } from './_orderAccess.js';
-import { botSecret } from './_botAuth.js';
+import { botDetail, botSecret, botStatus } from './_botAuth.js';
 
 // The admin panel reads and answers WhatsApp chats through this proxy.
 // Only Administrador and Cajero can use it; the bot secret never reaches the browser.
@@ -36,11 +36,11 @@ export function botRequest(op, params, body) {
       const template = templateBody(body);
       const numero = String(body?.numero || '').replace(/[^\d+ ]/g, '').trim().slice(0, 24);
       if (!template || !numero) return null;
-      return { method: 'POST', path: '/api/chats/nuevo', body: { ...template, numero, atiende: body?.atiende === 'bot' ? 'bot' : 'humano' } };
+      return { method: 'POST', path: '/api/chats/nuevo', body: { ...template, numero, atiende: body?.atiende === 'bot' ? 'bot' : 'humano' }, timeout: 40000 };
     }
     case 'sendTemplate': {
       const template = templateBody(body);
-      return template ? { method: 'POST', path: `/api/chats/${wa}/plantilla`, body: template } : null;
+      return template ? { method: 'POST', path: `/api/chats/${wa}/plantilla`, body: template, timeout: 40000 } : null;
     }
     case 'mode': return ['bot', 'humano'].includes(body?.modo) ? { method: 'POST', path: `/api/chats/${wa}/modo`, body: { modo: body.modo } } : null;
     case 'attended': return { method: 'POST', path: `/api/chats/${wa}/atendido` };
@@ -89,14 +89,14 @@ async function handle(context, body) {
       signal: AbortSignal.timeout(target.timeout || 25000),
     });
   } catch {
-    return fail(504, 'bot', 'El bot no respondió. Revisa que esté encendido.');
+    return fail(424, 'bot', 'El bot no respondió. Revisa que esté encendido.');
   }
   if (target.binary) {
     if (!response.ok) return fail(response.status, 'bot', 'No se pudo obtener el archivo.');
     return new Response(response.body, { headers: { 'Content-Type': response.headers.get('Content-Type') || 'application/octet-stream', 'Cache-Control': 'private, max-age=3600' } });
   }
   const data = await response.json().catch(() => null);
-  if (!response.ok) return fail(response.status >= 500 ? 502 : response.status, 'bot', String(data?.detail || 'El bot rechazó la solicitud.'));
+  if (!response.ok) return fail(botStatus(response.status), 'bot', botDetail(data, response.status));
   return json({ ok: true, data: op === 'state' ? stateView(data) : data });
 }
 

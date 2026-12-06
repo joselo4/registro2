@@ -1,6 +1,6 @@
 import { fail, getAuthenticatedUser, json, sameOriginRequest, tooManyRequests } from './_security.js';
 import { orderStaffRole } from './_orderAccess.js';
-import { botSecret } from './_botAuth.js';
+import { botDetail, botSecret, botStatus } from './_botAuth.js';
 import { CHAT_ROLES } from './bot-chats.js';
 
 // «Bot WhatsApp» module: the admin manages the bot natively through this proxy.
@@ -65,12 +65,11 @@ export async function onRequestPost({ request, env }) {
         signal: AbortSignal.timeout(target.timeout),
       });
     } catch {
-      return fail(504, 'bot', 'El bot no respondió. Revisa que esté encendido.');
+      return fail(424, 'bot', 'El bot no respondió. Revisa que esté encendido.');
     }
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-      const detail = typeof data?.detail === 'string' ? data.detail : 'El bot rechazó la solicitud.';
-      return fail(response.status >= 500 ? 502 : response.status, 'bot', detail);
+      return fail(botStatus(response.status), 'bot', botDetail(data, response.status));
     }
     return json({ ok: true, role, data });
   } catch (err) {

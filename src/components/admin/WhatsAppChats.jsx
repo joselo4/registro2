@@ -93,8 +93,8 @@ function TemplateComposer({ fixedNumber = '', onSent, onCancel }) {
     try {
       const body = { plantilla: template.nombre, parametros: values };
       const data = fixedNumber
-        ? await botChats('sendTemplate', { params: { wa: fixedNumber }, body })
-        : await botChats('newChat', { body: { ...body, numero: number, atiende: handler } });
+        ? await botChats('sendTemplate', { params: { wa: fixedNumber }, body, timeoutMs: 45000 })
+        : await botChats('newChat', { body: { ...body, numero: number, atiende: handler }, timeoutMs: 45000 });
       setError('');
       onSent?.(fixedNumber || data?.wa_id);
     } catch (err) { setError(err.message); } finally { setBusy(false); }

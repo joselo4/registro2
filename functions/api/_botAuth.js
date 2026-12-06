@@ -19,3 +19,13 @@ export async function isBotRequest(request, env) {
   if (secret.length < 32 || !token) return false;
   return sameSecret(token, secret);
 }
+
+// The bot's errors are sent on as 4xx: Cloudflare may replace a 502/504 body with its own page,
+// and then the panel could only say «No se pudo hablar con el bot».
+export const botStatus = (status) => (status >= 500 ? 424 : status);
+export function botDetail(data, status) {
+  const detail = data?.detail;
+  if (typeof detail === 'string' && detail.trim()) return detail.trim().slice(0, 400);
+  if (Array.isArray(detail)) return `El bot no entendió la solicitud: ${detail.map(d => d?.msg).filter(Boolean).join('; ').slice(0, 300)}`;
+  return `El bot rechazó la solicitud (error ${status}).`;
+}

@@ -17,7 +17,7 @@ export async function botAdmin(method, path, { query, body, timeoutMs = 25000 } 
     });
     const payload = await response.json().catch(() => null);
     if (!response.ok || !payload?.ok) {
-      const error = new Error(payload?.error || 'No se pudo hablar con el bot de WhatsApp.');
+      const error = new Error(payload?.error || `No se pudo hablar con el bot de WhatsApp (error ${response.status}). Intenta de nuevo en un momento.`);
       error.status = response.status;
       throw error;
     }
