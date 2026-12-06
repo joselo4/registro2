@@ -47,6 +47,8 @@ function Media({ message }) {
 function Bubble({ message }) {
   const failed = String(message.estado || '').startsWith('failed');
   const mark = failed ? ' · no enviado' : message.estado === 'read' ? ' · leído' : message.estado === 'delivered' ? ' · entregado' : '';
+  // Why WhatsApp refused it, as the bot recorded it («failed: 131058: …»), so nobody has to guess.
+  const reason = failed ? String(message.estado).replace(/^failed:?\s*/, '').trim() : '';
   return (
     <div className={`wa-bubble wa-${message.autor}${failed ? ' wa-failed' : ''}`}>
       {message.media_id && message.autor === 'cliente' && <Media message={message} />}
@@ -54,6 +56,7 @@ function Bubble({ message }) {
       {message.autor !== 'sistema' && (
         <span className="wa-meta">{AUTHOR[message.autor] ? `${AUTHOR[message.autor]} · ` : ''}{timeLabel(message.ts)}{mark}</span>
       )}
+      {reason && <span className="wa-fail-reason">Motivo: {reason}</span>}
     </div>
   );
 }
@@ -298,7 +301,7 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
               <button type="button" className="wa-back" onClick={() => setOpenId('')} aria-label="Volver a la lista">←</button>
               <div className="wa-who">
                 <b>{chat?.nombre || phoneLabel(openId)}</b>
-                <small>{phoneLabel(openId)}{chat?.total_gastado ? ` · compró S/ ${Number(chat.total_gastado).toFixed(2)}` : ''}</small>
+                {(chat?.nombre || chat?.total_gastado) ? <small>{chat?.nombre ? phoneLabel(openId) : ''}{chat?.nombre && chat?.total_gastado ? ' · ' : ''}{chat?.total_gastado ? `compró S/ ${Number(chat.total_gastado).toFixed(2)}` : ''}</small> : null}
               </div>
               <div className="wa-actions">
                 {chat?.modo === 'bot'
