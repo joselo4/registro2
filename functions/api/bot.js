@@ -17,11 +17,14 @@ const isObject = value => value !== null && typeof value === 'object' && !Array.
 
 // The phone the customer gave; if they gave none (or not a real number), the WhatsApp
 // number they wrote from. WhatsApp ids are full numbers with country code (51 9xx xxx xxx).
+const BSUID_RE = /^[A-Z]{2}\.[A-Za-z0-9.]{1,140}$/;
 const onlyDigits = value => String(value ?? '').replace(/\D/g, '');
 export function contactPhone(order) {
   const given = text(order?.customer?.phone, 40);
   if (onlyDigits(given).length >= 7) return given;
-  const wa = onlyDigits(order?.customer?.whatsapp || order?.waId);
+  const raw = String(order?.customer?.whatsapp || order?.waId || '').trim();
+  if (!/^\+?[\d\s-]+$/.test(raw)) return '';         // a BSUID (PE.1349…) is not a phone
+  const wa = onlyDigits(raw);
   if (wa.length < 8 || wa.length > 15) return '';
   return wa.length === 11 && wa.startsWith('519') ? wa.slice(2) : `+${wa}`;
 }
@@ -52,7 +55,9 @@ export function validateBotOrder(order) {
 export function buildBotOrder(order, now = new Date().toISOString()) {
   const c = order.customer;
   const phone = contactPhone(order);
-  const waId = onlyDigits(order.waId || c.whatsapp).slice(0, 20);
+  // WhatsApp id: the phone, or Meta's BSUID when the customer hides the number (used to open the chat).
+  const rawWa = String(order.waId || c.whatsapp || '').trim();
+  const waId = BSUID_RE.test(rawWa) ? rawWa : onlyDigits(rawWa).slice(0, 20);
   const PRODUCT_TYPES = ['popsicle', 'base', 'liter', 'pack'];
   const items = order.items.map(item => {
     // the bot sends which menu product it was, so reports and pack stats count it like a web sale
@@ -81,7 +86,7 @@ export function buildBotOrder(order, now = new Date().toISOString()) {
     customer: {
       name: text(c.name, 80),
       phone,
-      ...(waId ? { whatsapp: waId } : {}),
+      ...(waId && !BSUID_RE.test(waId) ? { whatsapp: waId } : {}),
       orderType: c.orderType,
       address: c.orderType === 'Delivery' ? text(c.address, 200) : '',
       reference: text(c.reference, 200),

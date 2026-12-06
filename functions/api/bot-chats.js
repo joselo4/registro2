@@ -5,7 +5,8 @@ import { botDetail, botSecret, botStatus } from './_botAuth.js';
 // The admin panel reads and answers WhatsApp chats through this proxy.
 // Only Administrador and Cajero can use it; the bot secret never reaches the browser.
 export const CHAT_ROLES = ['admin', 'cajero'];
-const WA_RE = /^\d{6,20}$/;
+// A phone number, or Meta's business-scoped user id (PE.1349…) for customers who hide their number.
+const WA_RE = /^(\d{6,20}|[A-Z]{2}\.[A-Za-z0-9.]{1,140})$/;
 const MEDIA_RE = /^[\w.-]{1,200}$/;
 
 const TEMPLATE_RE = /^[a-z0-9_]{1,512}$/;

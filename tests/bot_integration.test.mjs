@@ -280,3 +280,13 @@ test('los errores del bot llegan al panel con su motivo y sin 502', async () => 
   assert.match(botDetail({ detail: [{ msg: 'Field required' }] }, 422), /Field required/);
   assert.match(botDetail(null, 500), /error 500/);
 });
+
+test('clientes sin número visible (BSUID): el pedido usa el celular que dio y el chat se puede abrir', () => {
+  const bsuid = 'PE.13491208655302741918';
+  const order = buildBotOrder(botOrder({ waId: bsuid, customer: { ...botOrder().customer, phone: '939579127' } }));
+  assert.equal(order.waId, bsuid);
+  assert.equal(order.customer.phone, '939579127');
+  assert.equal(order.customer.whatsapp, undefined);
+  assert.match(validateBotOrder(botOrder({ waId: bsuid, customer: { ...botOrder().customer, phone: '' } })), /teléfono/);
+  assert.equal(botRequest('chat', new URLSearchParams({ wa: bsuid }), null).path.startsWith(`/api/chats/${bsuid}`), true);
+});

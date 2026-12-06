@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { botChats, botMediaUrl, newSendId, phoneLabel, waitingForReply } from '../../utils/botChats';
+import { botChats, botMediaUrl, hasPhone, newSendId, phoneLabel, waitingForReply } from '../../utils/botChats';
 import Icon from '../Icon';
 import './whatsapp.css';
 
@@ -308,7 +308,7 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
                   ? <button type="button" className="wa-btn" disabled={!!busy} onClick={() => act('mode', 'mode', { modo: 'humano' })}>Atender yo</button>
                   : <button type="button" className="wa-btn" disabled={!!busy} onClick={() => act('mode', 'mode', { modo: 'bot' })}>Devolver al bot</button>}
                 {waitingForReply(chat) && <button type="button" className="wa-btn" disabled={!!busy} onClick={() => act('attended', 'attended', {})}>Atendido</button>}
-                <a className="wa-btn" href={`tel:+${openId}`}>Llamar</a>
+                {hasPhone(openId) && <a className="wa-btn" href={`tel:+${openId}`}>Llamar</a>}
               </div>
             </header>
             {chat?.modo === 'humano' && (

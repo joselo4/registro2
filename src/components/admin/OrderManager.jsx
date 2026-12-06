@@ -1828,7 +1828,8 @@ const samePhone = (a, b) => Boolean(a && b) && digits(a).slice(-9) === digits(b)
 export function OrderContact({ order, storeName = '' }) {
   const c = order?.customer || {};
   const phone = digits(c.phone).length >= 7 ? c.phone : '';
-  const waNumber = digits(c.whatsapp || order?.waId);
+  const waRaw = String(c.whatsapp || order?.waId || '');
+  const waNumber = /^\+?\d+$/.test(waRaw) ? digits(waRaw) : '';   // a BSUID is not a phone
   const writtenFrom = waNumber.length >= 8 && !samePhone(waNumber, phone) ? waNumber : '';
   const greeting = `Hola ${c.name || ''}, te escribimos de ${storeName} por tu pedido ${order?.id || ''}.`;
   const line = { fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '2px' };

@@ -43,5 +43,7 @@ export async function botMediaUrl(mediaId) {
 }
 
 export const waitingForReply = chat => chat?.modo === 'humano' && Boolean(chat.motivo) && !/^(Lo tomó|Atendido)/.test(chat.motivo);
-export const phoneLabel = wa => (String(wa).startsWith('51') && String(wa).length === 11 ? `+51 ${String(wa).slice(2, 5)} ${String(wa).slice(5, 8)} ${String(wa).slice(8)}` : `+${wa}`);
+export const hasPhone = wa => /^\d{6,20}$/.test(String(wa || ''));
+export const phoneLabel = wa => (!hasPhone(wa) ? 'Usuario de WhatsApp (sin número)'
+  : String(wa).startsWith('51') && String(wa).length === 11 ? `+51 ${String(wa).slice(2, 5)} ${String(wa).slice(5, 8)} ${String(wa).slice(8)}` : `+${wa}`);
 export const newSendId = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
