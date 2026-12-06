@@ -22,7 +22,7 @@ const moduleLoaders = {
   kds: () => import('./admin/KitchenDisplaySystem'),
   locations: () => import('./CartLocationsView'),
   whatsapp: () => import('./admin/WhatsAppChats'),
-  botpanel: () => import('./admin/BotPanelModule'),
+  botpanel: () => import('./admin/BotModule'),
   releases: () => import('./admin/AppReleaseManager'),
 };
 const preloadedModules = new Map();
@@ -52,7 +52,7 @@ const DriverDeliveryPanel = lazyModule('driver_panel');
 const KitchenDisplaySystem = lazyModule('kds');
 const CartLocationsView = lazyModule('locations');
 const WhatsAppChats = lazyModule('whatsapp');
-const BotPanelModule = lazyModule('botpanel');
+const BotModule = lazyModule('botpanel');
 const AppReleaseManager = lazyModule('releases');
 import './admin/AdminGrowth.css';
 import './admin/operations.css';
@@ -1035,7 +1035,7 @@ export default function AdminPanel({
         )}
           <UpdateBanner />
           <Suspense fallback={<div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-light)' }}>Cargando módulo...</div>}>
-        {activeTab === 'botpanel' && isTabAllowed('botpanel') && <BotPanelModule />}
+        {activeTab === 'botpanel' && isTabAllowed('botpanel') && <BotModule isAdmin={isAdminUser(currentUser)} onOpenChats={() => switchTab('whatsapp')} />}
         {activeTab === 'whatsapp' && isTabAllowed('whatsapp') && (
           <WhatsAppChats initialChat={waChat} onAttention={setWaWaiting} onOpenOrder={() => switchTab('orders')} />
         )}

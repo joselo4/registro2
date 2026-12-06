@@ -45,6 +45,7 @@ export async function onRequest(context) {
       '/api/bot',
       '/api/bot-chats',
       '/api/bot-panel',
+      '/api/bot-admin',
       '/api/app-release'
     ];
 

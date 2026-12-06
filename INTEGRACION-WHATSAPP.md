@@ -4,7 +4,8 @@ El bot de WhatsApp (en el NAS) y esta web trabajan juntos:
 
 - **Pedidos:** cada pedido que cierra el bot entra aquí como **Por validar**, con la etiqueta **WhatsApp**. Se valida, prepara y despacha igual que los pedidos de la web (también desde la app Android). Cada cambio de estado le llega al cliente por WhatsApp: confirmado, pago recibido, en camino, entregado (con pedido de calificación) o cancelado.
 - **Chats:** la sección **Chats WhatsApp** del panel (Administrador y Cajero) muestra las conversaciones del bot: leer, responder, atender tú o devolver al bot, marcar atendido y sugerir una respuesta con IA. La insignia roja cuenta los clientes que esperan respuesta. En la lista de pedidos, **Abrir chat** lleva a la conversación de ese pedido.
-- **Módulo «Bot WhatsApp»:** el panel completo del bot dentro de esta web (Administrador y Cajero), sin otra contraseña. La web firma un pase de un minuto y un solo uso con `BOT_SECRET`; el bot abre una sesión de 12 h con el nombre de la persona. El Cajero no ve *Sistema* ni los ajustes de conexión (WhatsApp, IA, avisos, integración).
+- **Módulo «Bot WhatsApp» (nativo):** el bot se maneja aquí como cualquier parte de la tienda (Administrador y Cajero): encenderlo o apagarlo, abrir o cerrar ahora, ver quién espera respuesta, respuestas rápidas (crear, editar, pausar, probar), todos sus ajustes, números del periodo y un simulador para probarlo sin enviar nada. El Cajero no ve los ajustes de WhatsApp, IA, avisos ni conexiones. Solo queda en el panel propio del bot (botón **Sistema del bot**, solo Administrador): actualizar, contraseña, verificación en dos pasos, respaldos, registrar el número y las claves.
+- **Una sola tienda:** el bot vende con la carta, los precios, el horario y el nombre de esta web (al guardar la carta aquí, el bot la vuelve a leer en segundos), y reconoce a quien ya compró en la web: sus pedidos, lo que más pide y la dirección que usó.
 - **Actualizaciones:** la web avisa «Hay una versión nueva del panel» después de cada publicación. La app Android avisa cuando publicas un APK nuevo en **Todos los ajustes → Actualizaciones**.
 
 ## Configuración (una sola vez)
@@ -16,7 +17,7 @@ El bot de WhatsApp (en el NAS) y esta web trabajan juntos:
 3. Vuelve a implementar la web (Implementaciones → Reintentar la última) para que tome las variables.
 4. En el panel del bot → **Probar conexión** → debe decir «Conectado con la web · chats listos». Luego activa **Gestionar los pedidos de WhatsApp en tu web** y guarda.
 
-La clave nunca llega al navegador: el panel habla con `/api/bot-chats`, que comprueba la sesión y el rol (Administrador o Cajero) y recién entonces consulta al bot.
+La clave nunca llega al navegador: el panel habla con `/api/bot-chats` (chats) y `/api/bot-admin` (módulo del bot), que comprueban la sesión y el rol (Administrador o Cajero) y recién entonces consultan al bot. `/api/bot-admin` solo deja pasar las acciones del día a día; el bot las vuelve a revisar y aplica los límites del Cajero (cabecera `X-Rol`). Requiere el bot **v3.9.0** o posterior.
 
 ## API para el bot (`/api/bot`, con `Authorization: Bearer BOT_SECRET`)
 
@@ -25,6 +26,7 @@ La clave nunca llega al navegador: el panel habla con `/api/bot-chats`, que comp
 | `GET ?action=ping` | Prueba la conexión. |
 | `POST {action:'create', order}` | Crea el pedido `PED-WA-…` en estado «Por Corroborar». Si el bot reintenta, devuelve el mismo pedido. |
 | `GET ?action=orders&since=ISO` | Pedidos de WhatsApp que cambiaron desde esa fecha (el bot pregunta cada 20 s). |
+| `GET ?action=customer&phone=987654321` | Lo que la tienda sabe del cliente: cuántos pedidos, lo que más pide, el último pedido y su dirección (sin cancelados). El bot lo guarda 6 h. |
 
 ## App Android: publicar una versión
 

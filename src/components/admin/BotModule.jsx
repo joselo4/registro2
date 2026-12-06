@@ -1,0 +1,569 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { supabase } from '../../utils/supabaseClient';
+import { apiUrl, currentSession } from '../../utils/apiClient';
+import { botAdmin, fieldOptions, settingsChanges, soles, splitPhrases } from '../../utils/botAdmin';
+import './whatsapp.css';
+import './botmodule.css';
+
+// «Bot WhatsApp», native: the bot is managed from here like any other part of the shop.
+// The bot's own panel stays only for System (updates, password, 2FA) and connection keys.
+const TABS = [
+  { id: 'resumen', label: 'Resumen' },
+  { id: 'respuestas', label: 'Respuestas rápidas' },
+  { id: 'ajustes', label: 'Ajustes' },
+  { id: 'numeros', label: 'Números' },
+  { id: 'probar', label: 'Probar el bot' },
+];
+const CASHIER_LOCKED = new Set(['whatsapp', 'ia', 'avisos', 'integracion', 'web']);
+const READ_ONLY_GROUPS = new Set(['integracion']);
+const RANGES = [['hoy', 'Hoy'], ['7d', '7 días'], ['mes', 'Este mes'], ['mes_pasado', 'Mes pasado']];
+
+function Notice({ notice, onClose }) {
+  if (!notice) return null;
+  return (
+    <div className={`bot-notice ${notice.type === 'error' ? 'is-error' : ''}`} role={notice.type === 'error' ? 'alert' : 'status'}>
+      <span>{notice.text}</span>
+      <button type="button" onClick={onClose} aria-label="Cerrar aviso">Cerrar</button>
+    </div>
+  );
+}
+
+function Setup({ error }) {
+  return (
+    <div className="bot-module-error" role="alert">
+      <b>{error.status === 503 ? 'Falta conectar el bot' : 'No se pudo hablar con el bot'}</b>
+      <p>{error.message}</p>
+      {error.status === 503 && (
+        <ol>
+          <li>Panel del bot → Ajustes → «Integración con tu web» → <b>Generar clave</b>.</li>
+          <li>Cloudflare → este proyecto → Configuración → Variables: <code>BOT_SECRET</code> (la clave) y <code>BOT_PANEL_URL</code> = <code>https://panel.pideanda.com</code>.</li>
+          <li>Vuelve a implementar la web y recarga esta página.</li>
+        </ol>
+      )}
+      {error.status === 403 && <p>Si acabas de actualizar, instala en el NAS la versión 3.9 del bot: las anteriores solo dejan ver los chats.</p>}
+    </div>
+  );
+}
+
+/* ───────────────────────────── Resumen ───────────────────────────── */
+function Summary({ isAdmin, onOpenChats, setNotice }) {
+  const [state, setState] = useState(null);
+  const [today, setToday] = useState(null);
+  const [menu, setMenu] = useState(null);
+  const [settings, setSettings] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [s, t, m, a] = await Promise.all([
+        botAdmin('GET', '/api/estado'),
+        botAdmin('GET', '/api/inicio'),
+        botAdmin('GET', '/api/carta'),
+        isAdmin ? botAdmin('GET', '/api/ajustes') : Promise.resolve(null),
+      ]);
+      setState(s); setToday(t); setMenu(m); setSettings(a); setError(null);
+    } catch (err) { setError(err); }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    load();
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 30000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  const run = async (key, fn, ok) => {
+    setBusy(key);
+    try { await fn(); if (ok) setNotice({ text: ok }); await load(); }
+    catch (err) { setNotice({ type: 'error', text: err.message }); }
+    finally { setBusy(''); }
+  };
+
+  if (error) return <Setup error={error} />;
+  if (!state || !today) return <p className="bot-loading" role="status">Cargando el bot…</p>;
+
+  const webField = name => settings?.web?.campos?.find(f => f.nombre === name)?.valor;
+  const allFromWeb = settings ? Boolean(webField('web_carta_activa') && webField('horario_desde_web') && webField('nombre_desde_web')) : null;
+  const wa = today.whatsapp || {};
+  const integ = state.integracion || {};
+  const menuWeb = menu?.web || {};
+  const problems = [...(state.problemas || []), ...(state.alertas || []).map(a => `${a.titulo}${a.texto ? `: ${a.texto}` : ''}`)];
+  const warnings = state.advertencias || [];
+  const cerrado = !state.abierto;
+
+  return (
+    <div className="bot-summary">
+      <section className="bot-card bot-status" aria-label="Estado del bot">
+        <div className="bot-status-row">
+          <div>
+            <h3>{state.bot_activo ? 'El bot está atendiendo' : 'El bot está apagado'}</h3>
+            <p>{state.bot_activo ? 'Responde, toma pedidos y te avisa cuando un cliente necesita a una persona.' : 'Los mensajes llegan a Chats WhatsApp y los respondes tú.'}</p>
+          </div>
+          <button
+            type="button" role="switch" aria-checked={Boolean(state.bot_activo)} className={`bot-switch ${state.bot_activo ? 'on' : ''}`}
+            disabled={busy === 'bot'}
+            onClick={() => run('bot', () => botAdmin('POST', `/api/bot/${state.bot_activo ? 'apagar' : 'encender'}`), state.bot_activo ? 'Bot apagado.' : 'Bot encendido.')}
+          >
+            <span className="bot-switch-knob" aria-hidden="true" />
+            <span className="sr-only">Bot encendido</span>
+          </button>
+        </div>
+        <div className="bot-status-row bot-shop">
+          <div>
+            <h3>{state.estado_local?.texto || (cerrado ? 'Cerrado' : 'Abierto')}</h3>
+            <p>{cerrado && state.horario?.proxima ? `Abre ${state.horario.proxima}. ` : ''}{state.horario?.pausa_hasta ? `Cerrado a mano hasta ${state.horario.pausa_hasta}.` : state.horario?.abierto_hasta ? `Abierto a mano hasta ${state.horario.abierto_hasta}.` : 'Sigue el horario de la semana.'}</p>
+          </div>
+          <div className="bot-actions">
+            {cerrado
+              ? <button type="button" className="wa-btn" disabled={!!busy} onClick={() => run('shop', () => botAdmin('POST', '/api/horario/rapido', { body: { accion: 'abrir', minutos: 0 } }), 'Abierto hasta el final del día.')}>Abrir ahora</button>
+              : <button type="button" className="wa-btn" disabled={!!busy} onClick={() => run('shop', () => botAdmin('POST', '/api/horario/rapido', { body: { accion: 'cerrar', minutos: 60 } }), 'Cerrado por 1 hora.')}>Cerrar 1 hora</button>}
+            {(state.horario?.pausa_hasta || state.horario?.abierto_hasta) && (
+              <button type="button" className="wa-btn" disabled={!!busy} onClick={() => run('shop', () => botAdmin('POST', '/api/horario/rapido', { body: { accion: 'normal' } }), 'Volvió al horario normal.')}>Volver al horario</button>
+            )}
+          </div>
+        </div>
+        {state.atencion > 0 && (
+          <div className="bot-status-row bot-waiting">
+            <div>
+              <h3>{state.atencion === 1 ? '1 cliente espera respuesta' : `${state.atencion} clientes esperan respuesta`}</h3>
+              {state.atencion_motivo && <p>{state.atencion_motivo}</p>}
+            </div>
+            <button type="button" className="wa-btn wa-btn-primary" onClick={onOpenChats}>Ir a los chats</button>
+          </div>
+        )}
+      </section>
+
+      {(problems.length > 0 || warnings.length > 0) && (
+        <section className="bot-card" aria-label="Avisos del bot">
+          <h3>Revisa esto</h3>
+          <ul className="bot-list">
+            {problems.map((p, i) => <li key={`p${i}`} className="is-problem">{p}</li>)}
+            {warnings.map((p, i) => <li key={`w${i}`}>{p}</li>)}
+          </ul>
+        </section>
+      )}
+
+      <section className="bot-card" aria-label="Hoy en WhatsApp">
+        <h3>Hoy en WhatsApp</h3>
+        <dl className="bot-kpis">
+          <div><dt>Pedidos</dt><dd>{today.hoy?.pedidos ?? 0}</dd></div>
+          <div><dt>Ventas</dt><dd>{soles(today.hoy?.ventas)}</dd></div>
+          <div><dt>Personas que escribieron</dt><dd>{today.hoy?.contactos ?? 0}</dd></div>
+          <div><dt>Respondió el bot</dt><dd>{today.hoy?.atendido_bot_pct ?? 0}%</dd></div>
+        </dl>
+        <p className="bot-muted">Semana: {today.semana?.pedidos ?? 0} pedidos · {soles(today.semana?.ventas)}. Mes: {today.mes?.pedidos ?? 0} pedidos · {soles(today.mes?.ventas)}.</p>
+      </section>
+
+      <section className="bot-card" aria-label="Todo desde tu web">
+        <h3>Una sola tienda: tu web manda</h3>
+        <ul className="bot-checks">
+          <li className={menuWeb.activa && !menuWeb.error ? 'ok' : 'warn'}>
+            <b>Carta y precios</b>{' '}
+            {menuWeb.activa ? (menuWeb.error ? `no se pudo leer: ${menuWeb.error}` : 'el bot usa la carta de esta web (se actualiza sola al guardar la carta).') : 'el bot usa su propia carta.'}
+          </li>
+          {settings && (
+            <li className={allFromWeb ? 'ok' : 'warn'}>
+              <b>Horario y nombre</b> {allFromWeb ? 'los mismos de esta web.' : 'el bot tiene los suyos.'}
+            </li>
+          )}
+          <li className={integ.activa && !integ.ultimo_error ? 'ok' : 'warn'}>
+            <b>Pedidos del bot</b>{' '}
+            {integ.activa ? (integ.ultimo_error ? `pendientes de enviar (${integ.pendientes || 0}): ${integ.ultimo_error}` : 'llegan a Pedidos como «Por validar» y el cliente recibe cada cambio de estado.') : 'no llegan a esta web: activa la integración en el panel del bot.'}
+          </li>
+          <li className="ok"><b>Clientes</b> el bot reconoce a quien ya compró en esta web (sus pedidos, lo que más pide y su dirección).</li>
+        </ul>
+        <div className="bot-actions">
+          <button type="button" className="wa-btn" disabled={!!busy} onClick={() => run('menu', () => botAdmin('POST', '/api/carta/sincronizar', { timeoutMs: 70000 }), 'El bot ya tiene la carta de la web.')}>
+            {busy === 'menu' ? 'Actualizando…' : 'Actualizar carta ahora'}
+          </button>
+          {isAdmin && settings && !allFromWeb && (
+            <button type="button" className="wa-btn wa-btn-primary" disabled={!!busy} onClick={() => run('web', () => botAdmin('PUT', '/api/ajustes', { body: { web_carta_activa: true, horario_desde_web: true, nombre_desde_web: true } }), 'Listo: carta, horario y nombre salen de esta web.')}>
+              Usar carta, horario y nombre de la web
+            </button>
+          )}
+        </div>
+      </section>
+
+      {wa.gratis !== undefined && (
+        <section className="bot-card" aria-label="Mensajes de WhatsApp del mes">
+          <h3>Mensajes de WhatsApp del mes</h3>
+          <div className="bot-meter" role="meter" aria-valuemin={0} aria-valuemax={wa.gratis || 1} aria-valuenow={Math.min(wa.mes || 0, wa.gratis || 0)} aria-label="Mensajes usados">
+            <span style={{ width: `${Math.min(100, ((wa.mes || 0) / (wa.gratis || 1)) * 100)}%` }} />
+          </div>
+          <p className="bot-muted">
+            {wa.mes || 0} de {wa.gratis} sin costo · quedan {wa.quedan ?? 0}.
+            {wa.costo_mes > 0 ? ` Llevas ${soles(wa.costo_mes)} este mes.` : ''}
+            {wa.costo_proyectado > 0 ? ` Al ritmo actual: ${soles(wa.costo_proyectado)}.` : ''}
+            {wa.por_pedido ? ` ${wa.por_pedido} mensajes por pedido.` : ''}
+            {wa.ahorro?.activo ? ' Modo ahorro activo.' : ''}
+          </p>
+        </section>
+      )}
+
+      {(today.primeros_pasos || []).length > 0 && isAdmin && (
+        <section className="bot-card" aria-label="Para sacarle más provecho">
+          <h3>Para sacarle más provecho</h3>
+          <ul className="bot-steps">
+            {today.primeros_pasos.map(step => (
+              <li key={step.clave}>
+                <div><b>{step.titulo}</b><p>{step.detalle}</p></div>
+                <button type="button" className="wa-btn" onClick={() => run('step', () => botAdmin('POST', `/api/primeros-pasos/${step.clave}/ocultar`))}>Ocultar</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <p className="bot-muted bot-version">Bot versión {state.version || '—'}</p>
+    </div>
+  );
+}
+
+/* ─────────────────────────── Respuestas rápidas ─────────────────────────── */
+const EMPTY_REPLY = { nombre: '', frases: '', respuesta: '', imagen_carta: false, activa: true };
+
+function QuickReplies({ setNotice }) {
+  const [list, setList] = useState(null);
+  const [editing, setEditing] = useState(null);   // {id?|'new', ...form}
+  const [test, setTest] = useState('');
+  const [testResult, setTestResult] = useState(null);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try { setList(await botAdmin('GET', '/api/respuestas')); setError(null); } catch (err) { setError(err); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const save = async (event) => {
+    event.preventDefault();
+    const body = { nombre: editing.nombre.trim(), frases: splitPhrases(editing.frases), respuesta: editing.respuesta.trim(), imagen_carta: editing.imagen_carta, activa: editing.activa };
+    if (!body.nombre || !body.frases.length || !body.respuesta) { setNotice({ type: 'error', text: 'Completa el nombre, al menos una frase y la respuesta.' }); return; }
+    setBusy(true);
+    try {
+      if (editing.id === 'new') await botAdmin('POST', '/api/respuestas', { body });
+      else await botAdmin('PUT', `/api/respuestas/${editing.id}`, { body });
+      setEditing(null); setNotice({ text: 'Respuesta guardada.' }); await load();
+    } catch (err) { setNotice({ type: 'error', text: err.message }); } finally { setBusy(false); }
+  };
+
+  const toggle = async (item) => {
+    try { await botAdmin('PUT', `/api/respuestas/${item.id}`, { body: { nombre: item.nombre, frases: item.frases, respuesta: item.respuesta, imagen_carta: item.imagen_carta, activa: !item.activa } }); await load(); }
+    catch (err) { setNotice({ type: 'error', text: err.message }); }
+  };
+
+  const remove = async (item) => {
+    if (!window.confirm(`¿Borrar la respuesta «${item.nombre}»?`)) return;
+    try { await botAdmin('DELETE', `/api/respuestas/${item.id}`); setNotice({ text: 'Respuesta borrada.' }); await load(); }
+    catch (err) { setNotice({ type: 'error', text: err.message }); }
+  };
+
+  const runTest = async (event) => {
+    event.preventDefault();
+    if (!test.trim()) return;
+    try { setTestResult(await botAdmin('POST', '/api/respuestas/probar', { body: { texto: test.trim() } })); }
+    catch (err) { setNotice({ type: 'error', text: err.message }); }
+  };
+
+  if (error) return <Setup error={error} />;
+  if (!list) return <p className="bot-loading" role="status">Cargando respuestas…</p>;
+
+  return (
+    <div className="bot-replies">
+      <p className="bot-muted">Respuestas fijas para preguntas que se repiten (horario, ubicación, pagos). Se envían al instante y no gastan IA. Puedes usar {'{horario}'}, {'{carrito}'}, {'{negocio}'} y otras variables del bot.</p>
+      <form className="bot-card bot-test" onSubmit={runTest}>
+        <label htmlFor="reply-test">Prueba qué respondería</label>
+        <div className="bot-inline">
+          <input id="reply-test" className="form-control" value={test} onChange={e => setTest(e.target.value)} placeholder="Ej. ¿a qué hora abren?" />
+          <button type="submit" className="wa-btn">Probar</button>
+        </div>
+        {testResult && <p className="bot-test-result" role="status">{testResult.encontrada ? <><b>{testResult.nombre}:</b> {testResult.texto}</> : 'Ninguna respuesta rápida coincide: contestaría la IA.'}</p>}
+      </form>
+
+      {editing ? (
+        <form className="bot-card bot-form" onSubmit={save}>
+          <h3>{editing.id === 'new' ? 'Nueva respuesta' : `Editar «${editing.nombre}»`}</h3>
+          <label htmlFor="reply-name">Nombre</label>
+          <input id="reply-name" className="form-control" value={editing.nombre} maxLength={60} onChange={e => setEditing({ ...editing, nombre: e.target.value })} />
+          <label htmlFor="reply-phrases">Cuando el cliente escriba (una frase por línea)</label>
+          <textarea id="reply-phrases" className="form-control" rows={4} value={editing.frases} onChange={e => setEditing({ ...editing, frases: e.target.value })} />
+          <label htmlFor="reply-text">El bot responde</label>
+          <textarea id="reply-text" className="form-control" rows={5} value={editing.respuesta} onChange={e => setEditing({ ...editing, respuesta: e.target.value })} />
+          <label className="bot-check"><input type="checkbox" checked={editing.imagen_carta} onChange={e => setEditing({ ...editing, imagen_carta: e.target.checked })} /> Enviar también la imagen de la carta</label>
+          <label className="bot-check"><input type="checkbox" checked={editing.activa} onChange={e => setEditing({ ...editing, activa: e.target.checked })} /> Activa</label>
+          <div className="bot-actions">
+            <button type="submit" className="wa-btn wa-btn-primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</button>
+            <button type="button" className="wa-btn" onClick={() => setEditing(null)}>Cancelar</button>
+          </div>
+        </form>
+      ) : (
+        <button type="button" className="wa-btn wa-btn-primary" onClick={() => setEditing({ id: 'new', ...EMPTY_REPLY })}>Nueva respuesta</button>
+      )}
+
+      <ul className="bot-reply-list">
+        {list.map(item => (
+          <li key={item.id} className={`bot-card ${item.activa ? '' : 'is-off'}`}>
+            <div className="bot-reply-head">
+              <b>{item.nombre}</b>
+              <span className="bot-pill">{item.activa ? 'Activa' : 'Pausada'}</span>
+            </div>
+            <p className="bot-muted">Si escriben: {item.frases.slice(0, 6).join(' · ')}{item.frases.length > 6 ? '…' : ''}</p>
+            <p className="bot-reply-text">{item.respuesta}</p>
+            <div className="bot-actions">
+              <button type="button" className="wa-btn" onClick={() => setEditing({ ...item, frases: item.frases.join('\n') })}>Editar</button>
+              <button type="button" className="wa-btn" onClick={() => toggle(item)}>{item.activa ? 'Pausar' : 'Activar'}</button>
+              <button type="button" className="wa-btn bot-danger" onClick={() => remove(item)}>Borrar</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/* ─────────────────────────────── Ajustes ─────────────────────────────── */
+function Settings({ isAdmin, setNotice }) {
+  const [groups, setGroups] = useState(null);
+  const [current, setCurrent] = useState('bot');
+  const [draft, setDraft] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const load = useCallback(async () => {
+    try { setGroups(await botAdmin('GET', '/api/ajustes')); setDraft({}); setError(null); } catch (err) { setError(err); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const visible = useMemo(() => Object.entries(groups || {}).filter(([id]) => isAdmin || !CASHIER_LOCKED.has(id)), [groups, isAdmin]);
+  const changes = useMemo(() => settingsChanges(groups, draft), [groups, draft]);
+  const changed = Object.keys(changes).length;
+
+  if (error) return <Setup error={error} />;
+  if (!groups) return <p className="bot-loading" role="status">Cargando ajustes…</p>;
+  const group = groups[current] && visible.some(([id]) => id === current) ? groups[current] : groups[visible[0]?.[0]];
+  const groupId = groups[current] && visible.some(([id]) => id === current) ? current : visible[0]?.[0];
+  const readOnly = READ_ONLY_GROUPS.has(groupId);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const result = await botAdmin('PUT', '/api/ajustes', { body: changes });
+      setGroups(result.ajustes); setDraft({});
+      setNotice({ text: result.cambiados?.length ? `Guardado (${result.cambiados.length} ${result.cambiados.length === 1 ? 'cambio' : 'cambios'}).` : 'No había cambios.' });
+    } catch (err) { setNotice({ type: 'error', text: err.message }); } finally { setBusy(false); }
+  };
+
+  const valueOf = field => (field.nombre in draft ? draft[field.nombre] : field.valor);
+  const set = (name, value) => setDraft(d => ({ ...d, [name]: value }));
+
+  return (
+    <div className="bot-settings">
+      <nav className="bot-groups" aria-label="Grupos de ajustes">
+        {visible.map(([id, g]) => (
+          <button key={id} type="button" className={id === groupId ? 'active' : ''} aria-current={id === groupId ? 'true' : undefined} onClick={() => setCurrent(id)}>{g.titulo}</button>
+        ))}
+      </nav>
+      <section className="bot-card bot-form" aria-label={group?.titulo}>
+        <h3>{group?.titulo}</h3>
+        {readOnly && <p className="bot-muted">El enlace con esta web se cambia en el panel del bot, para que nunca se corte por error desde aquí.</p>}
+        {!isAdmin && <p className="bot-muted">WhatsApp, IA, avisos y conexiones los ajusta el administrador.</p>}
+        {(group?.campos || []).map(field => {
+          const id = `bot-set-${field.nombre}`;
+          const options = fieldOptions(field.tipo);
+          const disabled = readOnly || field.secreto;
+          return (
+            <div key={field.nombre} className="bot-field">
+              {field.tipo === 'si_no' ? (
+                <label className="bot-check" htmlFor={id}>
+                  <input id={id} type="checkbox" disabled={disabled} checked={Boolean(valueOf(field))} onChange={e => set(field.nombre, e.target.checked)} />
+                  {field.etiqueta}
+                </label>
+              ) : (
+                <>
+                  <label htmlFor={id}>{field.etiqueta}</label>
+                  {field.secreto ? (
+                    <p id={id} className="bot-secret">{field.configurado ? 'Configurada' : 'Sin configurar'} · se cambia en el panel del bot</p>
+                  ) : options.length ? (
+                    <select id={id} className="form-control" disabled={disabled} value={String(valueOf(field) ?? '')} onChange={e => set(field.nombre, e.target.value)}>
+                      {options.map(o => <option key={o} value={o}>{o === 'true' ? 'sí' : o === 'false' ? 'no' : o}</option>)}
+                    </select>
+                  ) : field.tipo === 'largo' ? (
+                    <textarea id={id} className="form-control" rows={4} disabled={disabled} value={valueOf(field) ?? ''} onChange={e => set(field.nombre, e.target.value)} />
+                  ) : (
+                    <input id={id} className="form-control" type={field.tipo === 'numero' ? 'number' : 'text'} inputMode={field.tipo === 'numero' ? 'decimal' : undefined} step="any" disabled={disabled} value={valueOf(field) ?? ''} onChange={e => set(field.nombre, e.target.value)} />
+                  )}
+                </>
+              )}
+              {field.ayuda && <small>{field.ayuda}</small>}
+            </div>
+          );
+        })}
+      </section>
+      <div className="bot-savebar">
+        <span>{changed ? `${changed} ${changed === 1 ? 'cambio sin guardar' : 'cambios sin guardar'}` : 'Todo guardado'}</span>
+        <button type="button" className="wa-btn" disabled={!changed || busy} onClick={() => setDraft({})}>Descartar</button>
+        <button type="button" className="wa-btn wa-btn-primary" disabled={!changed || busy} onClick={save}>{busy ? 'Guardando…' : 'Guardar'}</button>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────── Números ─────────────────────────────── */
+function Numbers() {
+  const [range, setRange] = useState('7d');
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    setData(null);
+    botAdmin('GET', '/api/estadisticas', { query: { rango: range }, timeoutMs: 40000 })
+      .then(d => { if (alive) { setData(d); setError(null); } })
+      .catch(err => { if (alive) setError(err); });
+    return () => { alive = false; };
+  }, [range]);
+
+  return (
+    <div className="bot-numbers">
+      <div className="bot-groups" role="group" aria-label="Periodo">
+        {RANGES.map(([id, label]) => <button key={id} type="button" className={id === range ? 'active' : ''} aria-pressed={id === range} onClick={() => setRange(id)}>{label}</button>)}
+      </div>
+      {error && <Setup error={error} />}
+      {!data && !error && <p className="bot-loading" role="status">Calculando…</p>}
+      {data && (
+        <>
+          <section className="bot-card">
+            <h3>Ventas por WhatsApp</h3>
+            <dl className="bot-kpis">
+              <div><dt>Pedidos</dt><dd>{data.ventas.pedidos}</dd></div>
+              <div><dt>Vendido</dt><dd>{soles(data.ventas.total)}</dd></div>
+              <div><dt>Ticket promedio</dt><dd>{soles(data.ventas.ticket)}</dd></div>
+              <div><dt>Cerrados por el bot</dt><dd>{data.ventas.pct_bot}%</dd></div>
+            </dl>
+          </section>
+          <section className="bot-card">
+            <h3>Conversaciones</h3>
+            <dl className="bot-kpis">
+              <div><dt>Personas</dt><dd>{data.contactos.unicos}</dd></div>
+              <div><dt>Nuevas</dt><dd>{data.contactos.nuevos}</dd></div>
+              <div><dt>Compraron</dt><dd>{data.contactos.conversion}%</dd></div>
+              <div><dt>Solo con el bot</dt><dd>{data.contactos.pct_solo_bot}%</dd></div>
+            </dl>
+            <p className="bot-muted">
+              El bot responde en {data.mensajes.respuesta_bot_seg} s (mediana){data.mensajes.respuesta_dueno_min ? `; tú, en ${data.mensajes.respuesta_dueno_min} min` : ''}.
+              {data.mensajes.pico_dia ? ` Más mensajes: ${data.mensajes.pico_dia}` : ''}{data.mensajes.pico_hora !== null && data.mensajes.pico_hora !== undefined ? ` a las ${data.mensajes.pico_hora}:00.` : '.'}
+              {data.bot.calificaciones ? ` Satisfacción ${data.bot.satisfaccion}/5 (${data.bot.calificaciones}).` : ''}
+            </p>
+          </section>
+          {data.ventas.productos?.length > 0 && (
+            <section className="bot-card">
+              <h3>Lo más pedido por WhatsApp</h3>
+              <ol className="bot-rank">
+                {data.ventas.productos.slice(0, 6).map(p => <li key={p.nombre}><span>{p.nombre}</span><b>{p.cantidad}</b><span>{soles(p.importe)}</span></li>)}
+              </ol>
+            </section>
+          )}
+          {data.soporte.por_categoria?.length > 0 && (
+            <section className="bot-card">
+              <h3>Por qué pidieron a una persona</h3>
+              <ul className="bot-list">{data.soporte.por_categoria.slice(0, 6).map(c => <li key={c.clave}>{c.nombre}: {c.n}</li>)}</ul>
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ─────────────────────────────── Probar ─────────────────────────────── */
+function TryBot({ setNotice }) {
+  const [log, setLog] = useState([]);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const send = async (event) => {
+    event.preventDefault();
+    const value = text.trim();
+    if (!value || busy) return;
+    setLog(l => [...l, { from: 'cliente', text: value }]);
+    setText(''); setBusy(true);
+    try {
+      const r = await botAdmin('POST', '/api/simulador', { body: { texto: value }, timeoutMs: 70000 });
+      setLog(l => [...l, ...(r.respuestas || []).map(t => ({ from: 'bot', text: t })), ...(r.paso_a_humano ? [{ from: 'aviso', text: `Pasaría a una persona: ${r.motivo || 'pidió atención'}` }] : []), ...(r.avisos || []).map(t => ({ from: 'aviso', text: t }))]);
+    } catch (err) { setNotice({ type: 'error', text: err.message }); } finally { setBusy(false); }
+  };
+
+  const reset = async () => {
+    try { await botAdmin('POST', '/api/simulador/reiniciar'); setLog([]); } catch (err) { setNotice({ type: 'error', text: err.message }); }
+  };
+
+  return (
+    <div className="bot-try">
+      <p className="bot-muted">Escribe como si fueras un cliente. Es una prueba: no se envía nada por WhatsApp ni se crean pedidos.</p>
+      <div className="bot-try-log" aria-live="polite">
+        {log.length === 0 && <p className="bot-muted">Prueba con «hola, ¿qué sabores tienen?» o «quiero un litro de lúcuma a Av. Perú 345».</p>}
+        {log.map((m, i) => <p key={i} className={`bot-bubble from-${m.from}`}>{m.text}</p>)}
+        {busy && <p className="bot-bubble from-bot is-typing" role="status">Escribiendo…</p>}
+      </div>
+      <form className="bot-inline" onSubmit={send}>
+        <label htmlFor="bot-try-input" className="sr-only">Mensaje de prueba</label>
+        <input id="bot-try-input" className="form-control" value={text} onChange={e => setText(e.target.value)} placeholder="Escribe como cliente…" autoComplete="off" />
+        <button type="submit" className="wa-btn wa-btn-primary" disabled={busy || !text.trim()}>Enviar</button>
+        <button type="button" className="wa-btn" onClick={reset}>Empezar de nuevo</button>
+      </form>
+    </div>
+  );
+}
+
+/* ─────────────────────────────── Módulo ─────────────────────────────── */
+async function openBotPanel() {
+  const session = await currentSession(supabase);
+  if (!session?.access_token) throw new Error('Tu sesión venció. Inicia sesión nuevamente.');
+  const response = await fetch(apiUrl('/api/bot-panel'), { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload?.ok) throw new Error(payload?.error || 'No se pudo abrir el panel del bot.');
+  return payload.url;
+}
+
+export default function BotModule({ isAdmin = false, onOpenChats }) {
+  const [tab, setTab] = useState('resumen');
+  const [notice, setNotice] = useState(null);
+
+  useEffect(() => {
+    if (!notice || notice.type === 'error') return undefined;
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const advanced = async () => {
+    // open the window first (pop-up blockers), then point it at the signed one-time pass
+    const win = window.open('about:blank', '_blank');
+    try {
+      const url = await openBotPanel();
+      if (win) { win.opener = null; win.location.href = url; } else window.location.href = url;
+    } catch (err) {
+      if (win) win.close();
+      setNotice({ type: 'error', text: err.message });
+    }
+  };
+
+  return (
+    <section className="bot-native" aria-label="Bot de WhatsApp">
+      <header className="bot-module-head">
+        <div>
+          <h2>Bot WhatsApp</h2>
+          <p>Encendido, horario, respuestas, ajustes y números del bot, desde tu panel.</p>
+        </div>
+        {isAdmin && <button type="button" className="wa-btn" onClick={advanced}>Sistema del bot</button>}
+      </header>
+      <nav className="bot-tabs" aria-label="Secciones del bot">
+        {TABS.map(t => <button key={t.id} type="button" className={tab === t.id ? 'active' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>{t.label}</button>)}
+      </nav>
+      <Notice notice={notice} onClose={() => setNotice(null)} />
+      {tab === 'resumen' && <Summary isAdmin={isAdmin} onOpenChats={onOpenChats} setNotice={setNotice} />}
+      {tab === 'respuestas' && <QuickReplies setNotice={setNotice} />}
+      {tab === 'ajustes' && <Settings isAdmin={isAdmin} setNotice={setNotice} />}
+      {tab === 'numeros' && <Numbers />}
+      {tab === 'probar' && <TryBot setNotice={setNotice} />}
+    </section>
+  );
+}

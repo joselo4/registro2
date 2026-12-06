@@ -1,0 +1,75 @@
+import { fail, getAuthenticatedUser, json, sameOriginRequest, tooManyRequests } from './_security.js';
+import { orderStaffRole } from './_orderAccess.js';
+import { botSecret } from './_botAuth.js';
+import { CHAT_ROLES } from './bot-chats.js';
+
+// «Bot WhatsApp» module: the admin manages the bot natively through this proxy.
+// The browser sends {method, path, query, body}; only the bot's day-to-day routes pass, and the bot checks
+// them again (it keeps System, its password, number registration and the link key to itself).
+// The operator's role travels as X-Rol so the bot applies the same Cajero limits as here.
+const ROUTES = [
+  ['GET', /^\/api\/(estado|inicio|estadisticas|clientes|carrito|carta|ajustes|plantillas|respuestas|pedidos|ia\/disponibles)$/],
+  ['POST', /^\/api\/(bot\/(encender|apagar)|horario\/rapido|carta\/sincronizar|respuestas|respuestas\/probar|plantillas|simulador|simulador\/reiniciar|whatsapp\/probar|avisos\/probar|ia\/probar|integracion\/probar|primeros-pasos\/[\w-]{1,40}\/ocultar)$/],
+  ['PUT', /^\/api\/(ajustes|carrito|respuestas\/\d{1,9}|plantillas\/\d{1,9})$/],
+  ['DELETE', /^\/api\/(respuestas|plantillas)\/\d{1,9}$/],
+];
+// Cajero runs the shop, not the connection: no WhatsApp/AI/alerts tests, same as in the bot.
+const ADMIN_ONLY = /^\/api\/(whatsapp\/|ia\/|avisos\/|integracion\/)/;
+const QUERY_KEYS = ['desde', 'hasta', 'rango', 'buscar', 'estado'];
+
+export function botAdminTarget(input, role) {
+  const method = String(input?.method || 'GET').toUpperCase();
+  const path = String(input?.path || '');
+  if (!ROUTES.some(([m, re]) => m === method && re.test(path))) return { error: 'Esa acción del bot no está disponible desde la web.' };
+  if (role !== 'admin' && ADMIN_ONLY.test(path)) return { error: 'Esta parte del bot es solo para el administrador.', status: 403 };
+  const query = new URLSearchParams();
+  for (const key of QUERY_KEYS) {
+    const value = input?.query?.[key];
+    if (value !== undefined && value !== null && value !== '') query.set(key, String(value).slice(0, 60));
+  }
+  const body = method === 'GET' || method === 'DELETE' ? undefined : (input?.body ?? {});
+  if (body !== undefined && JSON.stringify(body).length > 60000) return { error: 'Datos demasiado grandes.' };
+  const slow = /simulador|ia\/probar|sincronizar/.test(path);
+  return { method, path: path + (query.size ? `?${query}` : ''), body, timeout: slow ? 70000 : 25000 };
+}
+
+export async function onRequestPost({ request, env }) {
+  try {
+    if (!sameOriginRequest(request)) return fail(403, 'origin', 'Origen no permitido.');
+    const base = String(env.BOT_PANEL_URL || '').trim().replace(/\/+$/, '');
+    if (!base || botSecret(env).length < 32) return fail(503, 'config', 'Falta conectar el bot de WhatsApp (BOT_PANEL_URL y BOT_SECRET en Cloudflare).');
+    if (tooManyRequests(request, 'bot-admin', 180, 60000)) return fail(429, 'limit', 'Demasiadas consultas seguidas. Espera un momento.');
+    const { user, error } = await getAuthenticatedUser(request, env);
+    if (!user) return fail(401, 'auth', error || 'Inicia sesión.');
+    const role = orderStaffRole(user);
+    if (!CHAT_ROLES.includes(role)) return fail(403, 'auth', 'Tu rol no tiene acceso al bot de WhatsApp.');
+    const input = await request.json().catch(() => null);
+    const target = botAdminTarget(input, role);
+    if (target.error) return fail(target.status || 400, 'input', target.error);
+    const operator = String(user.user_metadata?.name || user.user_metadata?.full_name || user.email || 'Operador').slice(0, 50);
+    let response;
+    try {
+      response = await fetch(base + target.path, {
+        method: target.method,
+        headers: {
+          Authorization: `Bearer ${botSecret(env)}`,
+          'X-Operador': encodeURIComponent(operator),
+          'X-Rol': role,
+          ...(target.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: target.body !== undefined ? JSON.stringify(target.body) : undefined,
+        signal: AbortSignal.timeout(target.timeout),
+      });
+    } catch {
+      return fail(504, 'bot', 'El bot no respondió. Revisa que esté encendido.');
+    }
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const detail = typeof data?.detail === 'string' ? data.detail : 'El bot rechazó la solicitud.';
+      return fail(response.status >= 500 ? 502 : response.status, 'bot', detail);
+    }
+    return json({ ok: true, role, data });
+  } catch (err) {
+    return json({ ok: false, error: err.message || 'Error inesperado.' }, 500);
+  }
+}

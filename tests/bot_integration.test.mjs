@@ -129,3 +129,50 @@ test('the bot panel pass is signed with BOT_SECRET and readable by the bot', asy
   const { createHmac } = await import('node:crypto');
   assert.equal(signature, createHmac('sha256', SECRET).update(body).digest('base64url'));
 });
+
+// ── Native «Bot WhatsApp» module ──
+import { botAdminTarget } from '../functions/api/bot-admin.js';
+import { customerProfile } from '../functions/api/bot.js';
+import { settingsChanges, splitPhrases, fieldOptions } from '../src/utils/botAdminFormat.js';
+
+test('bot-admin only lets day-to-day bot routes through, with cashier limits', () => {
+  assert.equal(botAdminTarget({ method: 'GET', path: '/api/estado' }, 'cajero').path, '/api/estado');
+  assert.equal(botAdminTarget({ method: 'POST', path: '/api/bot/apagar' }, 'admin').method, 'POST');
+  assert.equal(botAdminTarget({ method: 'PUT', path: '/api/respuestas/12', body: { nombre: 'x' } }, 'admin').body.nombre, 'x');
+  assert.equal(botAdminTarget({ method: 'GET', path: '/api/estadisticas', query: { rango: '7d', otro: 'x' } }, 'admin').path, '/api/estadisticas?rango=7d');
+  for (const path of ['/api/sistema', '/api/sistema/actualizar', '/api/integracion/clave', '/api/whatsapp/registrar', '/api/login', '/api/estado/../sistema', 'https://evil.test/api/estado']) {
+    assert.ok(botAdminTarget({ method: 'POST', path }, 'admin').error, path);
+  }
+  assert.ok(botAdminTarget({ method: 'DELETE', path: '/api/estado' }, 'admin').error, 'method must match the route');
+  assert.equal(botAdminTarget({ method: 'POST', path: '/api/whatsapp/probar' }, 'cajero').status, 403);
+  assert.ok(!botAdminTarget({ method: 'POST', path: '/api/whatsapp/probar' }, 'admin').error);
+});
+
+test('the bot learns what the web knows about a customer', () => {
+  const order = (id, phone, status, items, extra = {}) => ({ id, status, date: `2026-12-0${id}T15:00:00Z`, grandTotal: 20, items, customer: { phone, name: 'Rosa', orderType: 'Delivery', address: 'Jr. Ayacucho 120' }, ...extra });
+  const orders = [
+    order(1, '987 654 321', 'Entregado', [{ name: 'Litro de lúcuma', quantity: 1 }]),
+    order(2, '+51987654321', 'Entregado', [{ name: 'Litro de lúcuma', quantity: 1 }, { name: 'Cono doble', quantity: 2 }], { source: 'whatsapp' }),
+    order(3, '987654321', 'Cancelado', [{ name: 'Paleta', quantity: 9 }]),
+    order(4, '911111111', 'Entregado', [{ name: 'Otro cliente', quantity: 1 }]),
+  ];
+  const p = customerProfile(orders, '987654321');
+  assert.equal(p.orders, 2);
+  assert.equal(p.webOrders, 1);
+  assert.equal(p.name, 'Rosa');
+  assert.deepEqual(p.favorites.slice(0, 2), ['Litro de lúcuma', 'Cono doble']);
+  assert.deepEqual(p.lastOrder.items, ['1 Litro de lúcuma', '2 Cono doble']);
+  assert.equal(p.lastOrder.address, 'Jr. Ayacucho 120');
+  assert.deepEqual(customerProfile(orders, '900000000'), { orders: 0 });
+});
+
+test('bot settings send back only real changes and never secrets', () => {
+  const groups = { bot: { campos: [
+    { nombre: 'asistente_nombre', tipo: 'texto', valor: 'Frida' },
+    { nombre: 'limite', tipo: 'numero', valor: 5 },
+    { nombre: 'wa_token', tipo: 'texto', secreto: true, valor: '••••' },
+  ] } };
+  assert.deepEqual(settingsChanges(groups, { asistente_nombre: 'Frida', limite: '8', wa_token: 'x' }), { limite: 8 });
+  assert.deepEqual(splitPhrases('hola\n¿abren?, horario\n\n'), ['hola', '¿abren?', 'horario']);
+  assert.deepEqual(fieldOptions('opcion:tú|usted'), ['tú', 'usted']);
+});

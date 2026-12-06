@@ -517,6 +517,15 @@ export default function App() {
 
   const [currentUser, setCurrentUser] = useState(null);
 
+  // The WhatsApp bot sells from this same menu: when the team edits it here, the bot reads it right away.
+  const catalogFirstRender = useRef(true);
+  useEffect(() => {
+    if (catalogFirstRender.current) { catalogFirstRender.current = false; return; }
+    if (!isLoggedIn || view !== 'admin') return;
+    import('./utils/botAdmin').then(m => m.syncBotMenuSoon()).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only menu changes trigger it
+  }, [flavors, toppings, bases, packs, popsicles, deliveryFee, freeDeliveryThreshold, storeName]);
+
   // --- Estados de Integración de Notificaciones (Telegram) ---
   const [telegramToken, setTelegramToken] = useState('');
 

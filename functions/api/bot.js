@@ -6,6 +6,7 @@ import { money } from '../../src/utils/checkout.js';
 // API for the WhatsApp bot (server to server, authenticated with BOT_SECRET):
 //   GET  ?action=ping                  → the bot checks the connection
 //   GET  ?action=orders&since=ISO      → WhatsApp orders changed here since that moment
+//   GET  ?action=customer&phone=9…     → what the shop knows about that customer (orders, favourites, address)
 //   POST {action:'create', order}      → an order closed by the bot enters as "Por Corroborar"
 // Staff validate and dispatch WhatsApp orders here; the bot tells the customer each change.
 
@@ -83,6 +84,34 @@ export function buildBotOrder(order, now = new Date().toISOString()) {
   };
 }
 
+// What the web knows about a WhatsApp customer, so the bot greets them as a regular.
+// Only orders that really happened count (not cancelled); the phone must match its last 9 digits.
+export function customerProfile(orders, phone) {
+  const mine = (orders || []).filter(o => o && o.status !== 'Cancelado' && String(o.customer?.phone || '').replace(/\D/g, '').endsWith(phone))
+    .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
+  if (!mine.length) return { orders: 0 };
+  const last = mine[0];
+  const counts = new Map();
+  for (const o of mine) for (const item of o.items || []) {
+    const name = text(item?.name, 60);
+    if (name) counts.set(name, (counts.get(name) || 0) + (Number(item.quantity) || 1));
+  }
+  const favorites = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name]) => name);
+  const withAddress = mine.find(o => o.customer?.orderType === 'Delivery' && text(o.customer?.address, 200));
+  return {
+    orders: mine.length,
+    webOrders: mine.filter(o => o.source !== 'whatsapp').length,
+    name: text(last.customer?.name, 60),
+    favorites,
+    lastOrder: {
+      date: last.date || '',
+      total: money(last.grandTotal || 0),
+      items: (last.items || []).slice(0, 8).map(item => `${Number(item.quantity) || 1} ${text(item.name, 60)}`),
+      address: withAddress ? text(withAddress.customer.address, 200) : '',
+    },
+  };
+}
+
 const sinceParam = (value) => {
   const date = Date.parse(value || '');
   const floor = Date.now() - 7 * 86400000;              // never scan more than a week
@@ -95,6 +124,19 @@ export async function onRequestGet({ request, env }, makeClient = createAdminCli
     const url = new URL(request.url);
     const action = url.searchParams.get('action');
     if (action === 'ping') return json({ ok: true, version: env.CF_PAGES_COMMIT_SHA ? String(env.CF_PAGES_COMMIT_SHA).slice(0, 7) : '', chats: Boolean(String(env.BOT_PANEL_URL || '').trim()) });
+    if (action === 'customer') {
+      const phone = String(url.searchParams.get('phone') || '').replace(/\D/g, '').slice(-9);
+      if (phone.length < 6) return fail(400, 'input', 'Teléfono inválido.');
+      const client = await makeClient(env);
+      const { data, error } = await client.from('helados_sync')
+        .select('value,updated_at')
+        .like('key', 'order_%')
+        .ilike('value->customer->>phone', `%${phone}%`)
+        .order('updated_at', { ascending: false })
+        .limit(40);
+      if (error) return fail(502, 'read', 'No se pudo leer el cliente.');
+      return json({ ok: true, customer: customerProfile((data || []).map(row => row.value), phone) });
+    }
     if (action !== 'orders') return fail(400, 'input', 'Acción desconocida.');
     const client = await makeClient(env);
     const { data, error } = await client.from('helados_sync')
