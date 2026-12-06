@@ -132,7 +132,8 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
     setBusy('suggest');
     try {
       const data = await botChats('suggest', { params: { wa: openId }, body: {}, timeoutMs: 75000 });
-      if (data?.texto) setDraft(data.texto);
+      // Never wipe what the operator already typed: the suggestion goes after it.
+      if (data?.texto) setDraft(current => (current.trim() ? `${current.trimEnd()}\n\n${data.texto}` : data.texto));
     } catch (error) { setNotice(error.message); } finally { setBusy(''); }
   };
 
@@ -189,7 +190,7 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
               <button type="button" className="wa-back" onClick={() => setOpenId('')} aria-label="Volver a la lista">←</button>
               <div className="wa-who">
                 <b>{chat?.nombre || phoneLabel(openId)}</b>
-                <small>{phoneLabel(openId)}{chat?.total_gastado ? ` · compró S/. ${Number(chat.total_gastado).toFixed(2)}` : ''}</small>
+                <small>{phoneLabel(openId)}{chat?.total_gastado ? ` · compró S/ ${Number(chat.total_gastado).toFixed(2)}` : ''}</small>
               </div>
               <div className="wa-actions">
                 {chat?.modo === 'bot'
@@ -213,7 +214,7 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
               <div className="wa-orders">
                 {chat.pedidos.slice(0, 3).map(p => (
                   <button key={p.id} type="button" className="wa-order" onClick={() => p.web_id && onOpenOrder?.(p.web_id)} disabled={!p.web_id}>
-                    #{p.id}{p.web_id ? ` · ${p.web_id}` : ''} · S/. {Number(p.total).toFixed(2)} · {ORDER_STATE[p.estado] || p.estado}
+                    #{p.id}{p.web_id ? ` · ${p.web_id}` : ''} · S/ {Number(p.total).toFixed(2)} · {ORDER_STATE[p.estado] || p.estado}
                   </button>
                 ))}
               </div>
@@ -224,7 +225,11 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
               : (
                 <form className="wa-compose" onSubmit={send}>
                   <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={2} placeholder="Escribe tu respuesta…" aria-label="Mensaje para el cliente"
-                    onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e); }} />
+                    onKeyDown={e => {
+                      // On phones Enter is a new line (the Send button sends); on a keyboard Enter sends, Shift+Enter adds a line.
+                      const touch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+                      if (e.key === 'Enter' && !e.shiftKey && !touch && !e.nativeEvent.isComposing) send(e);
+                    }} />
                   <div className="wa-compose-actions">
                     <button type="button" className="wa-btn" disabled={!!busy} onClick={suggest}>{busy === 'suggest' ? 'Pensando…' : 'Sugerir'}</button>
                     <button type="submit" className="wa-send" disabled={!draft.trim() || !!busy}>{busy === 'send' ? 'Enviando…' : 'Enviar'}</button>

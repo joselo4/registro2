@@ -16,10 +16,10 @@ test('checkout muestra solo el canal de venta habilitado', () => {
     assert.match(onlyBar, /Recojo en barra/);
     assert.doesNotMatch(onlyBar, /<button[^>]*>(?:<svg[\s\S]*?<\/svg>)? Delivery<\/button>/);
     assert.doesNotMatch(onlyBar, /<button[^>]*>(?:<svg[\s\S]*?<\/svg>)? Mesa<\/button>/);
-    assert.doesNotMatch(onlyBar, /Dirección de Entrega/);
+    assert.doesNotMatch(onlyBar, /Dirección de entrega/);
     const onlyDelivery = renderToStaticMarkup(<Cart cart={cart} shopConfig={{ ...baseConfig, deliveryOrdersEnabled: true }} />);
     assert.match(onlyDelivery, /<button[^>]*>(?:<svg[\s\S]*?<\/svg>)? Delivery<\/button>/);
-    assert.match(onlyDelivery, /Dirección de Entrega/);
+    assert.match(onlyDelivery, /Dirección de entrega/);
     assert.doesNotMatch(onlyDelivery, /Recojo en barra/);
   } finally { globalThis.localStorage = previousStorage; }
 });

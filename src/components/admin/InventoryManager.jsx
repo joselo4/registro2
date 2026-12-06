@@ -532,7 +532,7 @@ export default function InventoryManager({
               <div className="form-group">
                 <label>Categoría</label>
                 <select aria-label="Categoría" className="form-control" value={newFlavor.isPremium} onChange={(e) => setNewFlavor({ ...newFlavor, isPremium: e.target.value === 'true' })}>
-                  <option value="false">Clásico (S/. 1.00)</option><option value="true">Premium (S/. 1.50)</option>
+                  <option value="false">Clásico (S/ 1.00)</option><option value="true">Premium (S/ 1.50)</option>
                 </select>
               </div>
               <div className="form-group" style={{ gridColumn: '1 / -1' }}><label>Descripción</label><input aria-label="Descripción" type="text" className="form-control" value={newFlavor.description} onChange={(e) => setNewFlavor({ ...newFlavor, description: e.target.value })} /></div>
@@ -641,8 +641,8 @@ export default function InventoryManager({
                         {f.isPopular && <span style={{ fontSize: '0.65rem', backgroundColor: 'rgba(231,76,60,0.15)', color: 'var(--danger)', padding: '2px 6px', borderRadius: '8px', fontWeight: 'bold' }}>🔥 Popular</span>}
                       </div>
                     </td>
-                    <td>S/. {parseFloat(f.price || 0).toFixed(2)}</td>
-                    <td>S/. {parseFloat(f.cost !== undefined ? f.cost : 0.35).toFixed(2)}</td>
+                    <td>S/ {parseFloat(f.price || 0).toFixed(2)}</td>
+                    <td>S/ {parseFloat(f.cost !== undefined ? f.cost : 0.35).toFixed(2)}</td>
                     <td>
                       <button 
                         className="admin-action-btn"
@@ -793,8 +793,8 @@ export default function InventoryManager({
                       </div>
                     </td>
                     <td><span style={{ textTransform: 'capitalize', fontSize: '0.75rem', backgroundColor: 'rgba(0,0,0,0.05)', padding: '2px 6px', borderRadius: '4px' }}>{t.category}</span></td>
-                    <td>S/. {parseFloat(t.price || 0).toFixed(2)}</td>
-                    <td>S/. {parseFloat(t.cost !== undefined ? t.cost : 0.15).toFixed(2)}</td>
+                    <td>S/ {parseFloat(t.price || 0).toFixed(2)}</td>
+                    <td>S/ {parseFloat(t.cost !== undefined ? t.cost : 0.15).toFixed(2)}</td>
                     <td>
                       <button 
                         className="admin-action-btn"
@@ -923,8 +923,8 @@ export default function InventoryManager({
                         <span>{b.name}</span>
                       </div>
                     </td>
-                    <td>S/. {parseFloat(b.price || 0).toFixed(2)}</td>
-                    <td>S/. {parseFloat(b.cost !== undefined ? b.cost : 0.15).toFixed(2)}</td>
+                    <td>S/ {parseFloat(b.price || 0).toFixed(2)}</td>
+                    <td>S/ {parseFloat(b.cost !== undefined ? b.cost : 0.15).toFixed(2)}</td>
                     <td>
                       <button 
                         className="admin-action-btn"
@@ -1247,8 +1247,8 @@ export default function InventoryManager({
                         </div>
                       </div>
                     </td>
-                    <td>S/. {parseFloat(p.price || 0).toFixed(2)}</td>
-                    <td>S/. {parseFloat(p.cost !== undefined ? p.cost : 4.00).toFixed(2)}</td>
+                    <td>S/ {parseFloat(p.price || 0).toFixed(2)}</td>
+                    <td>S/ {parseFloat(p.cost !== undefined ? p.cost : 4.00).toFixed(2)}</td>
                     <td><span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>{p.items || 'No especificado'}</span></td>
                     <td>
                       <button 
@@ -1340,8 +1340,8 @@ export default function InventoryManager({
                 {popsicles.map(p => (
                   <tr key={p.id}>
                     <td><div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>{p.image ? <img src={p.image} alt="" style={{ width: 34, height: 46, objectFit: 'contain' }} /> : '🍭'}<div><strong>{p.name}</strong><div style={{ color: 'var(--text-light)', fontSize: '.72rem' }}>{p.badge}</div></div></div></td>
-                    <td>S/. {Number(p.price || 0).toFixed(2)}</td>
-                    <td>S/. {Number(p.cost || 0).toFixed(2)}</td>
+                    <td>S/ {Number(p.price || 0).toFixed(2)}</td>
+                    <td>S/ {Number(p.cost || 0).toFixed(2)}</td>
                     <td><button className="admin-action-btn" onClick={() => onUpdatePopsicles(popsicles.map(x => x.id === p.id ? { ...x, active: x.active === false } : x))}>{p.active !== false ? '🟢 Activa' : '🔴 Oculta'}</button></td>
                     <td><button className="admin-action-btn" onClick={() => { setShowAddPopsicle(false); setEditingPopsicle(p); }}>✏️</button><button className="admin-action-btn" style={{ color: 'var(--danger)' }} onClick={() => { if (window.confirm(`¿Eliminar ${p.name}?`)) onUpdatePopsicles(popsicles.filter(x => x.id !== p.id)); }}>🗑️</button></td>
                   </tr>

@@ -25,7 +25,8 @@ export default function IceCreamCustomizer({bases = [], flavors = [], toppings =
   const [baseId, setBaseId] = useState(() => (isEditing && activeBases.find(b => b.id === editingItem.base?.id)?.id) || activeBases.find(b => b.id === defaults.baseId)?.id || activeBases[0]?.id);
   const [scoopIds, setScoopIds] = useState(() => {
     if (isEditing) return editedIds(editingItem.scoops).filter(id => activeFlavors.some(f => f.id === id)).slice(0, MAX_SCOOPS);
-    const f = activeFlavors.find(f => f.id === defaults.flavorId) || activeFlavors.find(f => f.id === 'lucuma') || activeFlavors[0];
+    // Only a flavour the owner chose as default starts selected; otherwise the customer picks (price starts at the base).
+    const f = activeFlavors.find(f => f.id === defaults.flavorId);
     return f ? [f.id] : [];
   });
   const [toppingIds, setToppingIds] = useState(() => isEditing

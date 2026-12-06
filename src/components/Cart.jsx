@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import Icon from './Icon';
+import useDialogFocus from '../utils/useDialogFocus';
 import CartItemPreview from './CartItemPreview';
 import './checkout.css';
 import DessertPreview from './DessertPreview';
@@ -10,7 +11,6 @@ import { sanitizeHTML, sanitizeText, safeStorage } from '../utils/security';
 import { checkoutStorage, checkoutTotals } from '../utils/checkout';
 import { enabledOrderChannels, isOrderTypeEnabled, preferredOrderType } from '../utils/orderChannels';
 import { validateOrderInput } from '../utils/orderValidation';
-import { quickScoopItem } from '../utils/dessert';
 import { checkCoupon } from '../utils/apiClient';
 import { suggestFreeDeliveryCloser, suggestPack } from '../utils/cartSuggestions';
 
@@ -44,7 +44,9 @@ export default function Cart({
   tableNumber = null, 
   occupiedTables = [], 
   shopConfig, 
-  trackEvent 
+  trackEvent,
+  toppings = [],
+  onRestoreItem
 }) {
   const alert = (msg) => {
     if (showAlert) {
@@ -64,14 +66,25 @@ export default function Cart({
   const [address, setAddress] = useState(() => safeStorage.getItem('last_customer_address', ''));
   const [selectedPaymentMethod, setPaymentMethod] = useState('Yape'); // Yape, Plin, Efectivo, Transferencia, Tarjeta
   const [paymentTiming, setPaymentTiming] = useState('Al llegar');
+  const [morePayments, setMorePayments] = useState(false);
   const enabledPaymentMethods = getEnabledPaymentMethods(shopConfig);
   const paymentMethod = selectPaymentMethod(selectedPaymentMethod, enabledPaymentMethods);
+  // Two levels: the two methods most people use, the rest one tap away.
+  const primaryPayments = (() => {
+    const common = enabledPaymentMethods.filter(m => m === 'Yape' || m === 'Efectivo');
+    return common.length ? common : enabledPaymentMethods.slice(0, 2);
+  })();
+  const showAllPayments = morePayments || !primaryPayments.includes(paymentMethod);
+  const shownPayments = showAllPayments ? enabledPaymentMethods : primaryPayments;
+  const hiddenPayments = enabledPaymentMethods.filter(m => !shownPayments.includes(m));
   const [operationCode, setOperationCode] = useState('');
   const [copiedPhone, setCopiedPhone] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [sendToWhatsApp, setSendToWhatsApp] = useState(shopConfig?.defaultWhatsAppEnabled ?? false);
   const [showValidationModal, setShowValidationModal] = useState(false);
+  const validationDialogRef = useRef(null);
+  useDialogFocus(showValidationModal, validationDialogRef);
   const [fieldErrors, setFieldErrors] = useState({});
   const clearFieldError = field => setFieldErrors(current => (current[field] ? { ...current, [field]: undefined } : current));
 
@@ -82,12 +95,36 @@ export default function Cart({
   const showOpCodeField = isDigitalPayment && paymentTiming === 'Anticipado' && shopConfig?.showOperationCodeField !== false;
   const requireOpCode = showOpCodeField && shopConfig?.requireOperationCode === true;
 
-  const IMPULSE_ITEMS = [
-    { id: 'impulse_fudge', name: 'Salsa Fudge Artesanal', price: 1.5, icon: '🍫' },
-    { id: 'impulse_oreo', name: 'Topping Galleta Oreo', price: 1.5, icon: '🍪' },
-    { id: 'impulse_chispas', name: 'Lentejitas Chocolate', price: 1.0, icon: '🍬' },
-    { id: 'impulse_cono', name: 'Cono Artesanal Extra', price: 1.5, icon: '🧇' }
-  ];
+  // Extras are the toppings the owner priced in the panel: never a hardcoded price.
+  const extraItems = (Array.isArray(toppings) ? toppings : [])
+    .filter(t => t && t.id && t.active !== false && Number(t.price) > 0)
+    .slice(0, 4)
+    .map(t => ({ id: t.id, name: t.name, price: Number(t.price) }));
+  const [submitError, setSubmitError] = useState(null);
+  const [lastRemoved, setLastRemoved] = useState(null);
+  useEffect(() => {
+    if (!lastRemoved) return undefined;
+    const timer = setTimeout(() => setLastRemoved(null), 7000);
+    return () => clearTimeout(timer);
+  }, [lastRemoved]);
+  const removeItem = (index) => {
+    const item = cart[index];
+    if (!item) return;
+    onRemoveFromCart(index);
+    setLastRemoved({ item, index });
+  };
+  const undoRemove = () => {
+    if (!lastRemoved) return;
+    if (onRestoreItem) onRestoreItem(lastRemoved.item, lastRemoved.index);
+    else onAddToCart(lastRemoved.item);
+    setLastRemoved(null);
+  };
+  const undoBar = lastRemoved && (
+    <div className="cart-undo" role="status">
+      <span>Quitaste {lastRemoved.item.name}.</span>
+      <button type="button" onClick={undoRemove}>Deshacer</button>
+    </div>
+  );
 
   const formatPhoneDisplay = (raw) => {
     const digits = String(raw || '').replace(/\D/g, '');
@@ -95,11 +132,12 @@ export default function Cart({
     if (clean.length === 9) {
       return `${clean.slice(0, 3)} ${clean.slice(3, 6)} ${clean.slice(6)}`;
     }
-    return clean || '987 654 321';
+    return clean;
   };
 
   const handleCopyStorePhone = () => {
-    const raw = String(storePhone || '987654321').replace(/\D/g, '');
+    const raw = String(storePhone || '').replace(/\D/g, '');
+    if (!raw) return;
     const numToCopy = raw.length === 11 && raw.startsWith('51') ? raw.slice(2) : raw;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(numToCopy);
@@ -118,7 +156,6 @@ export default function Cart({
       name: item.name,
       price: item.price,
       quantity: 1,
-      icon: item.icon,
       image: ''
     });
   };
@@ -250,9 +287,19 @@ export default function Cart({
     return { finalName, finalPhone, finalAddress, activeMesaNumber };
   };
 
+  const friendlyOrderError = (err) => {
+    const raw = String(err?.message || '');
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'Parece que no tienes conexión a internet.';
+    if (/failed to fetch|network|load failed|timeout|abort|econn|\b5\d\d\b/i.test(raw)) return 'No logramos comunicarnos con la tienda.';
+    if (raw && raw.length <= 160 && /[áéíóúñ¿¡]|\b(tu|pedido|precio|cupón|tienda|delivery)\b/i.test(raw) && !/error:|exception|undefined|null|stack/i.test(raw)) return raw;
+    return 'Algo falló al registrar tu pedido.';
+  };
+
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
     if (isSubmitting || submittingRef.current) return;
+    setSubmitError(null);
+    let fallbackWhatsApp = '';
     if (!isOrderTypeEnabled(shopConfig, orderType)) {
       alert('Este canal de atención no está disponible. Elige otro antes de confirmar.');
       return;
@@ -350,6 +397,8 @@ export default function Cart({
       let whatsappMessage = `${whatsappGreeting}\n\n*Código:* ${orderId}\n*Cliente:* ${finalName}\n${destLine}\n*WhatsApp:* ${finalPhone}\n*Pago:* ${paymentMethod} · ${effectivePaymentTiming}${opCodeLine}\n\n*Pedido:*\n${itemsText}\n\n*Subtotal:* S/ ${cartSubtotal.toFixed(2)}${couponLine}\n*Delivery:* S/ ${activeDeliveryFee.toFixed(2)}\n*Total:* S/ ${total.toFixed(2)}${trackerLink}\n\n${whatsappFooter}`;
       
       let whatsappUrl = buildWhatsAppHref(storePhone, whatsappMessage);
+      // If the web can't save the order, the customer can still send it by WhatsApp (without the tracking link).
+      fallbackWhatsApp = storePhone ? buildWhatsAppHref(storePhone, whatsappMessage.replace(trackerLink, '')) : '';
 
       // Registrar pedido en la base de datos (y esperar a que finalice la sincronización en Supabase)
       for (let attempt = 0; ; attempt++) {
@@ -413,9 +462,7 @@ export default function Cart({
         setTimeout(() => { submittingRef.current = false; setIsSubmitting(false); }, 2000);
     } catch (err) {
       console.error("Fallo al enviar pedido:", err);
-      const message = err?.message || 'No se pudo confirmar el pedido. Conservamos tu carrito para que vuelvas a intentarlo.';
-      if (showAlert) showAlert('No pudimos confirmar tu pedido', `${message} Tu carrito sigue guardado.`, 'warning');
-      else alert(message);
+      setSubmitError({ message: friendlyOrderError(err), whatsappUrl: fallbackWhatsApp });
       setIsSubmitting(false);
       submittingRef.current = false;
     }
@@ -433,16 +480,11 @@ export default function Cart({
     handleSubmit(e);
   };
 
-  const handleAddRandomScoop = () => {
-    const activeFlavors = flavors.filter(f => f.active !== false);
-    if (activeFlavors.length === 0) return;
-    const randomFlavor = activeFlavors[Math.floor(Math.random() * activeFlavors.length)];
-    onAddToCart(quickScoopItem(randomFlavor, bases));
-  };
 
   // The suggestion only stores which pack to offer; name and price come from
   // the live catalogue so the order API accepts it.
   const missingForSuggestions = orderType === 'Delivery' && freeDeliveryEnabled && Number(freeDeliveryThreshold) > 0 && !isFreeDelivery ? missingForFreeDelivery : 0;
+  const deliveryUpsellActive = orderType === 'Delivery' && freeDeliveryEnabled && freeDeliveryThreshold > 0 && !isFreeDelivery;
   const recommendedPack = (() => {
     if (cartRecommendedPack?.active === false) return null;
     const suggestion = suggestPack({ packs, cart, missingForFreeDelivery: missingForSuggestions, preferredId: cartRecommendedPack?.id || cartRecommendedPack?.packId });
@@ -504,8 +546,9 @@ export default function Cart({
           <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '0.85rem' }} onClick={() => setView('shop')}>
             ← Tienda
           </button>
-          <h2 style={{ fontSize: '1.5rem' }}>Mi Carrito</h2>
+          <h2 style={{ fontSize: '1.5rem' }}>Tu pedido</h2>
         </div>
+        {undoBar}
         <div className="cart-empty" style={{ textAlign: 'center', padding: '50px 20px', background: 'var(--bg-secondary)', borderRadius: '16px', border: '1px dashed var(--border-color)' }}>
           <div className="view-hero-icon" aria-hidden="true"><Icon name="bag" size={32} /></div>
           <h3 style={{ fontSize: '1.25rem', marginBottom: '8px' }}>Tu carrito está vacío</h3>
@@ -545,22 +588,14 @@ export default function Cart({
           boxShadow: 'none'
         }}>
           {isFreeDelivery ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <span className="view-hero-icon" style={{ margin: 0, width: '52px', height: '52px', flex: '0 0 auto' }} aria-hidden="true"><Icon name="check" size={26} /></span>
-              <div>
-                <strong style={{ fontSize: '1rem', color: 'var(--success)', display: 'block' }}>
-                  ¡Genial! Calificas para DELIVERY GRATIS
-                </strong>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-light)', marginTop: '2px', margin: 0 }}>
-                  Has superado los S/ {freeDeliveryThreshold.toFixed(2)}. ¡Tu envío corre por cuenta de la casa!
-                </p>
-              </div>
-            </div>
+            <p className="free-delivery-done">
+              <Icon name="check" size={18} /> <span><strong>Tu delivery es gratis.</strong> Tu pedido pasa los S/ {freeDeliveryThreshold.toFixed(2)}.</span>
+            </p>
           ) : (
             <div>
               <div style={{ fontSize: '0.9rem', lineHeight: 1.4, color: 'var(--text-dark)' }}>
                 <Icon name="scooter" size={18} /> Te faltan <strong style={{ color: 'var(--primary-color)' }}>S/ {missingForFreeDelivery.toFixed(2)}</strong> para tu <strong>delivery gratis</strong>
-                <small style={{ display: 'block', color: 'var(--text-light)', fontSize: '0.75rem' }}>Gratis desde S/ {freeDeliveryThreshold.toFixed(2)}</small>
+                <small style={{ display: 'block', color: 'var(--text-light)', fontSize: '0.8rem' }}>Gratis desde S/ {freeDeliveryThreshold.toFixed(2)}</small>
               </div>
 
               <div style={{
@@ -581,7 +616,7 @@ export default function Cart({
               </div>
               
               <div style={{ marginTop: '10px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {freeDeliveryCloser ? (
+                {freeDeliveryCloser && (
                   <button
                     type="button"
                     onClick={() => shopOpen && onAddToCart(freeDeliveryCloser.item)}
@@ -590,21 +625,14 @@ export default function Cart({
                   >
                     + {freeDeliveryCloser.label} · S/ {freeDeliveryCloser.item.price.toFixed(2)} <span>y tu delivery sale gratis</span>
                   </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleAddRandomScoop}
-                    className="btn btn-secondary"
-                    style={{ padding: '6px 12px', fontSize: '0.75rem', flex: '1 1 120px' }}
-                  >
-                    <Icon name="sparkle" size={18} /> Bola sorpresa
-                  </button>
                 )}
               </div>
             </div>
           )}
         </div>
       )}
+
+      {undoBar}
 
       <div className="cart-layout">
         
@@ -615,7 +643,7 @@ export default function Cart({
               <div className="cart-item-info">
                 <CartItemPreview item={item} literConfig={literConfig} />
                 <div className="cart-item-details">
-                  <h4 style={{ fontSize: '0.95rem' }}>{item.name}</h4>
+                  <h3 className="cart-item-name">{item.name}</h3>
                   {renderItemDetails(item)}
                   {onEditItem && (item.type === 'custom' || item.type === 'liter') && (
                     <button type="button" className="cart-edit-btn" disabled={!shopOpen} onClick={() => onEditItem(index)} aria-label={`Editar ${item.name}`}>
@@ -627,24 +655,24 @@ export default function Cart({
 
               <div className="cart-item-actions" style={{ flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <button className="qty-btn" disabled={!shopOpen} onClick={() => shopOpen && onUpdateQuantity(index, item.quantity - 1)} style={{ width: '24px', height: '24px', fontSize: '0.8rem', opacity: !shopOpen ? 0.5 : 1, cursor: !shopOpen ? 'not-allowed' : 'pointer' }} aria-label={`Quitar una unidad de ${item.name}`}>−</button>
+                  <button className="qty-btn" disabled={!shopOpen} onClick={() => shopOpen && onUpdateQuantity(index, item.quantity - 1)} style={{ width: '32px', height: '32px', fontSize: '1rem', opacity: !shopOpen ? 0.5 : 1, cursor: !shopOpen ? 'not-allowed' : 'pointer' }} aria-label={`Quitar una unidad de ${item.name}`}>−</button>
                   <span style={{ fontWeight: 700, minWidth: '15px', textAlign: 'center', fontSize: '0.85rem' }}>{item.quantity}</span>
-                  <button className="qty-btn" aria-label={`Agregar una unidad de ${item.name}`} disabled={!shopOpen || item.quantity >= 99} onClick={() => shopOpen && onUpdateQuantity(index, item.quantity + 1)} style={{ width: '24px', height: '24px', fontSize: '0.8rem', opacity: (!shopOpen || item.quantity >= 99) ? 0.5 : 1, cursor: (!shopOpen || item.quantity >= 99) ? 'not-allowed' : 'pointer' }}>+</button>
+                  <button className="qty-btn" aria-label={`Agregar una unidad de ${item.name}`} disabled={!shopOpen || item.quantity >= 99} onClick={() => shopOpen && onUpdateQuantity(index, item.quantity + 1)} style={{ width: '32px', height: '32px', fontSize: '1rem', opacity: (!shopOpen || item.quantity >= 99) ? 0.5 : 1, cursor: (!shopOpen || item.quantity >= 99) ? 'not-allowed' : 'pointer' }}>+</button>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>S/ {(item.price * item.quantity).toFixed(2)}</span>
-                  <button className="remove-btn" aria-label={`Eliminar ${item.name}`} title={`Eliminar ${item.name}`} disabled={!shopOpen} onClick={() => shopOpen && onRemoveFromCart(index)} style={{ padding: '2px', fontSize: '0.9rem', opacity: !shopOpen ? 0.5 : 1, cursor: !shopOpen ? 'not-allowed' : 'pointer' }}><Icon name="trash" size={19} /></button>
+                  <button className="remove-btn" aria-label={`Eliminar ${item.name}`} title={`Eliminar ${item.name}`} disabled={!shopOpen} onClick={() => shopOpen && removeItem(index)} style={{ padding: '2px', fontSize: '0.9rem', opacity: !shopOpen ? 0.5 : 1, cursor: !shopOpen ? 'not-allowed' : 'pointer' }}><Icon name="trash" size={19} /></button>
                 </div>
               </div>
             </div>
           ))}
 
-          {/* Sugerencia de Venta Cruzada Dinámica */}
-          {recommendedPack && (
+          {/* One suggestion at a time: free delivery first, then a pack, then extras */}
+          {recommendedPack && !deliveryUpsellActive && (
             <div className="glass-card cart-pack-suggestion" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)' }}>
               <div style={{ maxWidth: '75%' }}>
                 <strong style={{ fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '6px' }}><Icon name="gift" size={16} /> {recommendedPack.unlocksFreeDelivery ? 'Súmalo y tu delivery sale GRATIS' : 'Combo recomendado'}</strong>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-light)', display: 'block', marginTop: '2px' }}>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-light)', display: 'block', marginTop: '2px' }}>
                   {recommendedPack.name} por S/ {Number(recommendedPack.price).toFixed(2)}{recommendedPack.description ? ` (${String(recommendedPack.description).replace(/S\/\.\s?/g, 'S/ ')})` : ''}.
                 </span>
               </div>
@@ -658,8 +686,8 @@ export default function Cart({
             </div>
           )}
 
-          {/* Venta Cruzada por Impulso (Toppings y Agregados Rápidos) */}
-          <div className="glass-card impulse-cross-sells" style={{
+          {!deliveryUpsellActive && !recommendedPack && extraItems.length > 0 && (
+          <div className="impulse-cross-sells" style={{
             padding: '12px',
             marginTop: '10px',
             borderRadius: 'var(--radius-md)',
@@ -668,12 +696,11 @@ export default function Cart({
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
               <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                <Icon name="sparkle" size={16} /> Añade un toque especial a tu helado
+                Agrega un extra
               </span>
-              <span style={{ fontSize: '0.68rem', color: 'var(--text-light)' }}>1-toque</span>
             </div>
             <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '4px', scrollbarWidth: 'none' }}>
-              {IMPULSE_ITEMS.map(imp => {
+              {extraItems.map(imp => {
                 const inCart = cart.find(i => i.id === imp.id);
                 return (
                   <button
@@ -692,7 +719,7 @@ export default function Cart({
                       background: inCart ? 'rgba(46, 204, 113, 0.1)' : 'var(--bg-secondary)',
                       cursor: shopOpen ? 'pointer' : 'not-allowed',
                       whiteSpace: 'nowrap',
-                      fontSize: '0.74rem',
+                      fontSize: '0.8rem',
                       color: 'var(--text-dark)',
                       transition: 'all 0.2s ease',
                       flexShrink: 0
@@ -703,23 +730,25 @@ export default function Cart({
                     <strong style={{ color: 'var(--primary-color)', marginLeft: '2px' }}>
                       +S/ {imp.price.toFixed(2)}
                     </strong>
-                    {inCart && <span style={{ fontSize: '0.68rem', color: 'var(--success)', fontWeight: 700 }}>({inCart.quantity})</span>}
+                    {inCart && <span style={{ fontSize: '0.8rem', color: 'var(--success)', fontWeight: 700 }}>({inCart.quantity})</span>}
                   </button>
                 );
               })}
             </div>
           </div>
+          )}
         </div>
 
         {/* Formulario Exprés */}
         <div className="glass checkout-section" style={{ padding: '15px', borderRadius: 'var(--radius-md)' }}>
           <div className="checkout-heading"><h3>Finaliza tu pedido</h3><p>Completa tus datos para confirmar la compra.</p></div>
           
+          {storePhone && (
           <button
             type="button"
             className="checkout-help-link"
             onClick={() => {
-              const waUrl = `https://wa.me/${String(storePhone || '51987654321').replace(/\D/g, '')}?text=${encodeURIComponent('¡Hola! Estoy revisando mi carrito de compras y tengo una consulta sobre mi pedido 🍦')}`;
+              const waUrl = `https://wa.me/${String(storePhone || '').replace(/\D/g, '')}?text=${encodeURIComponent('¡Hola! Estoy revisando mi carrito de compras y tengo una consulta sobre mi pedido 🍦')}`;
               const waWindow = window.open(waUrl, '_blank', 'noopener,noreferrer');
               if (waWindow) waWindow.opener = null;
             }}
@@ -729,6 +758,7 @@ export default function Cart({
             </svg>
             <span>¿Dudas con tu pedido? Escríbenos por WhatsApp</span>
           </button>
+          )}
           
           {!shopOpen && (
             <div style={{
@@ -737,7 +767,7 @@ export default function Cart({
               color: 'var(--danger)',
               padding: '10px',
               borderRadius: '6px',
-              fontSize: '0.75rem',
+              fontSize: '0.8rem',
               fontWeight: 'bold',
               textAlign: 'center',
               marginBottom: '10px'
@@ -750,14 +780,14 @@ export default function Cart({
             
             {(channels.Mesa || channels.Barra || channels.Delivery) && (
               <div className="form-group">
-                <label style={{ fontSize: '0.8rem', fontWeight: 'bold' }}>Tipo de Servicio</label>
+                <label style={{ fontSize: '0.8rem', fontWeight: 'bold' }}>¿Cómo lo recibes?</label>
                 {tableNumber && channels.Mesa ? (
                   <div style={{ display: 'flex', gap: '8px', marginBottom: '4px' }}>
                     <button
                       type="button"
                       className={`payment-btn ${orderType === 'Mesa' ? 'selected' : ''}`} aria-pressed={orderType === 'Mesa'}
                       onClick={() => setOrderType('Mesa')}
-                      style={{ flex: 1, padding: '8px', fontSize: '0.75rem', opacity: !shopOpen ? 0.5 : 1, cursor: !shopOpen ? 'not-allowed' : 'pointer' }}
+                      style={{ flex: 1, padding: '8px', fontSize: '0.8rem', opacity: !shopOpen ? 0.5 : 1, cursor: !shopOpen ? 'not-allowed' : 'pointer' }}
                       disabled={!shopOpen}
                     >
                       <Icon name="table" size={16} /> Consumo en mesa {tableNumber}
@@ -766,7 +796,7 @@ export default function Cart({
                       type="button"
                       className={`payment-btn ${orderType === 'Mesa_Llevar' ? 'selected' : ''}`} aria-pressed={orderType === 'Mesa_Llevar'}
                       onClick={() => setOrderType('Mesa_Llevar')}
-                      style={{ flex: 1, padding: '8px', fontSize: '0.75rem', opacity: !shopOpen ? 0.5 : 1, cursor: !shopOpen ? 'not-allowed' : 'pointer' }}
+                      style={{ flex: 1, padding: '8px', fontSize: '0.8rem', opacity: !shopOpen ? 0.5 : 1, cursor: !shopOpen ? 'not-allowed' : 'pointer' }}
                       disabled={!shopOpen}
                     >
                       <Icon name="bag" size={16} /> Mesa {tableNumber}: para llevar
@@ -774,7 +804,7 @@ export default function Cart({
                   </div>
                 ) : (
                   <div className="service-options">
-                    {channels.Mesa && tableOrdersEnabled && <button type="button" className={`payment-btn ${needsTable ? 'selected' : ''}`} aria-pressed={needsTable} onClick={() => setOrderType('Mesa')} disabled={!shopOpen}><Icon name="table" size={18} /> Mesa</button>}
+                    {channels.Mesa && tableOrdersEnabled && !channels.Delivery && !channels.Barra && <button type="button" className={`payment-btn ${needsTable ? 'selected' : ''}`} aria-pressed={needsTable} onClick={() => setOrderType('Mesa')} disabled={!shopOpen}><Icon name="table" size={18} /> Mesa</button>}
                     {channels.Barra && <button type="button" className={`payment-btn ${orderType === 'Barra' ? 'selected' : ''}`} aria-pressed={orderType === 'Barra'} onClick={() => setOrderType('Barra')} disabled={!shopOpen}><Icon name="bag" size={18} /> Recojo en barra</button>}
                     {channels.Delivery && <button type="button" className={`payment-btn ${orderType === 'Delivery' ? 'selected' : ''}`} aria-pressed={orderType === 'Delivery'} onClick={() => setOrderType('Delivery')} disabled={!shopOpen}><Icon name="scooter" size={18} /> Delivery</button>}
                   </div>
@@ -785,7 +815,7 @@ export default function Cart({
             {!needsTable && (
               <>
                 <div className="form-group">
-                  <label htmlFor={FIELD_IDS.name} style={{ fontSize: '0.8rem' }}>¿Tu Nombre?</label>
+                  <label htmlFor={FIELD_IDS.name} style={{ fontSize: '0.8rem' }}>Tu nombre</label>
                   <input
                     id={FIELD_IDS.name}
                     name="name"
@@ -808,7 +838,7 @@ export default function Cart({
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor={FIELD_IDS.phone} style={{ fontSize: '0.8rem' }}>WhatsApp / Teléfono</label>
+                  <label htmlFor={FIELD_IDS.phone} style={{ fontSize: '0.8rem' }}>Tu WhatsApp</label>
                   <input
                     id={FIELD_IDS.phone}
                     name="tel"
@@ -834,7 +864,7 @@ export default function Cart({
 
             {needsTable && (
               <div className="form-group">
-                <label htmlFor={tableNumber ? undefined : FIELD_IDS.table} style={{ fontSize: '0.8rem', fontWeight: 'bold' }}>Número de Mesa</label>
+                <label htmlFor={tableNumber ? undefined : FIELD_IDS.table} style={{ fontSize: '0.8rem', fontWeight: 'bold' }}>Número de mesa</label>
                 {tableNumber ? (
                   <div style={{
                     padding: '10px 14px',
@@ -879,7 +909,7 @@ export default function Cart({
                   </select>
                 )}
                 {occupiedTables.includes(String(localTableNumber || tableNumber)) && (
-                  <span style={{ color: 'var(--danger)', fontSize: '0.72rem', fontWeight: 'bold', display: 'block', marginTop: '4px' }}>
+                  <span style={{ color: 'var(--danger)', fontSize: '0.8rem', fontWeight: 'bold', display: 'block', marginTop: '4px' }}>
                     Esta mesa tiene un pedido activo. Debe ser liberada por el mesero antes de volver a pedir.
                   </span>
                 )}
@@ -888,13 +918,13 @@ export default function Cart({
 
             {orderType === 'Delivery' && (
               <div className="form-group">
-                <label htmlFor={FIELD_IDS.address} style={{ fontSize: '0.8rem' }}>Dirección de Entrega</label>
+                <label htmlFor={FIELD_IDS.address} style={{ fontSize: '0.8rem' }}>Dirección de entrega</label>
                 <input
                   id={FIELD_IDS.address}
                   name="street-address"
                   type="text"
                   className="form-control"
-                  placeholder="Ej. Jr. Tarapacá 489, Magdalena"
+                  placeholder="Ej. Av. Perú 345, frente al mercado"
                   autoComplete="street-address"
                   enterKeyHint="done"
                   maxLength={300}
@@ -926,22 +956,27 @@ export default function Cart({
             )}
 
             <div className="form-group">
-              <label style={{ fontSize: '0.8rem' }}>Forma de Pago</label>
-              <div className="payment-options" style={{ gap: '6px', flexWrap: 'wrap' }}>
-                {enabledPaymentMethods.map(method => (
+              <span id="payment-method-label" className="checkout-label">¿Cómo pagas?</span>
+              <div className="payment-options" role="group" aria-labelledby="payment-method-label" style={{ gap: '6px', flexWrap: 'wrap' }}>
+                {shownPayments.map(method => (
                   <button
                     key={method}
                     type="button"
                     className={`payment-btn ${paymentMethod === method ? 'selected' : ''}`}
                     aria-pressed={paymentMethod === method}
                     onClick={() => shopOpen && setPaymentMethod(method)}
-                    style={{ fontSize: '0.75rem', padding: '6px', opacity: !shopOpen ? 0.5 : 1, cursor: !shopOpen ? 'not-allowed' : 'pointer' }}
+                    style={{ fontSize: '0.8rem', padding: '6px', opacity: !shopOpen ? 0.5 : 1, cursor: !shopOpen ? 'not-allowed' : 'pointer' }}
                     disabled={!shopOpen}
                   >
                     <Icon name={method === 'Yape' || method === 'Plin' ? 'phone' : method === 'Efectivo' ? 'cash' : method === 'Transferencia' ? 'bank' : 'card'} size={18} /> {['Yape', 'Plin', 'Efectivo', 'Transferencia'].includes(method) ? method : 'Tarjeta'}
                   </button>
                 ))}
               </div>
+              {hiddenPayments.length > 0 && (
+                <button type="button" className="payment-more" aria-expanded="false" onClick={() => setMorePayments(true)}>
+                  Más opciones: {hiddenPayments.map(m => (['Yape', 'Plin', 'Efectivo', 'Transferencia'].includes(m) ? m : 'Tarjeta')).join(', ')}
+                </button>
+              )}
               {!enabledPaymentMethods.length && <p role="alert" style={{ fontSize: '0.875rem', margin: '8px 0', color: 'var(--danger)' }}>No hay métodos de pago disponibles. Intenta más tarde.</p>}
               {paymentMethod === 'Tarjeta' && <p style={{ fontSize: '0.875rem', margin: '8px 0', color: 'var(--text-light)' }}>Pago con tarjeta al recibir el pedido, mediante POS.</p>}
               {isDigitalPayment && (
@@ -975,7 +1010,7 @@ export default function Cart({
                     </strong>
                   </div>
                   <span style={{
-                    fontSize: '0.7rem',
+                    fontSize: '0.8rem',
                     fontWeight: 'bold',
                     padding: '2px 8px',
                     borderRadius: '10px',
@@ -986,6 +1021,7 @@ export default function Cart({
                   </span>
                 </div>
 
+                {storePhone ? (
                 <div style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -997,9 +1033,9 @@ export default function Cart({
                   marginBottom: '10px'
                 }}>
                   <div>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-light)', display: 'block' }}>Número oficial:</span>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-light)', display: 'block' }}>Número oficial:</span>
                     <strong className="allow-select" style={{ fontSize: '1.05rem', letterSpacing: '0.5px' }}>
-                      {formatPhoneDisplay(storePhone || '987654321')}
+                      {formatPhoneDisplay(storePhone)}
                     </strong>
                   </div>
                   <button
@@ -1007,7 +1043,7 @@ export default function Cart({
                     className="btn btn-secondary"
                     onClick={handleCopyStorePhone}
                     style={{
-                      fontSize: '0.75rem',
+                      fontSize: '0.8rem',
                       padding: '5px 10px',
                       borderRadius: '6px',
                       borderColor: paymentMethod === 'Yape' ? '#742284' : '#00a896',
@@ -1018,16 +1054,21 @@ export default function Cart({
                     {copiedPhone ? '¡Copiado!' : 'Copiar'}
                   </button>
                 </div>
+                ) : (
+                  <p style={{ fontSize: '0.88rem', margin: '0 0 10px' }}>Te enviaremos el número para pagar apenas confirmes.</p>
+                )}
 
                 {showOpCodeField && (
                   <div>
-                    <label style={{ fontSize: '0.78rem', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                      N° de operación {paymentMethod}{requireOpCode ? ' *' : ' (Opcional - Acelera tu pedido)'}:
+                    <label htmlFor="operation-code" style={{ fontSize: '0.85rem', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
+                      N° de operación {paymentMethod}{requireOpCode ? ' (obligatorio)' : ' (opcional, acelera tu pedido)'}
                     </label>
                     <input
+                      id="operation-code"
                       type="text"
+                      inputMode="numeric"
                       className="form-control"
-                      placeholder="Ej. 123456 (Últimos dígitos de tu comprobante)"
+                      placeholder="Ej. 123456"
                       value={operationCode}
                       onChange={(e) => setOperationCode(e.target.value.replace(/[^0-9A-Za-z]/g, ''))}
                       style={{ padding: '7px 10px', fontSize: '0.82rem', fontFamily: 'monospace' }}
@@ -1035,7 +1076,7 @@ export default function Cart({
                       disabled={!shopOpen}
                       required={requireOpCode}
                     />
-                    <span style={{ fontSize: '0.68rem', color: 'var(--text-light)', display: 'block', marginTop: '3px' }}>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-light)', display: 'block', marginTop: '3px' }}>
                       {requireOpCode
                         ? 'Este campo es obligatorio para procesar tu pedido.'
                         : 'Si aún no has pagado, puedes confirmarlo ahora y adjuntar la captura al WhatsApp.'}
@@ -1067,7 +1108,7 @@ export default function Cart({
                     type="button"
                     className="btn btn-secondary"
                     onClick={handleApplyCoupon}
-                    style={{ padding: '6px 12px', fontSize: '0.75rem' }}
+                    style={{ padding: '6px 12px', fontSize: '0.8rem' }}
                     disabled={!shopOpen || checkingCoupon}
                     aria-busy={checkingCoupon}
                   >
@@ -1076,13 +1117,13 @@ export default function Cart({
                 </div>
               ) : (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(46, 204, 113, 0.1)', border: '1px solid rgba(46, 204, 113, 0.2)', padding: '6px 10px', borderRadius: '6px' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--success)' }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--success)' }}>
                     <Icon name="ticket" size={16} /> {appliedCoupon.code} ({appliedCoupon.description}) aplicado
                   </span>
                   <button
                     type="button"
                     onClick={handleRemoveCoupon}
-                    style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: shopOpen ? 'pointer' : 'not-allowed', fontSize: '0.75rem', fontWeight: 'bold' }}
+                    style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: shopOpen ? 'pointer' : 'not-allowed', fontSize: '0.8rem', fontWeight: 'bold' }}
                     disabled={!shopOpen}
                   >
                     Remover
@@ -1090,7 +1131,7 @@ export default function Cart({
                 </div>
               )}
               {couponError && (
-                <span style={{ color: 'var(--danger)', fontSize: '0.7rem', display: 'block', marginTop: '4px', fontWeight: 600 }}>
+                <span style={{ color: 'var(--danger)', fontSize: '0.8rem', display: 'block', marginTop: '4px', fontWeight: 600 }}>
                   {couponError}
                 </span>
               )}
@@ -1125,10 +1166,10 @@ export default function Cart({
                   <span>- S/ {discount.toFixed(2)}</span>
                 </div>
               )}
-              {!tableNumber && (
+              {orderType === 'Delivery' && (
                 <div className="cart-summary-row" style={{ marginTop: '4px' }}>
-                  <span>Envío:</span>
-                  <span>{isFreeDelivery ? <strong style={{ color: 'var(--success)' }}>GRATIS</strong> : `S/ ${activeDeliveryFee.toFixed(2)}`}</span>
+                  <span>Delivery:</span>
+                  <span>{isFreeDelivery ? <strong style={{ color: 'var(--success)' }}>Gratis</strong> : `S/ ${activeDeliveryFee.toFixed(2)}`}</span>
                 </div>
               )}
               <div className="cart-summary-total" style={{ fontSize: '1.05rem', marginTop: '6px', paddingTop: '6px' }}>
@@ -1137,51 +1178,51 @@ export default function Cart({
               </div>
             </div>
 
+            {submitError && (
+              <div className="checkout-error" role="alert">
+                <strong>No pudimos enviar tu pedido</strong>
+                <p>{submitError.message} Tu carrito sigue guardado.</p>
+                <div className="checkout-error-actions">
+                  <button type="submit" className="btn btn-secondary" disabled={isSubmitting}>Reintentar</button>
+                  {submitError.whatsappUrl && (
+                    <a className="btn btn-secondary" href={submitError.whatsappUrl} target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="checkout-submit-bar">
             <button 
               type="submit" 
-              className="btn btn-primary" 
-              style={{ 
-                width: '100%', 
-                marginTop: '10px', 
-                padding: '12px', 
-                fontSize: '0.95rem', 
-                fontWeight: 700,
-                opacity: (isSubmitting || !shopOpen) ? 0.6 : 1, 
-                cursor: (isSubmitting || !shopOpen) ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px'
-              }}
+              className="btn btn-primary checkout-submit" 
               disabled={isSubmitting || !shopOpen || !paymentMethod}
+              aria-busy={isSubmitting}
             >
               {!shopOpen ? (
-                'Tienda cerrada (fuera de horario)'
+                'Tienda cerrada por ahora'
               ) : isSubmitting ? (
-                <>
-                  <span aria-hidden="true">⏳</span>
-                  <span>Asegurando tu pedido...</span>
-                </>
+                'Enviando tu pedido…'
               ) : !paymentMethod ? (
                 'Confirmar pedido'
               ) : (
                 `Confirmar pedido · S/ ${total.toFixed(2)}`
               )}
             </button>
+            </div>
           </form>
         </div>
 
       </div>
 
       {showValidationModal && (
-        <div style={{
+        <div onClick={() => setShowValidationModal(false)} style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           backgroundColor: 'rgba(0, 0, 0, 0.87)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           zIndex: 100000, padding: '20px', backdropFilter: 'blur(8px)',
           WebkitBackdropFilter: 'blur(8px)'
         }}>
-          <div style={{
+          <div ref={validationDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="validation-title" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') setShowValidationModal(false); }} style={{
             background: 'var(--bg-primary, #ffffff)',
             color: 'var(--text-dark, #1e293b)',
             borderRadius: '24px', 
@@ -1195,9 +1236,9 @@ export default function Cart({
             border: '1.5px solid var(--border-color)'
           }}>
             <div className="view-hero-icon" aria-hidden="true"><Icon name="search" size={30} /></div>
-            <h3 style={{ fontSize: '1.4rem', color: 'var(--primary-color)', margin: '0 0 8px 0', fontFamily: 'var(--font-title)', fontWeight: 800 }}>
-              Verifica tu diseño
-            </h3>
+            <h2 id="validation-title" style={{ fontSize: '1.4rem', color: 'var(--text-dark)', margin: '0 0 8px 0' }}>
+              Revisa tu helado
+            </h2>
             <p style={{ fontSize: '0.88rem', color: 'var(--text-dark)', opacity: 0.85, margin: '0 0 16px 0', lineHeight: 1.45 }}>
               Asegúrate de haber elegido todos los sabores y toppings que deseas antes de confirmarlo.
             </p>
@@ -1220,17 +1261,7 @@ export default function Cart({
                       syrup={item.syrup}
                     />
                   </div>
-                  <div style={{ 
-                    fontSize: '0.82rem', 
-                    color: 'var(--text-dark)', 
-                    marginTop: '12px', 
-                    textAlign: 'left', 
-                    lineHeight: 1.5, 
-                    background: 'var(--bg-primary, #ffffff)', 
-                    padding: '10px 12px', 
-                    borderRadius: '10px', 
-                    border: '1px solid var(--border-color)' 
-                  }}>
+                  <div style={{ fontSize: '0.88rem', color: 'var(--text-dark)', marginTop: '12px', textAlign: 'left', lineHeight: 1.5 }}>
                     <div><strong>Sabores:</strong> {item.scoops.map(s => typeof s === 'string' ? s : s.name).join(', ')}</div>
                     {item.toppings.length > 0 && <div style={{ marginTop: '3px' }}><strong>Toppings:</strong> {item.toppings.map(t => typeof t === 'string' ? t : t.name).join(', ')}</div>}
                     {item.syrup && <div style={{ marginTop: '3px' }}><strong>Salsa:</strong> {item.syrup.name}</div>}
@@ -1255,13 +1286,11 @@ export default function Cart({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '8px',
-                  boxShadow: '0 4px 12px rgba(255, 71, 87, 0.35)'
+                  gap: '8px'
                 }}
                 disabled={isSubmitting}
               >
-                <span>Sí, ¡es lo que quiero!</span>
-                <span style={{ opacity: 0.9 }}>• S/ {total.toFixed(2)}</span>
+                <span>Sí, confirmar · S/ {total.toFixed(2)}</span>
               </button>
               <button 
                 type="button"
@@ -1276,7 +1305,7 @@ export default function Cart({
                   border: '1px solid var(--border-color)' 
                 }}
               >
-                <Icon name="pencil" size={16} /> Corregir / volver al carrito
+                <Icon name="pencil" size={16} /> Volver y cambiar
               </button>
             </div>
           </div>

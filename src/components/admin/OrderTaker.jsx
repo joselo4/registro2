@@ -145,7 +145,7 @@ export default function OrderTaker({ catalog, onPlaceOrder, showAlert, shopConfi
     
     const computedTotal = Number(calculateTotal());
     if (computedTotal === 0) {
-      if (!window.confirm('⚠️ El monto total de este pedido es S/. 0.00. ¿Estás seguro de registrarlo como un pedido gratuito o de cortesía?')) {
+      if (!window.confirm('⚠️ El monto total de este pedido es S/ 0.00. ¿Estás seguro de registrarlo como un pedido gratuito o de cortesía?')) {
         return;
       }
     }
@@ -250,10 +250,10 @@ export default function OrderTaker({ catalog, onPlaceOrder, showAlert, shopConfi
               </p>
               <ul style={{ paddingLeft: '18px', margin: '0 0 10px 0', fontSize: '0.82rem', color: 'var(--text-dark)' }}>
                 {activeIceCream.scoops.map((f, i) => (
-                  <li key={i}>Sabor: <strong>{f.name}</strong> (+S/. {Number(f.price || 0).toFixed(2)})</li>
+                  <li key={i}>Sabor: <strong>{f.name}</strong> (+S/ {Number(f.price || 0).toFixed(2)})</li>
                 ))}
                 {activeIceCream.toppings.map((t, i) => (
-                  <li key={i}>Topping: <strong>{t.name}</strong> (+S/. {Number(t.price || 0).toFixed(2)})</li>
+                  <li key={i}>Topping: <strong>{t.name}</strong> (+S/ {Number(t.price || 0).toFixed(2)})</li>
                 ))}
               </ul>
 
@@ -386,7 +386,7 @@ export default function OrderTaker({ catalog, onPlaceOrder, showAlert, shopConfi
           
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 'auto', fontSize: '1.2rem', fontWeight: 800, paddingTop: '12px', borderTop: '2px solid var(--border-color)' }}>
             <span>TOTAL:</span>
-            <span style={{ color: 'var(--primary-color)' }}>S/. {calculateTotal()}</span>
+            <span style={{ color: 'var(--primary-color)' }}>S/ {calculateTotal()}</span>
           </div>
           <button 
             className="btn btn-primary" 
@@ -427,7 +427,7 @@ export default function OrderTaker({ catalog, onPlaceOrder, showAlert, shopConfi
                   {b.name.toLowerCase().includes('cono') ? '🍦' : '🍧'}
                 </span>
                 <span style={{ display: 'block', fontWeight: 600, fontSize: '0.78rem', marginBottom: '3px' }}>{b.name}</span>
-                <span style={{ fontSize: '0.74rem', opacity: 0.9 }}>S/. {Number(b.price || 0).toFixed(2)}</span>
+                <span style={{ fontSize: '0.74rem', opacity: 0.9 }}>S/ {Number(b.price || 0).toFixed(2)}</span>
               </button>
             ))}
           </div>
@@ -454,7 +454,7 @@ export default function OrderTaker({ catalog, onPlaceOrder, showAlert, shopConfi
                 disabled={!activeIceCream}
               >
                 <span style={{ display: 'block', fontWeight: 600, fontSize: '0.78rem', marginBottom: '2px' }}>{f.name}</span>
-                <span style={{ color: 'var(--primary-color)', fontSize: '0.74rem', fontWeight: 600 }}>+ S/. {Number(f.price || 0).toFixed(2)}</span>
+                <span style={{ color: 'var(--primary-color)', fontSize: '0.74rem', fontWeight: 600 }}>+ S/ {Number(f.price || 0).toFixed(2)}</span>
               </button>
             ))}
           </div>
@@ -481,7 +481,7 @@ export default function OrderTaker({ catalog, onPlaceOrder, showAlert, shopConfi
                 disabled={!activeIceCream}
               >
                 <span style={{ display: 'block', fontWeight: 600, fontSize: '0.78rem', marginBottom: '2px' }}>{t.name}</span>
-                <span style={{ color: 'var(--primary-color)', fontSize: '0.74rem', fontWeight: 600 }}>+ S/. {Number(t.price || 0).toFixed(2)}</span>
+                <span style={{ color: 'var(--primary-color)', fontSize: '0.74rem', fontWeight: 600 }}>+ S/ {Number(t.price || 0).toFixed(2)}</span>
               </button>
             ))}
           </div>
@@ -505,7 +505,7 @@ export default function OrderTaker({ catalog, onPlaceOrder, showAlert, shopConfi
                 onClick={() => handleAddDirectItem({ id: 'quick_cono_1', type: 'quick_ice', name: 'Cono Simple (1 Bola)', price: 5.0 })}
               >
                 <span style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem' }}>🍦 Cono 1 Bola</span>
-                <span style={{ color: 'var(--warning)', fontSize: '0.8rem', fontWeight: 'bold' }}>S/. 5.00</span>
+                <span style={{ color: 'var(--warning)', fontSize: '0.8rem', fontWeight: 'bold' }}>S/ 5.00</span>
               </button>
               <button
                 type="button"
@@ -513,7 +513,7 @@ export default function OrderTaker({ catalog, onPlaceOrder, showAlert, shopConfi
                 onClick={() => handleAddDirectItem({ id: 'quick_cono_2', type: 'quick_ice', name: 'Cono Doble (2 Bolas)', price: 8.0 })}
               >
                 <span style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem' }}>🍦🍦 Cono 2 Bolas</span>
-                <span style={{ color: 'var(--warning)', fontSize: '0.8rem', fontWeight: 'bold' }}>S/. 8.00</span>
+                <span style={{ color: 'var(--warning)', fontSize: '0.8rem', fontWeight: 'bold' }}>S/ 8.00</span>
               </button>
               <button
                 type="button"
@@ -521,7 +521,7 @@ export default function OrderTaker({ catalog, onPlaceOrder, showAlert, shopConfi
                 onClick={() => handleAddDirectItem({ id: 'quick_copa_3', type: 'quick_ice', name: 'Copa Artesanal (3 Bolas)', price: 12.0 })}
               >
                 <span style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem' }}>🍨 Copa 3 Bolas</span>
-                <span style={{ color: 'var(--accent-violet)', fontSize: '0.8rem', fontWeight: 'bold' }}>S/. 12.00</span>
+                <span style={{ color: 'var(--accent-violet)', fontSize: '0.8rem', fontWeight: 'bold' }}>S/ 12.00</span>
               </button>
             </div>
           </div>
@@ -540,7 +540,7 @@ export default function OrderTaker({ catalog, onPlaceOrder, showAlert, shopConfi
                   onClick={() => handleAddDirectItem({ id: p.id, type: 'popsicle', name: 'Paleta: ' + p.name, price: Number(p.price || 3.0) })}
                 >
                   <span style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '3px' }}>🍭 {p.name}</span>
-                  <span style={{ color: 'var(--info)', fontSize: '0.8rem', fontWeight: 'bold' }}>S/. {Number(p.price || 3.0).toFixed(2)}</span>
+                  <span style={{ color: 'var(--info)', fontSize: '0.8rem', fontWeight: 'bold' }}>S/ {Number(p.price || 3.0).toFixed(2)}</span>
                 </button>
               ))}
             </div>
@@ -559,7 +559,7 @@ export default function OrderTaker({ catalog, onPlaceOrder, showAlert, shopConfi
                   onClick={() => handleAddDirectItem({ id: 'liter', type: 'liter', name: 'Helado 1 Litro Familiar', price: Number(literConfig?.price || 15.0) })}
                 >
                   <span style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '3px' }}>🍨 Litro Familiar</span>
-                  <span style={{ color: 'var(--warning)', fontSize: '0.8rem', fontWeight: 'bold' }}>S/. {Number(literConfig?.price || 15.0).toFixed(2)}</span>
+                  <span style={{ color: 'var(--warning)', fontSize: '0.8rem', fontWeight: 'bold' }}>S/ {Number(literConfig?.price || 15.0).toFixed(2)}</span>
                 </button>
               )}
               {packs.filter(p => p.active !== false).map(p => (
@@ -570,7 +570,7 @@ export default function OrderTaker({ catalog, onPlaceOrder, showAlert, shopConfi
                   onClick={() => handleAddDirectItem({ id: p.id, type: 'pack', name: 'Pack: ' + p.name, price: Number(p.price) })}
                 >
                   <span style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem', marginBottom: '3px' }}>🎁 {p.name}</span>
-                  <span style={{ color: 'var(--success)', fontSize: '0.8rem', fontWeight: 'bold' }}>S/. {Number(p.price).toFixed(2)}</span>
+                  <span style={{ color: 'var(--success)', fontSize: '0.8rem', fontWeight: 'bold' }}>S/ {Number(p.price).toFixed(2)}</span>
                 </button>
               ))}
             </div>
@@ -590,7 +590,7 @@ export default function OrderTaker({ catalog, onPlaceOrder, showAlert, shopConfi
                   onClick={() => handleAddDirectItem({ id: t.id, type: 'topping_direct', name: 'Extra: ' + t.name, price: Number(t.price || 1.0) })}
                 >
                   <span style={{ display: 'block', fontWeight: 600, fontSize: '0.78rem' }}>{t.name}</span>
-                  <span style={{ color: 'var(--primary-color)', fontSize: '0.74rem', fontWeight: 'bold' }}>+ S/. {Number(t.price || 1.0).toFixed(2)}</span>
+                  <span style={{ color: 'var(--primary-color)', fontSize: '0.74rem', fontWeight: 'bold' }}>+ S/ {Number(t.price || 1.0).toFixed(2)}</span>
                 </button>
               ))}
             </div>

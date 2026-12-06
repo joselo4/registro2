@@ -2021,6 +2021,8 @@ export default function App() {
             occupiedTables={shopConfig.occupiedTables || []}
             shopConfig={shopConfig}
             trackEvent={trackEvent}
+            toppings={toppings}
+            onRestoreItem={(item, index) => setCart(current => { const next = [...current]; next.splice(Math.min(index, next.length), 0, item); return next; })}
           />
         )}
 
@@ -2194,17 +2196,19 @@ export default function App() {
               Facebook
             </a>
           )}
-          <a href={`https://wa.me/${String(storePhone || '51987654321').replace(/\D/g, '')}?text=${encodeURIComponent(whatsappContactMessage || '¡Hola! Me gustaría hacer una consulta. 🍦')}`} target="_blank" rel="noopener noreferrer">
+          {storePhone && (
+          <a href={`https://wa.me/${String(storePhone || '').replace(/\D/g, '')}?text=${encodeURIComponent(whatsappContactMessage || '¡Hola! Me gustaría hacer una consulta. 🍦')}`} target="_blank" rel="noopener noreferrer">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4.5 19.5l1.2-3.6A7.5 7.5 0 1 1 8.4 18.6z" /></svg>
             WhatsApp
           </a>
+          )}
         </nav>
         <p className="site-footer-legal">&copy; {new Date().getFullYear()} {storeName}. Todos los derechos reservados. Hecho con mucho amor por heladeros artesanales.</p>
       </footer>
       )}
 
       {/* 📱 BARRA DE NAVEGACIÓN INFERIOR PARA MÓVIL (Bottom Tab Bar) */}
-      {!isVendorApp && (
+      {!isVendorApp && view !== 'admin' && (
         <nav className="mobile-tab-bar glass" aria-label="Accesos rápidos">
           <a 
             href="#tienda"
@@ -2273,7 +2277,7 @@ export default function App() {
       )}
 
       {/* 💬 Burbuja de Chat Puente a Telegram (oculta en los armadores y en el checkout, que tienen su propia acción principal) */}
-      {!isVendorApp && !['customizer', 'liter-customizer', 'cart'].includes(view) && (
+      {!isVendorApp && !showFloatingCart && !['customizer', 'liter-customizer', 'cart'].includes(view) && (
         <React.Suspense fallback={null}>
           <LiveChatTelegramBridge
             telegramToken={telegramToken}

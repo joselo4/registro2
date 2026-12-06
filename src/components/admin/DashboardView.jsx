@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { isRecognizedSale, orderRecognizedAt } from '../../utils/orderLifecycle';
+import { isRecognizedSale, orderRecognizedAt, statusLabel } from '../../utils/orderLifecycle';
 
 export default function DashboardView({
   orders,
@@ -97,7 +97,7 @@ export default function DashboardView({
     order.items.forEach(item => {
       const qty = item.quantity || 1;
       if (item.type === 'custom') {
-        // Envase cost (cono/vaso = S/. 0.15, waffle = S/. 0.50)
+        // Envase cost (cono/vaso = S/ 0.15, waffle = S/ 0.50)
         if (item.base) {
           const dbBase = bases.find(b => b.id === item.base.id);
           const baseCost = (dbBase && dbBase.cost !== undefined) ? parseFloat(dbBase.cost) : (item.base.id === 'waffle' ? 0.50 : 0.15);
@@ -281,7 +281,7 @@ export default function DashboardView({
     dynamicInsights.push({
       type: 'pricing',
       title: `Ajuste de Tarifa Sabor Estrella: ${flavorName}`,
-      desc: `Este sabor artesanal es altamente preferido con ${flavorCount} bolas ordenadas. Te sugerimos subir el precio de la bola en +S/. 0.20. Esto incrementará tus ganancias netas en S/. ${profitBumps} adicionales con impacto de demanda casi nulo.`,
+      desc: `Este sabor artesanal es altamente preferido con ${flavorCount} bolas ordenadas. Te sugerimos subir el precio de la bola en +S/ 0.20. Esto incrementará tus ganancias netas en S/ ${profitBumps} adicionales con impacto de demanda casi nulo.`,
       badge: 'Recomendado'
     });
   }
@@ -300,7 +300,7 @@ export default function DashboardView({
     dynamicInsights.push({
       type: 'ticket',
       title: 'Aumentar Ticket Promedio',
-      desc: `El ticket medio actual de S/. ${avgTicketPeriod.toFixed(2)} es inferior a la meta de S/. 15.00 para envío gratuito. Proponer sugerencias cruzadas (salsas, extras) elevará el ticket medio.`,
+      desc: `El ticket medio actual de S/ ${avgTicketPeriod.toFixed(2)} es inferior a la meta de S/ 15.00 para envío gratuito. Proponer sugerencias cruzadas (salsas, extras) elevará el ticket medio.`,
       badge: 'Sugerencia'
     });
   }
@@ -407,14 +407,14 @@ export default function DashboardView({
           {/* Barra de progreso de meta diaria */}
           <div className="glass" style={{ padding: '15px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', fontWeight: 'bold' }}>
-              <span>🎯 Meta de Ventas Diaria: S/. {salesGoal.toFixed(2)}</span>
+              <span>🎯 Meta de Ventas Diaria: S/ {salesGoal.toFixed(2)}</span>
               <span style={{ color: 'var(--primary-color)' }}>{progressPercent}% Completado</span>
             </div>
             <div style={{ width: '100%', height: '8px', background: 'var(--border-color)', borderRadius: '4px', marginTop: '8px', overflow: 'hidden' }}>
               <div style={{ width: `${progressPercent}%`, height: '100%', background: 'var(--primary-color)', transition: 'width 0.4s ease' }}></div>
             </div>
             <p style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '6px', marginBottom: 0 }}>
-              Llevas acumulado <strong>S/. {salesToday.toFixed(2)}</strong> hoy en base a tu objetivo diario de ventas.
+              Llevas acumulado <strong>S/ {salesToday.toFixed(2)}</strong> hoy en base a tu objetivo diario de ventas.
             </p>
           </div>
 
@@ -424,21 +424,21 @@ export default function DashboardView({
               <span className="stat-icon" style={{ fontSize: '1.8rem', padding: '6px' }}>💰</span>
               <div>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>Ventas Brutas</span>
-                <div className="stat-value" style={{ fontSize: '1.15rem', fontWeight: 'bold' }}>S/. {totalSalesPeriod.toFixed(2)}</div>
+                <div className="stat-value" style={{ fontSize: '1.15rem', fontWeight: 'bold' }}>S/ {totalSalesPeriod.toFixed(2)}</div>
               </div>
             </div>
             <div className="glass stat-card" style={{ padding: '12px 15px' }}>
               <span className="stat-icon" style={{ fontSize: '1.8rem', padding: '6px' }}>🍦</span>
               <div>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>Ventas Netas</span>
-                <div className="stat-value" style={{ fontSize: '1.15rem', fontWeight: 'bold' }}>S/. {netProductSales.toFixed(2)}</div>
+                <div className="stat-value" style={{ fontSize: '1.15rem', fontWeight: 'bold' }}>S/ {netProductSales.toFixed(2)}</div>
               </div>
             </div>
             <div className="glass stat-card" style={{ padding: '12px 15px' }}>
               <span className="stat-icon" style={{ fontSize: '1.8rem', padding: '6px' }}>🚚</span>
               <div>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>Envío / Delivery</span>
-                <div className="stat-value" style={{ fontSize: '1.15rem', fontWeight: 'bold' }}>S/. {deliveryRevenue.toFixed(2)}</div>
+                <div className="stat-value" style={{ fontSize: '1.15rem', fontWeight: 'bold' }}>S/ {deliveryRevenue.toFixed(2)}</div>
               </div>
             </div>
             <div className="glass stat-card" style={{ padding: '12px 15px' }}>
@@ -452,7 +452,7 @@ export default function DashboardView({
               <span className="stat-icon" style={{ fontSize: '1.8rem', padding: '6px' }}>📈</span>
               <div>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>Ticket Promedio</span>
-                <div className="stat-value" style={{ fontSize: '1.15rem', fontWeight: 'bold' }}>S/. {avgTicketPeriod.toFixed(2)}</div>
+                <div className="stat-value" style={{ fontSize: '1.15rem', fontWeight: 'bold' }}>S/ {avgTicketPeriod.toFixed(2)}</div>
               </div>
             </div>
             <div className="glass stat-card" style={{ padding: '12px 15px', background: 'rgba(255, 107, 129, 0.03)' }}>
@@ -520,7 +520,7 @@ export default function DashboardView({
                               transform="rotate(-90 38 38)"
                               style={{ transition: 'stroke-dashoffset 0.5s ease', cursor: 'pointer' }}
                             >
-                              <title>{`${item.label}: S/. ${item.value.toFixed(2)}`}</title>
+                              <title>{`${item.label}: S/ ${item.value.toFixed(2)}`}</title>
                             </circle>
                           );
                         })}
@@ -533,7 +533,7 @@ export default function DashboardView({
                             <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                               <span style={{ display: 'inline-block', width: '7px', height: '7px', borderRadius: '50%', backgroundColor: item.color, flexShrink: 0 }}></span>
                               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                <strong>{item.label}:</strong> S/. {item.value.toFixed(2)} ({pct}%)
+                                <strong>{item.label}:</strong> S/ {item.value.toFixed(2)} ({pct}%)
                               </span>
                             </div>
                           );
@@ -550,11 +550,11 @@ export default function DashboardView({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px', fontSize: '0.75rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>🛵 Reparto a domicilio:</span>
-                    <strong>S/. {salesByDeliveryType.delivery.toFixed(2)} ({totalSalesPeriod > 0 ? Math.round((salesByDeliveryType.delivery / totalSalesPeriod) * 100) : 0}%)</strong>
+                    <strong>S/ {salesByDeliveryType.delivery.toFixed(2)} ({totalSalesPeriod > 0 ? Math.round((salesByDeliveryType.delivery / totalSalesPeriod) * 100) : 0}%)</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>🏪 Recojo en tienda:</span>
-                    <strong>S/. {salesByDeliveryType.pickup.toFixed(2)} ({totalSalesPeriod > 0 ? Math.round((salesByDeliveryType.pickup / totalSalesPeriod) * 100) : 0}%)</strong>
+                    <strong>S/ {salesByDeliveryType.pickup.toFixed(2)} ({totalSalesPeriod > 0 ? Math.round((salesByDeliveryType.pickup / totalSalesPeriod) * 100) : 0}%)</strong>
                   </div>
                 </div>
               </div>
@@ -576,14 +576,14 @@ export default function DashboardView({
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '15px', marginBottom: '20px' }}>
           <div style={{ background: 'var(--bg-primary)', padding: '12px 15px', borderRadius: '8px', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <span style={{ fontSize: '0.72rem', color: 'var(--text-light)', fontWeight: 600 }}>Ventas Netas de Productos</span>
-            <span style={{ fontSize: '1.25rem', fontWeight: 'bold', color: 'var(--text-dark)' }}>S/. {netProductSales.toFixed(2)}</span>
+            <span style={{ fontSize: '1.25rem', fontWeight: 'bold', color: 'var(--text-dark)' }}>S/ {netProductSales.toFixed(2)}</span>
           </div>
           <div style={{ background: 'var(--bg-primary)', padding: '12px 15px', borderRadius: '8px', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <span style={{ fontSize: '0.72rem', color: 'var(--text-light)', fontWeight: 600 }}>Costo Estimado de Insumos (COGS)</span>
-            <span style={{ fontSize: '1.25rem', fontWeight: 'bold', color: 'var(--danger)' }}>S/. {estimatedCOGS.toFixed(2)}</span>
+            <span style={{ fontSize: '1.25rem', fontWeight: 'bold', color: 'var(--danger)' }}>S/ {estimatedCOGS.toFixed(2)}</span>
           </div>
           <div style={{ background: 'var(--bg-primary)', padding: '12px 15px', borderRadius: '8px', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <span style={{ fontSize: '1.25rem', fontWeight: 'bold', color: 'var(--success)' }}>S/. {estimatedUtility.toFixed(2)}</span>
+            <span style={{ fontSize: '1.25rem', fontWeight: 'bold', color: 'var(--success)' }}>S/ {estimatedUtility.toFixed(2)}</span>
             <span style={{ fontSize: '0.72rem', color: 'var(--text-light)', fontWeight: 600 }}>Utilidad Neta Estimada</span>
           </div>
           <div style={{ background: 'var(--bg-primary)', padding: '12px 15px', borderRadius: '8px', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -693,7 +693,7 @@ export default function DashboardView({
                         rx="3"
                         style={{ transition: 'all 0.5s cubic-bezier(0.16, 1, 0.3, 1)', cursor: 'pointer' }}
                       >
-                        <title>{`${d.dateStr}: S/. ${d.sales.toFixed(2)} (${d.validCount} pedidos)`}</title>
+                        <title>{`${d.dateStr}: S/ ${d.sales.toFixed(2)} (${d.validCount} pedidos)`}</title>
                       </rect>
                       
                       {d.sales > 0 && (
@@ -766,9 +766,9 @@ export default function DashboardView({
                           <span style={{ color: 'var(--text-light)' }}> / </span>
                           <span style={{ color: 'var(--danger)' }}>{day.canceledCount}</span>
                         </td>
-                        <td style={{ textAlign: 'right' }}>S/. {day.subtotal.toFixed(2)}</td>
-                        <td style={{ textAlign: 'right', color: 'var(--text-light)' }}>S/. {day.deliveryFee.toFixed(2)}</td>
-                        <td style={{ textAlign: 'right' }}><strong style={{ color: 'var(--primary-color)' }}>S/. {day.sales.toFixed(2)}</strong></td>
+                        <td style={{ textAlign: 'right' }}>S/ {day.subtotal.toFixed(2)}</td>
+                        <td style={{ textAlign: 'right', color: 'var(--text-light)' }}>S/ {day.deliveryFee.toFixed(2)}</td>
+                        <td style={{ textAlign: 'right' }}><strong style={{ color: 'var(--primary-color)' }}>S/ {day.sales.toFixed(2)}</strong></td>
                         <td style={{ textAlign: 'center' }}>
                           {day.sales === 0 ? (
                             <span style={{ color: 'var(--text-light)' }}>-</span>
@@ -831,11 +831,11 @@ export default function DashboardView({
                                         color: 'white',
                                         backgroundColor: o.status === 'Entregado' ? 'var(--success)' : o.status === 'Cancelado' ? 'var(--danger)' : 'var(--secondary-color)'
                                       }}>
-                                        {o.status}
+                                        {statusLabel(o.status)}
                                       </span>
                                       <div style={{ marginTop: '4px' }}>
                                         <span>Método: <strong>{o.customer.paymentMethod}</strong></span>
-                                        <span style={{ marginLeft: '12px' }}>Total: <strong style={{ color: 'var(--primary-color)' }}>S/. {o.grandTotal.toFixed(2)}</strong></span>
+                                        <span style={{ marginLeft: '12px' }}>Total: <strong style={{ color: 'var(--primary-color)' }}>S/ {o.grandTotal.toFixed(2)}</strong></span>
                                       </div>
                                     </div>
                                     
@@ -844,7 +844,7 @@ export default function DashboardView({
                                       <ul style={{ margin: '4px 0 0 0', paddingLeft: '15px' }}>
                                         {o.items.map((item, idx) => (
                                           <li key={idx}>
-                                            {item.quantity}x {item.name || (item.type === 'custom' ? 'Helado Personalizado' : 'Pack')} - S/. {item.price.toFixed(2)}
+                                            {item.quantity}x {item.name || (item.type === 'custom' ? 'Helado Personalizado' : 'Pack')} - S/ {item.price.toFixed(2)}
                                           </li>
                                         ))}
                                       </ul>

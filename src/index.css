@@ -1,6 +1,6 @@
 :root {
-  --font-title: 'Bricolage Grotesque', sans-serif;
-  --font-body: 'Manrope', sans-serif;
+  --font-title: 'Figtree Variable', 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Figtree Variable', 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* Identidad Friozo: cereza, limón, crema y cacao (Optimizado contraste WCAG AA > 4.5:1) */
   --bg-primary: hsl(43, 100%, 97%);
@@ -1619,7 +1619,7 @@ input:checked + .slider:before {
   }
 
   .container {
-    padding: 0 10px !important;
+    padding: 0 16px !important;
     width: 100% !important;
     max-width: 100vw !important;
     box-sizing: border-box !important;

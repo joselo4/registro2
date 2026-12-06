@@ -292,7 +292,7 @@ export default function SettingsManager({
         ? 'Envío gratis' 
         : (newCoupon.type === 'percentage' 
             ? `${newCoupon.value}% de descuento` 
-            : `S/. ${parseFloat(newCoupon.value).toFixed(2)} de descuento`)
+            : `S/ ${parseFloat(newCoupon.value).toFixed(2)} de descuento`)
     };
 
     onUpdateCoupons([...coupons, added]);
@@ -324,7 +324,7 @@ export default function SettingsManager({
       ? 'Envío gratis' 
       : (editCouponData.type === 'percentage' 
           ? `${updatedValue}% de descuento` 
-          : `S/. ${updatedValue.toFixed(2)} de descuento`);
+          : `S/ ${updatedValue.toFixed(2)} de descuento`);
 
     const updatedCoupons = coupons.map(c => {
       if (c.code === editingCouponCode) {
@@ -1081,7 +1081,7 @@ export default function SettingsManager({
               type="text"
               className="form-control"
               maxLength={40}
-              placeholder="Ej. Desde S/. 1.50 · Si lo dejas vacío se calcula con el helado más barato"
+              placeholder="Ej. Desde S/ 1.50 · Si lo dejas vacío se calcula con el helado más barato"
               value={localShopConfig.heroPriceText || ''}
               onChange={(e) => setLocalShopConfig(prev => ({ ...prev, heroPriceText: e.target.value.slice(0, 40) }))}
             />
@@ -1381,8 +1381,8 @@ export default function SettingsManager({
           <div style={{ marginTop: '8px', padding: '10px', background: 'linear-gradient(135deg, rgba(46, 204, 113, 0.15) 0%, rgba(52, 152, 219, 0.1) 100%)', border: `1px solid ${localShopConfig.freeDeliveryEnabled !== false ? 'var(--success)' : 'var(--danger)'}`, borderRadius: '6px', textAlign: 'center' }}>
             <span style={{ fontSize: '0.9rem', fontWeight: 'bold', display: 'block' }}>
               {localShopConfig.freeDeliveryEnabled !== false
-                ? `Delivery GRATIS por compras desde S/. ${parseFloat(localFreeDeliveryThreshold || 0).toFixed(2)}`
-                : `Delivery gratis desactivado. Envio: S/. ${parseFloat(localDeliveryFee || 0).toFixed(2)}`}
+                ? `Delivery GRATIS por compras desde S/ ${parseFloat(localFreeDeliveryThreshold || 0).toFixed(2)}`
+                : `Delivery gratis desactivado. Envio: S/ ${parseFloat(localDeliveryFee || 0).toFixed(2)}`}
             </span>
             {localDeliveryCampaignText && <p style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '2px', marginBottom: 0 }}>{localDeliveryCampaignText}</p>}
           </div>
@@ -2562,7 +2562,7 @@ alter table public.helados_sync enable row level security;`}
                           </strong>
                           <span style={{ color: 'var(--text-light)', marginLeft: '10px' }}>
                             {coupon.type === 'percentage' && `${coupon.value}% de desc.`}
-                            {coupon.type === 'flat' && `S/. ${coupon.value.toFixed(2)} de desc.`}
+                            {coupon.type === 'flat' && `S/ ${coupon.value.toFixed(2)} de desc.`}
                             {coupon.type === 'free_delivery' && 'Envío Gratis'}
                           </span>
                           <span style={{ 

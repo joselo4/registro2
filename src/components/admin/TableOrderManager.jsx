@@ -539,7 +539,7 @@ export default function TableOrderManager({
           <span style={{ fontSize: '0.65rem', marginTop: '4px', opacity: 0.85, fontWeight: 'bold' }}>{statusLabel}</span>
           {activeOrder && (
             <span style={{ fontSize: '0.65rem', marginTop: '2px', display: 'block', padding: '1px 6px', background: isSelected ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.05)', borderRadius: '8px' }}>
-              S/. {Number(activeOrder.grandTotal || 0).toFixed(2)}
+              S/ {Number(activeOrder.grandTotal || 0).toFixed(2)}
             </span>
           )}
         </div>
@@ -627,7 +627,7 @@ export default function TableOrderManager({
       result.push({
         id: 'custom_icecream',
         name: '🍦 Helado Personalizado (Copa/Cono)',
-        priceRange: 'S/. 6.00 - S/. 15.00',
+        priceRange: 'S/ 6.00 - S/ 15.00',
         type: 'custom_launcher'
       });
     }
@@ -1067,7 +1067,7 @@ export default function TableOrderManager({
                           >
                             🗑️
                           </button>
-                          <strong style={{ marginLeft: '5px', minWidth: '55px', textAlign: 'right' }}>S/. {(item.price * item.quantity).toFixed(2)}</strong>
+                          <strong style={{ marginLeft: '5px', minWidth: '55px', textAlign: 'right' }}>S/ {(item.price * item.quantity).toFixed(2)}</strong>
                         </div>
                       </div>
                     );
@@ -1078,17 +1078,17 @@ export default function TableOrderManager({
                 <div style={{ borderTop: '2px solid var(--border-color)', paddingTop: '8px', fontSize: '0.8rem', marginBottom: '15px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px' }}>
                     <span>Subtotal:</span>
-                    <span>S/. {Number(activeOrder.total || 0).toFixed(2)}</span>
+                    <span>S/ {Number(activeOrder.total || 0).toFixed(2)}</span>
                   </div>
                   {activeOrder.discount > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px', color: 'var(--success)', fontWeight: 'bold' }}>
                       <span>Descuento cupón ({activeOrder.couponCode}):</span>
-                      <span>- S/. {Number(activeOrder.discount || 0).toFixed(2)}</span>
+                      <span>- S/ {Number(activeOrder.discount || 0).toFixed(2)}</span>
                     </div>
                   )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.95rem', fontWeight: 'bold', color: 'var(--primary-color)', marginTop: '4px' }}>
                     <span>Total a Pagar:</span>
-                    <span>S/. {Number(activeOrder.grandTotal || 0).toFixed(2)}</span>
+                    <span>S/ {Number(activeOrder.grandTotal || 0).toFixed(2)}</span>
                   </div>
                 </div>
 
@@ -1115,7 +1115,7 @@ export default function TableOrderManager({
                         style={{ flex: 1, padding: '6px', fontSize: '0.75rem', background: 'var(--success)', border: 'none' }}
                         onClick={() => handleCheckoutTable(activeOrder)}
                       >
-                        ✅ Registrar Pago (S/. {Number(activeOrder.grandTotal || 0).toFixed(2)})
+                        ✅ Registrar Pago (S/ {Number(activeOrder.grandTotal || 0).toFixed(2)})
                       </button>
                       <button 
                         type="button" 
@@ -1220,10 +1220,10 @@ export default function TableOrderManager({
                           textAlign: 'center'
                         }}>
                           <div style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>
-                            Monto total: S/. {Number(activeOrder.grandTotal || 0).toFixed(2)} ÷ {splitPeopleCount} personas
+                            Monto total: S/ {Number(activeOrder.grandTotal || 0).toFixed(2)} ÷ {splitPeopleCount} personas
                           </div>
                           <div style={{ fontSize: '1.25rem', fontWeight: 'bold', color: 'var(--info)', marginTop: '4px' }}>
-                            S/. {(activeOrder.grandTotal / splitPeopleCount).toFixed(2)} <span style={{ fontSize: '0.75rem', fontWeight: 'normal', color: '#555' }}>cada uno</span>
+                            S/ {(activeOrder.grandTotal / splitPeopleCount).toFixed(2)} <span style={{ fontSize: '0.75rem', fontWeight: 'normal', color: '#555' }}>cada uno</span>
                           </div>
                         </div>
                       </div>
@@ -1283,7 +1283,7 @@ export default function TableOrderManager({
                           <span>
                             <strong>{item.name}</strong>
                             <span style={{ color: 'var(--primary-color)', marginLeft: '8px' }}>
-                              {item.price ? `S/. ${item.price.toFixed(2)}` : item.priceRange}
+                              {item.price ? `S/ ${item.price.toFixed(2)}` : item.priceRange}
                             </span>
                           </span>
                           
@@ -1422,7 +1422,7 @@ export default function TableOrderManager({
                       ) : (
                         newOrderItems.map((item, idx) => (
                           <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(0,0,0,0.02)', paddingBottom: '3px' }}>
-                            <span>{item.quantity}x {item.name} - S/. {(item.price * item.quantity).toFixed(2)}</span>
+                            <span>{item.quantity}x {item.name} - S/ {(item.price * item.quantity).toFixed(2)}</span>
                             <button type="button" style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer' }} onClick={() => handleRemoveLocalItem(idx)}>🗑️</button>
                           </div>
                         ))
@@ -1431,7 +1431,7 @@ export default function TableOrderManager({
 
                     <div className="table-actions-row" style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '12px' }}>
                       <button type="submit" disabled={isCreatingOrder} className="btn btn-primary" style={{ flex: 1, padding: '8px', fontSize: '0.75rem', background: 'var(--success)', border: 'none' }}>
-                        {isCreatingOrder ? 'Guardando pedido…' : `🚀 Confirmar y Abrir Mesa (S/. ${newOrderItems.reduce((sum, i) => sum + (i.price * i.quantity), 0).toFixed(2)})`}
+                        {isCreatingOrder ? 'Guardando pedido…' : `🚀 Confirmar y Abrir Mesa (S/ ${newOrderItems.reduce((sum, i) => sum + (i.price * i.quantity), 0).toFixed(2)})`}
                       </button>
                       <button type="button" className="btn btn-secondary" style={{ padding: '8px 12px', fontSize: '0.75rem' }} onClick={() => { setShowNewOrderForm(false); setNewOrderItems([]); }}>
                         Cancelar
@@ -1470,7 +1470,7 @@ export default function TableOrderManager({
                             <span>
                               <strong>{item.name}</strong>
                               <span style={{ color: 'var(--primary-color)', marginLeft: '8px' }}>
-                                {item.price ? `S/. ${item.price.toFixed(2)}` : item.priceRange}
+                                {item.price ? `S/ ${item.price.toFixed(2)}` : item.priceRange}
                               </span>
                             </span>
                             
@@ -1612,7 +1612,7 @@ export default function TableOrderManager({
                         }
                       }}
                     >
-                      {t.name} (+S/. {t.price.toFixed(2)})
+                      {t.name} (+S/ {t.price.toFixed(2)})
                     </button>
                   );
                 }) : null}
@@ -1643,7 +1643,7 @@ export default function TableOrderManager({
         {/* Modal / Selector de Armado de Litro */}
         {showLiterCustomizer && (
           <div className="glass" style={{ padding: '15px', borderRadius: '8px', border: '1px solid var(--primary-color)', background: 'var(--bg-secondary)' }}>
-            <strong style={{ display: 'block', fontSize: '0.85rem', marginBottom: '8px', color: 'var(--primary-color)' }}>🏺 Armar Pote de 1 Litro (S/. {literConfig?.price || 15.00})</strong>
+            <strong style={{ display: 'block', fontSize: '0.85rem', marginBottom: '8px', color: 'var(--primary-color)' }}>🏺 Armar Pote de 1 Litro (S/ {literConfig?.price || 15.00})</strong>
             
             <div style={{ marginBottom: '10px' }}>
               <span style={{ fontSize: '0.75rem', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>Selecciona Sabores (hasta {literConfig?.maxFlavors || 3} sabores):</span>

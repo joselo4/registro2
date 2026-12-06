@@ -349,8 +349,9 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
             gap: '8px'
           }}>
             <span>¿Tienes alguna duda sobre tu entrega? Nuestro equipo puede ayudarte:</span>
+            {storePhone && (
             <a 
-              href={buildWhatsAppHref(storePhone || '51987654321', `Hola, tengo una consulta sobre mi pedido ${expiredOrder.id}`)}
+              href={buildWhatsAppHref(storePhone || '', `Hola, tengo una consulta sobre mi pedido ${expiredOrder.id}`)}
               target="_blank" 
               rel="noopener noreferrer" 
               className="btn btn-primary"
@@ -358,6 +359,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
             >
               WhatsApp soporte
             </a>
+            )}
           </div>
         )}
 
@@ -449,6 +451,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
           <button className="btn btn-secondary" style={{ width: '100%' }} onClick={() => setView('shop')}>
             <Icon name="store" size={18} /> Volver a la tienda
           </button>
+          {storePhone && (
           <button
             type="button"
             className="btn btn-secondary"
@@ -466,7 +469,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
               margin: 0
             }}
             onClick={() => {
-              const waUrl = buildWhatsAppHref(storePhone || '51987654321', '¡Hola! Tengo una consulta sobre el estado de un pedido 🍦');
+              const waUrl = buildWhatsAppHref(storePhone || '', '¡Hola! Tengo una consulta sobre el estado de un pedido 🍦');
               const waWindow = window.open(waUrl, '_blank', 'noopener,noreferrer');
               if (waWindow) waWindow.opener = null;
             }}
@@ -476,6 +479,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
             </svg>
             <span>Preguntar por WhatsApp</span>
           </button>
+          )}
         </div>
       </div>
     );
@@ -669,14 +673,16 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
       )}
 
       <div className="tracker-actions">
+        {storePhone && (
         <a
-          href={buildWhatsAppHref(storePhone || '51987654321', `¡Hola! Quisiera consultar mi pedido #${currentOrder.id} a nombre de ${currentOrder.customer?.name || 'Cliente'} 🍦`)}
+          href={buildWhatsAppHref(storePhone || '', `¡Hola! Quisiera consultar mi pedido #${currentOrder.id} a nombre de ${currentOrder.customer?.name || 'Cliente'} 🍦`)}
           target="_blank"
           rel="noopener noreferrer"
           className="btn tracker-whatsapp"
         >
           Consultar por WhatsApp
         </a>
+        )}
         <button type="button" className="btn btn-secondary" onClick={handleShareTrackingLink}>
           {copiedTrackingLink ? 'Enlace copiado' : 'Compartir seguimiento'}
         </button>

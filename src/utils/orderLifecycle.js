@@ -1,6 +1,9 @@
 import { PAYMENT_METHODS } from './paymentMethods.js';
 
 export const ORDER_STATUSES = ['Por Corroborar', 'Pendiente', 'Preparando', 'Listo', 'En camino', 'Entregado', 'Cancelado'];
+// Stored status values stay as they are (bot and web sync use them); people read these labels.
+const STATUS_LABELS = { 'Por Corroborar': 'Por validar', Pendiente: 'Confirmado', Preparando: 'Preparando', Listo: 'Listo', 'En camino': 'En camino', Entregado: 'Entregado', Cancelado: 'Cancelado' };
+export const statusLabel = status => STATUS_LABELS[status] || status || 'Sin estado';
 export const isDeliveryOrder = order => String(order?.customer?.orderType || '').toLowerCase() === 'delivery' || Number(order?.deliveryFee) > 0;
 export const isTableOrder = order => ['mesa', 'mesa_llevar'].includes(String(order?.customer?.orderType || '').toLowerCase()) || Boolean(order?.customer?.tableNumber);
 export const DELIVERY_PAYMENT_METHODS = PAYMENT_METHODS;

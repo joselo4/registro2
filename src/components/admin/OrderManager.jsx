@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import './orders.css';
 import { buildSmsHref, formatOrderStatusMessage, normalizeSmsTemplates, formatDriverDispatchMessage, buildWhatsAppHref } from '../../utils/orderMessaging';
 import { getCollectionPaymentMethods } from '../../utils/paymentMethods';
 import { isPaymentOnArrival, orderPaymentTiming, requiresAdvancePayment, isRecognizedSale, orderRecognizedAt } from '../../utils/orderLifecycle';
@@ -101,7 +102,7 @@ export default function OrderManager({
       return;
     }
     const nextVerified = !order.paymentVerified;
-    if (nextVerified && !window.confirm(`¿Confirmas que recibiste S/. ${Number(order.grandTotal || 0).toFixed(2)} por ${order.customer?.paymentMethod}? Verifica el abono real antes de registrar el cobro.`)) return;
+    if (nextVerified && !window.confirm(`¿Confirmas que recibiste S/ ${Number(order.grandTotal || 0).toFixed(2)} por ${order.customer?.paymentMethod}? Verifica el abono real antes de registrar el cobro.`)) return;
     const updated = {
       ...order,
       paymentVerified: nextVerified,
@@ -111,8 +112,8 @@ export default function OrderManager({
     if (nextVerified) {
       playPaymentVerifiedSound();
       triggerDeviceVibration([150, 80, 150]);
-      if (addLog) addLog(`Abono de S/. ${Number(order.grandTotal || 0).toFixed(2)} por ${order.customer?.paymentMethod || 'digital'} verificado para pedido ${order.id} por ${currentUser?.name}`);
-      alert(`Abono de S/. ${Number(order.grandTotal || 0).toFixed(2)} para pedido #${order.id} marcado como verificado con éxito.`);
+      if (addLog) addLog(`Abono de S/ ${Number(order.grandTotal || 0).toFixed(2)} por ${order.customer?.paymentMethod || 'digital'} verificado para pedido ${order.id} por ${currentUser?.name}`);
+      alert(`Abono de S/ ${Number(order.grandTotal || 0).toFixed(2)} para pedido #${order.id} marcado como verificado con éxito.`);
     } else {
       if (addLog) addLog(`Abono de pedido ${order.id} marcado como pendiente de verificación por ${currentUser?.name}`);
     }
@@ -127,8 +128,8 @@ export default function OrderManager({
       const confirmVal = window.confirm(
         `📱 VALIDACIÓN DE PAGO DIGITAL (${payMethod}):\n\n` +
         `• Pedido #${order.id} - ${order.customer?.name || 'Cliente'}\n` +
-        `• Total a verificar: S/. ${totalStr}\n\n` +
-        `¿Confirmas que ya verificaste el abono de S/. ${totalStr} en la cuenta de ${payMethod}?\n\n` +
+        `• Total a verificar: S/ ${totalStr}\n\n` +
+        `¿Confirmas que ya verificaste el abono de S/ ${totalStr} en la cuenta de ${payMethod}?\n\n` +
         `[Aceptar] = Abono Verificado y pasar a cola de preparación.\n` +
         `[Cancelar] = Mantener en espera si aún no has revisado el comprobante.`
       );
@@ -142,7 +143,7 @@ export default function OrderManager({
       };
       if (!await onUpdateOrders(orders.map(o => o.id === order.id ? updated : o))) return;
       playPaymentVerifiedSound();
-      if (addLog) addLog(`Pedido ${order.id} aceptado con abono verificado de S/. ${totalStr} por ${currentUser?.name}`);
+      if (addLog) addLog(`Pedido ${order.id} aceptado con abono verificado de S/ ${totalStr} por ${currentUser?.name}`);
       openStatusSms(order, 'Pendiente');
       return;
     }
@@ -165,7 +166,7 @@ export default function OrderManager({
     }
     const total = Number(order.grandTotal || 0).toFixed(2);
     const method = order.customer?.paymentMethod || 'el medio acordado';
-    if (!window.confirm(`¿Confirmas que recibiste S/. ${total} por ${method} y entregaste el pedido #${order.id}?`)) return false;
+    if (!window.confirm(`¿Confirmas que recibiste S/ ${total} por ${method} y entregaste el pedido #${order.id}?`)) return false;
     return handleStatusChange(
       order,
       'Entregado',
@@ -340,11 +341,11 @@ export default function OrderManager({
     const today = new Date().toLocaleDateString('es-PE');
     const textReport = `📊 REPORTE DE VENTAS DIARIO - ${storeName.toUpperCase()} (${today})\n` +
       `• Pedidos Válidos Hoy: ${ordersToday.length}\n` +
-      `• Ventas de Hoy: S/. ${salesToday.toFixed(2)}\n` +
-      `• Ticket Promedio Hoy: S/. ${avgTicket.toFixed(2)}\n` +
+      `• Ventas de Hoy: S/ ${salesToday.toFixed(2)}\n` +
+      `• Ticket Promedio Hoy: S/ ${avgTicket.toFixed(2)}\n` +
       `---------------------------\n` +
       (ordersToday.length > 0 
-        ? ordersToday.map(o => `[${o.status}] ${o.id} - ${o.customer.name} - S/. ${Number(o.grandTotal || 0).toFixed(2)}`).join('\n')
+        ? ordersToday.map(o => `[${o.status}] ${o.id} - ${o.customer.name} - S/ ${Number(o.grandTotal || 0).toFixed(2)}`).join('\n')
         : 'Sin pedidos el día de hoy.'
       );
       
@@ -641,10 +642,10 @@ export default function OrderManager({
           </div>
 
           <div className="glass" style={{ padding: '15px', display: 'flex', flexDirection: 'column', gap: '4px', textAlign: 'right' }}>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>Subtotal: S/. {subtotal.toFixed(2)}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>Envío: S/. {parseFloat(editingOrder.deliveryFee || 0).toFixed(2)}</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>Subtotal: S/ {subtotal.toFixed(2)}</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>Envío: S/ {parseFloat(editingOrder.deliveryFee || 0).toFixed(2)}</div>
             <div style={{ fontSize: '1.15rem', fontWeight: 'bold', color: 'var(--primary-color)', marginTop: '4px' }}>
-              Total General: S/. {grandTotal.toFixed(2)}
+              Total General: S/ {grandTotal.toFixed(2)}
             </div>
           </div>
         </div>
@@ -725,6 +726,15 @@ export default function OrderManager({
     });
   }
 
+  // Work queue order: what blocks the customer first (payment to validate), then oldest open orders; closed ones last, newest first.
+  const STAGE_RANK = { 'Por Corroborar': 0, Pendiente: 1, Preparando: 2, Listo: 3, 'En camino': 4 };
+  filtered = [...filtered].sort((a, b) => {
+    const ra = STAGE_RANK[a.status] ?? 9, rb = STAGE_RANK[b.status] ?? 9;
+    if (ra !== rb) return ra - rb;
+    const ta = Date.parse(a.date) || 0, tb = Date.parse(b.date) || 0;
+    return ra === 9 ? tb - ta : ta - tb;
+  });
+
   const todayStr = new Date().toDateString();
   const kpis = {
     toCorroborate: orders.filter(o => o.status === 'Por Corroborar').length,
@@ -770,79 +780,19 @@ export default function OrderManager({
             </div>
           </div>
 
-          {/* Pipeline Visualizador de Etapas Ordenadas (Secuencial de 1 a 5) */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))',
-            gap: '8px',
-            marginBottom: '16px',
-            padding: '8px',
-            background: 'rgba(0,0,0,0.02)',
-            borderRadius: '12px',
-            border: '1px solid var(--border-color)'
-          }}>
-            {[
-              { id: 'Por Corroborar', step: '1', label: 'Por validar', icon: '⏳', count: kpis.toCorroborate, color: 'var(--warning)', desc: 'Validar pago/datos' },
-              { id: 'Pendiente', step: '2', label: 'Confirmados', icon: '📋', count: kpis.pending, color: 'var(--info)', desc: 'En cola de cocina' },
-              { id: 'Preparando', step: '3', label: 'Preparando', icon: '👨‍🍳', count: kpis.preparing, color: 'var(--accent-violet)', desc: 'En elaboración' },
-              { id: 'Listo', step: '4', label: 'Listos', icon: '✅', count: kpis.ready, color: 'var(--success)', desc: 'Por entregar o despachar' },
-              { id: 'En camino', step: '5', label: 'En camino', icon: '🛵', count: kpis.delivery, color: 'var(--delivery-ink)', desc: 'Despachado' },
-              { id: 'Entregado', step: '6', label: 'Entregados', icon: '🎉', count: kpis.delivered, color: 'var(--success, #27ae60)', desc: 'Completados' }
-            ].map(st => {
-              const isSelected = orderFilter === st.id;
-              return (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => setOrderFilter(orderFilter === st.id ? 'all' : st.id)}
-                  style={{
-                    border: isSelected ? `2px solid ${st.color}` : '1px solid var(--border-color)',
-                    background: isSelected ? 'var(--bg-secondary, #fff)' : 'color-mix(in srgb, var(--bg-secondary) 60%, transparent)',
-                    borderRadius: '8px',
-                    padding: '8px 10px',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '2px',
-                    transition: 'all 0.15s ease',
-                    boxShadow: isSelected ? `0 2px 8px color-mix(in srgb, ${st.color} 15%, transparent)` : 'none'
-                  }}
-                  title={`Filtrar por ${st.label}`}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: '0.72rem', fontWeight: 700, color: st.color }}>
-                      {st.icon} Paso {st.step}
-                    </span>
-                    <span style={{
-                      background: st.count > 0 ? st.color : 'rgba(0,0,0,0.08)',
-                      color: st.count > 0 ? '#fff' : 'inherit',
-                      fontSize: '0.68rem',
-                      fontWeight: 700,
-                      padding: '1px 6px',
-                      borderRadius: '10px'
-                    }}>
-                      {st.count}
-                    </span>
-                  </div>
-                  <strong style={{ fontSize: '0.8rem', color: 'var(--text-dark)' }}>{st.label}</strong>
-                  <span style={{ fontSize: '0.65rem', color: 'var(--text-light)' }}>{st.desc}</span>
-                </button>
-              );
-            })}
-          </div>
-
           <div style={{ marginBottom: '15px' }}>
             <input
               type="text"
               className="form-control"
-              aria-label="Buscar pedido por código o cliente" placeholder="🔍 Buscar por ID de pedido o nombre de cliente..."
+              aria-label="Buscar pedido por código o cliente" placeholder="Buscar por código o cliente…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
 
           {/* Filtros Combinados */}
+          <details className="order-filters" open={dateFilterType !== 'today' && dateFilterType !== 'all' ? true : undefined}>
+          <summary>Filtros: fecha y repartidor</summary>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: '15px', marginBottom: '15px' }}>
             <div style={{ 
               display: 'flex', 
@@ -855,7 +805,7 @@ export default function OrderManager({
               border: '1px solid var(--border-color)',
               height: '100%'
             }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 'bold', color: 'var(--text-dark)' }}>📅 Filtrar Fecha:</span>
+              <span style={{ fontSize: '0.8rem', fontWeight: 'bold', color: 'var(--text-dark)' }}>Fecha:</span>
               <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', flex: 1 }}>
                 {[
                   { id: 'all', label: 'Todos' },
@@ -955,54 +905,35 @@ export default function OrderManager({
                 }}
               >
                 <option value="all">Todos los repartidores</option>
-                <option value="unassigned">⚠️ Sin repartidor asignado</option>
+                <option value="unassigned">Sin repartidor asignado</option>
                 {staffUsers.map(u => (
                   <option key={u.id || u.email} value={u.id || u.email}>
-                    🛵 {u.name || u.email} {u.role ? `(${u.role})` : ''}
+                    {u.name || u.email} {u.role ? `(${u.role})` : ''}
                   </option>
                 ))}
               </select>
             </div>
           </div>
 
-          {/* Banner Informativo de Finalidad de Repartidores */}
-          <div style={{
-            padding: '10px 14px',
-            background: 'linear-gradient(135deg, rgba(255, 68, 31, 0.08) 0%, rgba(255, 68, 31, 0.02) 100%)',
-            borderRadius: '8px',
-            border: '1px solid rgba(255, 68, 31, 0.3)',
-            marginBottom: '14px',
-            fontSize: '0.8rem',
-            color: 'var(--text-dark)',
-            lineHeight: 1.5
-          }}>
-            <strong>🛵 Finalidad de Asignar Repartidores:</strong> Al asignar un motorizado a un pedido delivery, éste se añade a su pantalla móvil (<em>pestaña Mis Repartos</em>), el cliente puede ver quién le entregará su pedido para contactarlo y puedes despacharle la hoja de ruta con 1 toque al WhatsApp con el botón <strong>📲 Despachar</strong>.
-          </div>
+          </details>
+
 
           <div style={{ display: 'flex', gap: '5px', overflowX: 'auto', paddingBottom: '6px', marginBottom: '15px' }}>
             {[
               { id: 'all', label: 'Todos', count: orders.length },
-              { id: 'Por Corroborar', label: '⏳ Por Validar', count: kpis.toCorroborate, highlight: kpis.toCorroborate > 0 },
-              { id: 'Pendiente', label: '📋 Confirmados (Cocina)', count: kpis.pending },
-              { id: 'Preparando', label: '👨‍🍳 Preparando', count: kpis.preparing },
-              { id: 'Listo', label: '✅ Listos', count: kpis.ready },
-              { id: 'En camino', label: '🛵 En camino', count: kpis.delivery },
-              { id: 'Entregado', label: '🎉 Entregados', count: kpis.delivered },
-              { id: 'Cancelado', label: '🛑 Cancelados', count: orders.filter(o => o.status === 'Cancelado').length }
+              { id: 'Por Corroborar', label: 'Por validar', count: kpis.toCorroborate, highlight: kpis.toCorroborate > 0 },
+              { id: 'Pendiente', label: 'Confirmados', count: kpis.pending },
+              { id: 'Preparando', label: 'Preparando', count: kpis.preparing },
+              { id: 'Listo', label: 'Listos', count: kpis.ready },
+              { id: 'En camino', label: 'En camino', count: kpis.delivery },
+              { id: 'Entregado', label: 'Entregados', count: kpis.delivered },
+              { id: 'Cancelado', label: 'Cancelados', count: orders.filter(o => o.status === 'Cancelado').length }
             ].map(f => (
               <button
                 key={f.id}
-                className={`filter-btn ${orderFilter === f.id ? 'active' : ''}`}
+                className={`filter-btn order-stage ${orderFilter === f.id ? 'active' : ''} ${f.highlight ? 'is-urgent' : ''}`}
+                aria-pressed={orderFilter === f.id}
                 onClick={() => setOrderFilter(f.id)}
-                style={{
-                  fontSize: '0.75rem',
-                  padding: '5px 11px',
-                  whiteSpace: 'nowrap',
-                  fontWeight: f.highlight ? 800 : 500,
-                  borderColor: f.highlight ? '#e67e22' : undefined,
-                  color: f.highlight && orderFilter !== f.id ? '#b45309' : undefined,
-                  background: f.highlight && orderFilter !== f.id ? '#fffbeb' : undefined
-                }}
               >
                 {f.label} ({f.count})
               </button>
@@ -1040,9 +971,9 @@ export default function OrderManager({
                           <strong>{order.id}</strong>
                           {isDelivery && (
                             <span className="badge badge-delivery" style={{
-                              background: 'var(--delivery-color, #FF441F)',
+                              background: '#b8300e',
                               color: '#fff',
-                              fontSize: '0.65rem',
+                              fontSize: '0.75rem',
                               fontWeight: 700,
                               padding: '2px 6px',
                               borderRadius: '4px',
@@ -1050,37 +981,37 @@ export default function OrderManager({
                               alignItems: 'center',
                               gap: '3px'
                             }}>
-                              🛵 DELIVERY
+                              Delivery
                             </span>
                           )}
                           {order.customer?.orderType === 'Mesa' && (
                             <span className="badge" style={{
-                              background: '#3498db',
+                              background: '#1f6391',
                               color: '#fff',
-                              fontSize: '0.65rem',
+                              fontSize: '0.75rem',
                               fontWeight: 700,
                               padding: '2px 6px',
                               borderRadius: '4px'
                             }}>
-                              🍽️ Mesa {order.customer?.tableNumber || ''}
+                              Mesa {order.customer?.tableNumber || ''}
                             </span>
                           )}
                           {(order.customer?.orderType === 'Llevar' || order.customer?.orderType === 'Barra' || order.customer?.orderType === 'Mesa_Llevar') && (
                             <span className="badge" style={{
-                              background: '#9b59b6',
+                              background: '#6c3483',
                               color: '#fff',
-                              fontSize: '0.65rem',
+                              fontSize: '0.75rem',
                               fontWeight: 700,
                               padding: '2px 6px',
                               borderRadius: '4px'
                             }}>
-                              🥡 {order.customer?.orderType === 'Barra' ? 'BARRA' : 'LLEVAR'}
+                              {order.customer?.orderType === 'Barra' ? 'Barra' : 'Para llevar'}
                             </span>
                           )}
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px', flexWrap: 'wrap' }}>
                           <span style={{
-                            fontSize: '0.66rem',
+                            fontSize: '0.75rem',
                             fontWeight: 700,
                             padding: '2px 6px',
                             borderRadius: '4px',
@@ -1104,7 +1035,7 @@ export default function OrderManager({
                             borderRadius: '6px',
                             background: 'color-mix(in srgb, var(--warning) 12%, var(--bg-secondary))',
                             border: '1px solid #fcd34d',
-                            fontSize: '0.73rem',
+                            fontSize: '0.75rem',
                             color: 'var(--warning)',
                             lineHeight: 1.35
                           }}>
@@ -1114,7 +1045,7 @@ export default function OrderManager({
                             </div>
                             {requiresAdvancePayment(order) ? (
                               <div>
-                                Verificar abono de <strong>S/. {Number(order.grandTotal || 0).toFixed(2)}</strong> por <strong>{order.customer?.paymentMethod || 'Pago digital'}</strong>.
+                                Verificar abono de <strong>S/ {Number(order.grandTotal || 0).toFixed(2)}</strong> por <strong>{order.customer?.paymentMethod || 'Pago digital'}</strong>.
                                 {order.customer?.operationCode ? (
                                   <div style={{ marginTop: '2px', fontWeight: 700, color: 'var(--accent-violet)' }}>
                                     N° Op: <span style={{ fontFamily: 'monospace', background: 'color-mix(in srgb, var(--accent-violet) 12%, var(--bg-secondary))', padding: '1px 5px', borderRadius: '3px' }}>{order.customer.operationCode}</span>
@@ -1127,7 +1058,7 @@ export default function OrderManager({
                               </div>
                             ) : isDelivery && isPaymentOnArrival(order) && !order.paymentVerified ? (
                               <div>
-                                <strong>PAGO AL LLEGAR:</strong> acepta el pedido sin validar un abono. Informa al repartidor que debe cobrar <strong>S/. {Number(order.grandTotal || 0).toFixed(2)}</strong> por <strong>{order.customer?.paymentMethod || 'el medio acordado'}</strong> antes de entregarlo.
+                                <strong>PAGO AL LLEGAR:</strong> acepta el pedido sin validar un abono. Informa al repartidor que debe cobrar <strong>S/ {Number(order.grandTotal || 0).toFixed(2)}</strong> por <strong>{order.customer?.paymentMethod || 'el medio acordado'}</strong> antes de entregarlo.
                               </div>
                             ) : order.customer?.orderType === 'Mesa' ? (
                               <div>
@@ -1135,7 +1066,7 @@ export default function OrderManager({
                               </div>
                             ) : isDelivery ? (
                               <div>
-                                Confirmar dirección de entrega y cambio para cobrar <strong>S/. {Number(order.grandTotal || 0).toFixed(2)}</strong> en efectivo.
+                                Confirmar dirección de entrega y cambio para cobrar <strong>S/ {Number(order.grandTotal || 0).toFixed(2)}</strong> en efectivo.
                               </div>
                             ) : (
                               <div>
@@ -1152,11 +1083,11 @@ export default function OrderManager({
                             background: 'color-mix(in srgb, var(--warning) 12%, var(--bg-secondary))',
                             border: '1px solid #fb923c',
                             color: 'var(--warning)',
-                            fontSize: '0.72rem',
+                            fontSize: '0.75rem',
                             fontWeight: 700,
                             lineHeight: 1.35
                           }}>
-                            💰 COBRO PENDIENTE EN REPARTO: el cliente eligió pagar al llegar. El repartidor debe cobrar S/. {Number(order.grandTotal || 0).toFixed(2)} por {order.customer?.paymentMethod || 'el medio acordado'} antes de entregar.
+                            💰 COBRO PENDIENTE EN REPARTO: el cliente eligió pagar al llegar. El repartidor debe cobrar S/ {Number(order.grandTotal || 0).toFixed(2)} por {order.customer?.paymentMethod || 'el medio acordado'} antes de entregar.
                           </div>
                         )}
                         {isDelivery && (
@@ -1167,7 +1098,7 @@ export default function OrderManager({
                                 value={order.assignedDriver?.id || order.assignedDriver?.email || ''}
                                 onChange={(e) => handleAssignDriver(order, e.target.value)}
                                 style={{
-                                  fontSize: '0.72rem',
+                                  fontSize: '0.75rem',
                                   padding: '4px 7px',
                                   borderRadius: '6px',
                                   border: '1px solid var(--delivery-color, #FF441F)',
@@ -1211,7 +1142,7 @@ export default function OrderManager({
                                 style={{
                                   background: '#0E7A5C',
                                   color: '#fff',
-                                  fontSize: '0.68rem',
+                                  fontSize: '0.75rem',
                                   padding: '3px 6px',
                                   borderRadius: '4px',
                                   border: 'none',
@@ -1243,7 +1174,7 @@ export default function OrderManager({
                       </td>
                       <td data-label="Monto y pago">
                         <strong style={{ color: 'var(--primary-color)', fontSize: '0.95rem', display: 'block' }}>
-                          S/. {Number(order.grandTotal || 0).toFixed(2)}
+                          S/ {Number(order.grandTotal || 0).toFixed(2)}
                         </strong>
                         {/* Insignias de Forma de Pago y Estado de Verificación */}
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', marginTop: '4px' }}>
@@ -1251,7 +1182,7 @@ export default function OrderManager({
                             <span style={{
                               background: '#7b1fa2',
                               color: '#fff',
-                              fontSize: '0.66rem',
+                              fontSize: '0.75rem',
                               fontWeight: 700,
                               padding: '2px 6px',
                               borderRadius: '4px',
@@ -1267,7 +1198,7 @@ export default function OrderManager({
                             <span style={{
                               background: '#00727f',
                               color: '#fff',
-                              fontSize: '0.66rem',
+                              fontSize: '0.75rem',
                               fontWeight: 700,
                               padding: '2px 6px',
                               borderRadius: '4px',
@@ -1283,7 +1214,7 @@ export default function OrderManager({
                             <span style={{
                               background: '#16a34a',
                               color: '#fff',
-                              fontSize: '0.66rem',
+                              fontSize: '0.75rem',
                               fontWeight: 700,
                               padding: '2px 6px',
                               borderRadius: '4px',
@@ -1297,7 +1228,7 @@ export default function OrderManager({
                           )}
                           {order.customer?.operationCode && (
                             <span style={{
-                              fontSize: '0.66rem',
+                              fontSize: '0.75rem',
                               fontFamily: 'monospace',
                               fontWeight: 700,
                               color: 'var(--primary-color)',
@@ -1326,7 +1257,7 @@ export default function OrderManager({
                                 border: '1px solid #86efac',
                                 borderRadius: '4px',
                                 padding: '2px 6px',
-                                fontSize: '0.64rem',
+                                fontSize: '0.75rem',
                                 fontWeight: 700,
                                 display: 'inline-flex',
                                 alignItems: 'center',
@@ -1347,7 +1278,7 @@ export default function OrderManager({
                                   border: '1px solid #f59e0b',
                                   borderRadius: '4px',
                                   padding: '2px 6px',
-                                  fontSize: '0.64rem',
+                                  fontSize: '0.75rem',
                                   fontWeight: 700,
                                   cursor: 'pointer',
                                   display: 'inline-flex',
@@ -1360,13 +1291,13 @@ export default function OrderManager({
                                 ⚠️ Validar Abono
                               </button>
                           ) : isPaymentOnArrival(order) && isDelivery ? (
-                            <span style={{ fontSize: '0.64rem', color: 'var(--warning)', fontWeight: 700 }}>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--warning)', fontWeight: 700 }}>
                               🚚 Cobro a cargo del repartidor
                             </span>
                           ) : isPaymentOnArrival(order) ? (
-                            <span style={{ fontSize: '0.64rem', color: 'var(--warning)', fontWeight: 700 }}>🏪 Cobro pendiente en tienda</span>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--warning)', fontWeight: 700 }}>🏪 Cobro pendiente en tienda</span>
                           ) : (
-                            <span style={{ fontSize: '0.64rem', color: 'var(--danger)', fontWeight: 700 }}>Pago pendiente de validar</span>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--danger)', fontWeight: 700 }}>Pago pendiente de validar</span>
                           )}
                         </div>
                       </td>
@@ -1375,59 +1306,26 @@ export default function OrderManager({
                           {/* Acciones principales secuenciales adaptadas al canal */}
                           {order.status === 'Por Corroborar' && (
                             <button
-                              className="admin-action-btn"
-                              style={{
-                                color: '#fff',
-                                fontWeight: 800,
-                                background: '#b34700',
-                                border: 'none',
-                                borderRadius: '6px',
-                                padding: '6px 10px',
-                                fontSize: '0.78rem',
-                                boxShadow: '0 2px 6px rgba(179,71,0,0.3)',
-                                cursor: 'pointer'
-                              }}
+                              className="admin-action-btn order-primary"
                               onClick={() => handleValidateAndAcceptOrder(order)}
                               title={requiresAdvancePayment(order) ? 'Validar el abono y aceptar el pedido' : 'Aceptar el pedido sin validar pago; cobrará el repartidor al entregar'}
                             >
-                              {requiresAdvancePayment(order) ? '✅ Validar pago y aceptar' : '✅ Aceptar · cobra reparto'}
+                              {requiresAdvancePayment(order) && !order.paymentVerified ? `Validar ${order.customer?.paymentMethod || 'pago'} · S/ ${Number(order.grandTotal || 0).toFixed(2)}` : 'Aceptar pedido'}
                             </button>
                           )}
                           {order.status === 'Pendiente' && (
                             <button
-                              className="admin-action-btn"
-                              style={{
-                                color: '#fff',
-                                fontWeight: 800,
-                                background: '#1f6391',
-                                border: 'none',
-                                borderRadius: '6px',
-                                padding: '6px 10px',
-                                fontSize: '0.78rem',
-                                boxShadow: '0 2px 6px rgba(41,128,185,0.3)',
-                                cursor: 'pointer'
-                              }}
+                              className="admin-action-btn order-primary"
                               onClick={() => handleSendToKitchen(order)}
                               title="Enviar a cocina o barra para su elaboración"
                             >
-                              👨‍🍳 Enviar a Cocina
+                              Enviar a cocina
                             </button>
                           )}
-                          {order.status === 'Preparando' && <button className="admin-action-btn" onClick={() => handleStatusChange(order, 'Listo', `Pedido ${order.id} listo para entregar`)}>✅ Marcar listo</button>}
+                          {order.status === 'Preparando' && <button className="admin-action-btn order-primary" onClick={() => handleStatusChange(order, 'Listo', `Pedido ${order.id} listo para entregar`)}>Marcar listo</button>}
                           {order.status === 'Listo' && isDelivery && (
                             <button
-                              className="admin-action-btn"
-                              style={{
-                                color: '#fff',
-                                fontWeight: 800,
-                                background: 'var(--delivery-color, #FF441F)',
-                                border: 'none',
-                                borderRadius: '6px',
-                                padding: '6px 10px',
-                                fontSize: '0.78rem',
-                                boxShadow: '0 2px 6px rgba(255,68,31,0.3)',
-                                cursor: 'pointer'
-                              }}
+                              className="admin-action-btn order-primary"
                               onClick={() => {
                                 if (!order.assignedDriver) {
                                   alert("⚠️ Para despachar a ruta, primero debes asignar un repartidor al pedido.");
@@ -1438,72 +1336,44 @@ export default function OrderManager({
                               }}
                               title="Despachar con repartidor a domicilio"
                             >
-                              🛵 Despachar a Ruta
+                              Despachar
                             </button>
                           )}
                           {order.status === 'Listo' && isMesa && (
                             <button
-                              className="admin-action-btn"
-                              style={{
-                                color: '#fff',
-                                fontWeight: 800,
-                                background: '#27ae60',
-                                border: 'none',
-                                borderRadius: '6px',
-                                padding: '6px 10px',
-                                fontSize: '0.78rem',
-                                cursor: 'pointer'
-                              }}
+                              className="admin-action-btn order-primary"
                               onClick={() => handleStatusChange(order, 'Entregado', `Pedido ${order.id} servido en mesa por ${currentUser?.name}`)}
                               title="Marcar como servido en mesa"
                             >
-                              🍽️ Servir a Mesa
+                              Servido en mesa
                             </button>
                           )}
                           {order.status === 'Listo' && !isDelivery && !isMesa && (
                             <button
-                              className="admin-action-btn"
-                              style={{
-                                color: '#fff',
-                                fontWeight: 800,
-                                background: '#27ae60',
-                                border: 'none',
-                                borderRadius: '6px',
-                                padding: '6px 10px',
-                                fontSize: '0.78rem',
-                                cursor: 'pointer'
-                              }}
+                              className="admin-action-btn order-primary"
                               onClick={() => handleCompleteOrder(order)}
                               title="Marcar como entregado al cliente"
                             >
-                              🥡 Entregar a Cliente
+                              Entregar al cliente
                             </button>
                           )}
                           {order.status === 'En camino' && (
                             <button
-                              className="admin-action-btn"
-                              style={{
-                                color: '#fff',
-                                fontWeight: 800,
-                                background: '#16a34a',
-                                border: 'none',
-                                borderRadius: '6px',
-                                padding: '6px 10px',
-                                fontSize: '0.78rem',
-                                boxShadow: '0 2px 6px rgba(22,163,74,0.3)',
-                                cursor: 'pointer'
-                              }}
+                              className="admin-action-btn order-primary"
                               onClick={() => handleCompleteOrder(order)}
                               title="Confirmar recepción del cliente y registrar cobranza"
                             >
-                              🎉 Marcar Entregado
+                              Marcar entregado
                             </button>
                           )}
 
+                          <details className="order-more">
+                            <summary>Más</summary>
+                            <div className="order-more-menu">
                           {/* Botón rápido para solicitar voucher por WhatsApp si es Yape/Plin y no está verificado */}
                           {requiresAdvancePayment(order) && !order.paymentVerified && (
                             <a
-                              href={`https://wa.me/${String(order.customer?.phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(`¡Hola ${order.customer?.name || ''}! Te saludamos de ${storeName}. Por favor compártenos la captura o constancia de tu transferencia por ${order.customer?.paymentMethod} (S/. ${Number(order.grandTotal || 0).toFixed(2)}) para iniciar la preparación de tu pedido #${order.id}. ¡Muchas gracias!`)}`}
+                              href={`https://wa.me/${String(order.customer?.phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(`¡Hola ${order.customer?.name || ''}! Te saludamos de ${storeName}. Por favor compártenos la captura o constancia de tu transferencia por ${order.customer?.paymentMethod} (S/ ${Number(order.grandTotal || 0).toFixed(2)}) para iniciar la preparación de tu pedido #${order.id}. ¡Muchas gracias!`)}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="admin-action-btn"
@@ -1513,7 +1383,7 @@ export default function OrderManager({
                                 background: 'rgba(123, 31, 162, 0.1)',
                                 border: '1px solid #7b1fa2',
                                 borderRadius: '4px',
-                                fontSize: '0.72rem',
+                                fontSize: '0.75rem',
                                 fontWeight: 700,
                                 padding: '3px 6px',
                                 display: 'inline-flex',
@@ -1522,24 +1392,10 @@ export default function OrderManager({
                               }}
                               title="Solicitar comprobante por WhatsApp al cliente"
                             >
-                              📸 Pedir Voucher
+                              Pedir comprobante
                             </a>
                           )}
 
-                          {order.status !== 'Entregado' && order.status !== 'Cancelado' && (
-                            <button 
-                              className="admin-action-btn" 
-                              style={{ color: 'var(--danger)' }} 
-                              onClick={() => { 
-                                if (window.confirm(`⚠️ ¿Estás seguro de que deseas CANCELAR el pedido ${order.id} de ${order.customer.name}?`)) {
-                                  handleStatusChange(order, 'Cancelado', `Pedido ${order.id} CANCELADO por ${currentUser?.name}`); 
-                                }
-                              }}
-                              title="Cancelar Pedido"
-                            >
-                              ✕ Cancelar
-                            </button>
-                          )}
                           {order.status !== 'Cancelado' && (
                             <button
                               type="button"
@@ -1548,7 +1404,7 @@ export default function OrderManager({
                               title="Editar Pedido"
                               onClick={() => handleStartEditingOrder(order)}
                             >
-                              ✏️ Editar
+                              Editar pedido
                             </button>
                           )}
                           <a 
@@ -1558,7 +1414,7 @@ export default function OrderManager({
                             className="admin-action-btn" 
                             style={{ textDecoration: 'none', color: 'var(--success)', textAlign: 'center' }}
                           >
-                            💬 Chat
+                            Chat de WhatsApp
                           </a>
                           {shopConfig?.escposPrintEnabled !== false && (
                             <button
@@ -1576,7 +1432,7 @@ export default function OrderManager({
                                 });
                               }}
                             >
-                              🧾 Térmica ESC/POS
+                              Ticket térmico
                             </button>
                           )}
                           <button
@@ -1606,7 +1462,7 @@ export default function OrderManager({
                                         • <b>Sabores:</b> ${scoopsStr}<br/>
                                         • <b>Toppings:</b> ${toppingsStr}<br/>
                                         • <b>Salsa:</b> ${syrupStr}<br/>
-                                        • <b>Precio:</b> S/. ${itemPrice.toFixed(2)} c/u (Total: S/. ${itemTotal.toFixed(2)})
+                                        • <b>Precio:</b> S/ ${itemPrice.toFixed(2)} c/u (Total: S/ ${itemTotal.toFixed(2)})
                                       </div>
                                     </div>
                                   `;
@@ -1617,7 +1473,7 @@ export default function OrderManager({
                                       <div style="margin-left: 10px; font-size: 0.9rem; line-height: 1.3;">
                                         • <b>Nombre:</b> ${item.name}<br/>
                                         • <b>Contenido:</b> ${item.items || 'Pack promocional'}<br/>
-                                        • <b>Precio:</b> S/. ${itemPrice.toFixed(2)} c/u (Total: S/. ${itemTotal.toFixed(2)})
+                                        • <b>Precio:</b> S/ ${itemPrice.toFixed(2)} c/u (Total: S/ ${itemTotal.toFixed(2)})
                                       </div>
                                     </div>
                                   `;
@@ -1683,21 +1539,21 @@ export default function OrderManager({
                                     <table class="totals-table">
                                       <tr>
                                         <td>Subtotal:</td>
-                                        <td style="text-align: right;">S/. ${(order.total || 0).toFixed(2)}</td>
+                                        <td style="text-align: right;">S/ ${(order.total || 0).toFixed(2)}</td>
                                       </tr>
                                       ${(order.discount && order.discount > 0) ? `
                                       <tr>
                                         <td>Descuento ${order.couponCode ? `(${order.couponCode})` : ''}:</td>
-                                        <td style="text-align: right;">-S/. ${(order.discount || 0).toFixed(2)}</td>
+                                        <td style="text-align: right;">-S/ ${(order.discount || 0).toFixed(2)}</td>
                                       </tr>
                                       ` : ''}
                                       <tr>
                                         <td>Envío:</td>
-                                        <td style="text-align: right;">S/. ${(order.deliveryFee || 0).toFixed(2)}</td>
+                                        <td style="text-align: right;">S/ ${(order.deliveryFee || 0).toFixed(2)}</td>
                                       </tr>
                                       <tr style="font-weight: bold; border-top: 1px double #000; font-size: 1rem;">
                                         <td style="padding-top: 4px;">TOTAL A PAGAR:</td>
-                                        <td style="text-align: right; padding-top: 4px;">S/. ${(order.grandTotal || 0).toFixed(2)}</td>
+                                        <td style="text-align: right; padding-top: 4px;">S/ ${(order.grandTotal || 0).toFixed(2)}</td>
                                       </tr>
                                     </table>
 
@@ -1721,8 +1577,23 @@ export default function OrderManager({
                               addLog(`Comanda de Cocina impresa para el pedido ${order.id}.`);
                             }}
                           >
-                            🖨️ Ticket
+                            Imprimir comanda
                           </button>
+                          {order.status !== 'Entregado' && order.status !== 'Cancelado' && (
+                            <button 
+                              className="admin-action-btn order-cancel" 
+                              onClick={() => { 
+                                if (window.confirm(`⚠️ ¿Estás seguro de que deseas CANCELAR el pedido ${order.id} de ${order.customer.name}?`)) {
+                                  handleStatusChange(order, 'Cancelado', `Pedido ${order.id} CANCELADO por ${currentUser?.name}`); 
+                                }
+                              }}
+                              title="Cancelar Pedido"
+                            >
+                              Cancelar pedido
+                            </button>
+                          )}
+                            </div>
+                          </details>
                         </div>
                       </td>
                     </tr>
@@ -1973,7 +1844,7 @@ export default function OrderManager({
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  style={{ flex: 1, padding: '10px', fontSize: '0.85rem', fontWeight: 700, background: 'var(--delivery-color, #FF441F)', borderColor: 'var(--delivery-color, #FF441F)' }}
+                  style={{ flex: 1, padding: '10px', fontSize: '0.85rem', fontWeight: 700, background: '#b8300e', borderColor: 'var(--delivery-color, #FF441F)' }}
                 >
                   ✓ Guardar y Asignar
                 </button>

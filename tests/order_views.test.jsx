@@ -21,7 +21,7 @@ test('kitchen only offers preparation for accepted orders; validation stays out 
 test('management separates ready from route and removes the arbitrary status selector', () => {
   const html = renderToStaticMarkup(<OrderManager {...props} orders={[order('Preparando'), order('Listo')]} />);
   assert.ok(html.includes('Marcar listo'));
-  assert.ok(html.includes('Despachar a Ruta'));
+  assert.ok(html.includes('>Despachar<'));
   assert.ok(html.includes('Listos'));
   assert.ok(!html.includes('Cambiar estado manualmente'));
 });
@@ -41,7 +41,7 @@ for (const method of ['Yape', 'Plin', 'Efectivo', 'Transferencia', 'Tarjeta']) {
     const html = renderToStaticMarkup(<DriverDeliveryPanel {...props} currentUser={{ id: 'driver' }} orders={[delivery]} />);
     assert.ok(html.includes('SOLICITAR PAGO ANTES DE ENTREGAR'));
     assert.ok(html.includes('Confirmar cobro y entrega'));
-    assert.ok(html.includes('S/. 10.00'));
+    assert.ok(html.includes('S/ 10.00'));
     for (const option of ['Yape', 'Plin', 'Efectivo', 'Transferencia', 'Tarjeta']) assert.ok(html.includes(`value="${option}"`));
     assert.ok(!html.includes('PAGO CONFIRMADO'));
     const paidHtml = renderToStaticMarkup(<DriverDeliveryPanel {...props} currentUser={{ id: 'driver' }} orders={[{ ...delivery, paymentVerified: true }]} />);
@@ -56,7 +56,7 @@ test('management accepts payment on arrival without requesting an advance vouche
   const html = renderToStaticMarkup(<OrderManager {...props} orders={[pending]} />);
   assert.ok(html.includes('PAGO AL LLEGAR'));
   assert.ok(html.includes('Informa al repartidor'));
-  assert.ok(html.includes('Aceptar · cobra reparto'));
+  assert.ok(html.includes('Aceptar pedido'));
   assert.ok(html.includes('Pago al llegar'));
   assert.ok(html.includes('Pendiente de cobro'));
   assert.ok(!html.includes('Validar Abono'));
@@ -126,4 +126,13 @@ test('DriverDeliveryPanel in admin mode renders driver filter selector and shows
   assert.ok(html.includes('Filtrar Repartidor:'));
   assert.ok(html.includes('Todos los Repartidores'));
   assert.ok(html.includes('Carlos Motorizado'));
+});
+
+test('a digital advance payment is validated with its amount before it can be accepted', () => {
+  const pending = order('Por Corroborar');
+  pending.customer = { ...pending.customer, paymentMethod: 'Yape', paymentTiming: 'Anticipado' };
+  const html = renderToStaticMarkup(<OrderManager {...props} orders={[pending]} />);
+  assert.ok(html.includes('Validar Yape · S/ 10.00'));
+  assert.ok(html.includes('class="order-more"'));
+  assert.ok(html.indexOf('Cancelar pedido') > html.indexOf('Imprimir comanda'), 'cancel stays last, away from the main action');
 });

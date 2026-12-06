@@ -323,14 +323,26 @@ Generous, soft corners graduated by size: fields 12px, payment and option button
 
 ### Navigation
 - **Header:** white, hairline bottom border, raspberry top strip, serif logo wordmark at 1.55rem. Nav items are transparent pills (warm milk on hover, raspberry tint with raspberry text when active). "Mi pedido" is the raspberry pill with a gold counter. Theme toggle is a 44px circle with sun or moon icon.
-- **Mobile tab bar:** white, top hairline and soft upward shadow; icon over 0.72rem label in cocoa-soft; active turns raspberry text, 800 weight, with a 3px raspberry bar on the top edge. The cart badge is raspberry with a surface ring.
+- **Mobile tab bar:** white, top hairline and soft upward shadow; icon over 0.75rem label in cocoa-soft; active turns raspberry text, 800 weight, with a 3px raspberry bar on the top edge. The cart badge is raspberry with a surface ring.
 - **Footer:** full-bleed chocolate, serif brand, outlined pill social links (white 20% border), legal text above a 14% white divider.
 
 ### Hero with Price Seal (signature)
-A warm-milk panel with 28px corners holds the serif headline and two CTAs; on the right, the photographed cone stands on a solid raspberry disc (up to 420px, 108% of its column on mobile) with a deep warm drop shadow. A gold circular seal reading "DESDE" / "S/ 1.00" sits rotated -8deg at the disc's top right (bottom left on mobile, 70px). This milk panel is the chosen adaptation of the brief's "cone on white" and is the canonical hero.
+A warm-milk panel with 28px corners holds the serif headline and two CTAs; on the right, the photographed cone stands on a solid raspberry disc (up to 420px, 108% of its column on mobile) with a deep warm drop shadow. A gold circular seal reading "DESDE" / "S/ 1.00" sits rotated -8deg at the disc's top right (bottom left on mobile, 80px with a 0.7rem label). The price inside is Figtree 800 tabular, like every price. This milk panel is the chosen adaptation of the brief's "cone on white" and is the canonical hero.
 
 ### Pack Photo (signature)
 Packs and litres without their own photo are composed from the shop's photographed cones, waffle cups and cup, overlapped (-14% to -34%) and counted from the pack text, so a 12-cone pack never looks like a 3-cone pack. Large counts stack in a back and front row. Never draw a cartoon substitute.
+
+### Checkout
+- One suggestion at a time above the form: free-delivery progress when delivery isn't free yet, otherwise one pack, otherwise up to four extras taken from the toppings the owner priced (never hardcoded prices).
+- Payment in two levels: Yape and Efectivo first, the rest behind "Más opciones". Timing only for digital methods. Never show a placeholder phone number where money is involved; if the shop has no number, hide WhatsApp links and say the number will be sent.
+- The confirm button carries the total ("Confirmar pedido · S/ 33.00") and sticks above the tab bar on phones. A failed order keeps the cart and shows Reintentar plus Enviar por WhatsApp, with a human message, never a raw error.
+- Removing a line shows a 7-second "Deshacer" bar that restores it in place.
+
+### Admin panel (Operate mode, separate from this layer)
+- Navigation is five groups: Hoy · Pedidos · Chats · Ventas · Ajustes. Desktop shows them as titled sidebar sections; phones show the current group's sections on top and the five groups in a bottom bar (the store's tab bar is hidden in admin).
+- Each order card has one 48px primary with the next step (digital payments read "Validar Yape · S/ 33.00" and are never accepted without validation, also from the operations center); every other action lives under "Más", with Cancelar pedido last and apart.
+- People read human status labels ("Por validar", "Confirmado") through `statusLabel()`; stored status values stay unchanged for the bot sync.
+- The payment alarm is for Administrador and Cajero only. Money is always "S/ 0.00". Admin styles live in `src/components/admin/*.css`; the whole panel honours reduced motion.
 
 ### Icons
 One stroke family on a 24px grid, 1.8 stroke, round caps and joins, `currentColor`, aria-hidden; 16-20px inline. Section and value-strip icons take raspberry text; star ratings fill gold.

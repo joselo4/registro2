@@ -129,11 +129,15 @@
 .attention-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
 .attention-copy strong{font-size:.9rem;color:var(--text-dark)}
 .attention-copy small{font-size:.76rem;color:var(--text-light);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.attention-action{flex:0 0 auto;min-height:40px;padding:8px 14px;border-radius:10px;border:0;background:var(--primary-color);color:var(--bg-secondary);font-weight:800;font-size:.82rem;cursor:pointer}
+.attention-action{flex:0 0 auto;min-height:44px;font-variant-numeric:tabular-nums;padding:8px 14px;border-radius:10px;border:0;background:var(--primary-color);color:var(--bg-secondary);font-weight:800;font-size:.82rem;cursor:pointer}
 .attention-late .attention-action{background:var(--text-dark);color:var(--bg-secondary)}
 .sidebar-alert{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:auto;padding:0 6px;border-radius:99px;background:var(--primary-color);color:var(--bg-secondary);font-size:.7rem;font-weight:800;font-variant-numeric:tabular-nums}
 .sidebar-btn.active .sidebar-alert{background:var(--bg-secondary);color:var(--primary-color)}
 @media(max-width:900px){.attention-bar{top:68px}.attention-item{padding:10px 12px;gap:10px}}
+/* Phones: copy on one row, the action full width below it (never pushed off-screen) */
+@media(max-width:600px){.attention-item{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start}.attention-dot{margin-top:5px}.attention-action{grid-column:1/-1;width:100%}}
+.attention-copy small{font-size:.8rem}
+.ops-queue-list .ops-validate{font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){.attention-validate .attention-dot{animation:none}}
 
 /* Opt-in for locked-screen alerts, under the staff card in the sidebar. */
@@ -147,3 +151,10 @@
 .push-toggle button:disabled{opacity:.6;cursor:wait}
 .attention-detail{font-size:.8rem;color:var(--text-dark);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .attention-detail b{font-variant-numeric:tabular-nums;letter-spacing:.02em}
+
+/* Motion is a hint, never required: honour the OS setting across the whole panel. */
+@media (prefers-reduced-motion: reduce) {
+  .admin-layout *, .admin-layout *::before, .admin-layout *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
+}

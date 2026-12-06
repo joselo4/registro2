@@ -141,7 +141,7 @@ export default function DriverDeliveryPanel({
     if (needsCollection) {
       playCashReminderSound();
       triggerDeviceVibration([200, 100, 200, 100, 300]);
-      const message = `SOLICITAR PAGO AL LLEGAR\n\nPedido: #${order.id}\nCliente: ${clientName}\nMonto: S/. ${totalStr}\nMedio de cobro: ${method}\n\n${method === 'Efectivo' ? 'Recibe y cuenta el dinero.' : method === 'Tarjeta' ? 'Verifica que el POS confirme la operación aprobada por el total.' : 'Verifica que el abono haya ingresado a la cuenta de la tienda.'}\n\n¿Confirmas que ya recibiste el pago completo y entregaste el pedido?`;
+      const message = `SOLICITAR PAGO AL LLEGAR\n\nPedido: #${order.id}\nCliente: ${clientName}\nMonto: S/ ${totalStr}\nMedio de cobro: ${method}\n\n${method === 'Efectivo' ? 'Recibe y cuenta el dinero.' : method === 'Tarjeta' ? 'Verifica que el POS confirme la operación aprobada por el total.' : 'Verifica que el abono haya ingresado a la cuenta de la tienda.'}\n\n¿Confirmas que ya recibiste el pago completo y entregaste el pedido?`;
       if (!window.confirm(message)) return;
     } else if (!window.confirm(`¿Confirmas que entregaste el pedido #${order.id} a ${clientName}? El pago ya está confirmado; no vuelvas a cobrar.`)) return;
 
@@ -152,7 +152,7 @@ export default function DriverDeliveryPanel({
         customer: { ...order.customer, paymentMethod: method, paymentTiming: orderPaymentTiming(order) }
       } : {};
       if (!await onUpdateOrderStatus(order.id, 'Entregado', patch)) return;
-      showAlert?.('¡Entrega completada!', `Pedido #${order.id} entregado.${needsCollection ? ` Cobro registrado: S/. ${totalStr} por ${method}.` : ''}`, 'success');
+      showAlert?.('¡Entrega completada!', `Pedido #${order.id} entregado.${needsCollection ? ` Cobro registrado: S/ ${totalStr} por ${method}.` : ''}`, 'success');
     } catch {
       showAlert?.('No se pudo guardar', 'Revisa tu conexión y vuelve a intentar confirmar la entrega.', 'warning');
     } finally {
@@ -164,7 +164,7 @@ export default function DriverDeliveryPanel({
     <div style={{ maxWidth: '900px', margin: '0 auto', padding: '16px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
       {/* CABECERA PRINCIPAL MODO REPARTIDOR */}
       <div style={{
-        background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
+        background: '#2b2320', /* stays dark in both themes */
         color: '#fff',
         padding: '18px 20px',
         borderRadius: '12px',
@@ -173,7 +173,7 @@ export default function DriverDeliveryPanel({
       }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <div style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '1px', color: '#ff6b81', fontWeight: 700 }}>
+            <div style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '1px', color: '#ffc2b8', fontWeight: 700 }}>
               Panel de Despacho Móvil · {storeName}
             </div>
             <h1 style={{ margin: '4px 0 0 0', fontSize: '1.4rem', fontWeight: 800, color: '#fff' }}>
@@ -182,7 +182,7 @@ export default function DriverDeliveryPanel({
           </div>
           {isAdminOrSupervisor && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255,255,255,0.1)', padding: '6px 12px', borderRadius: '8px' }}>
-              <label htmlFor="driver-filter-select" style={{ fontSize: '0.8rem', fontWeight: 600, color: '#e2e8f0' }}>
+              <label htmlFor="driver-filter-select" style={{ fontSize: '0.8rem', fontWeight: 600, color: '#efe4d8' }}>
                 Filtrar Repartidor:
               </label>
               <select
@@ -193,8 +193,8 @@ export default function DriverDeliveryPanel({
                 style={{
                   padding: '6px 10px',
                   borderRadius: '6px',
-                  border: '1px solid #475569',
-                  background: '#0f172a',
+                  border: '1px solid #8a7d74',
+                  background: '#2b2320',
                   color: '#fff',
                   fontSize: '0.85rem',
                   fontWeight: 600,
@@ -215,21 +215,21 @@ export default function DriverDeliveryPanel({
 
       {/* TARJETAS RESUMEN DE COBRANZA Y ENTREGAS */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px', marginBottom: '16px' }}>
-        <div style={{ background: '#fff', padding: '12px 16px', borderRadius: '10px', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>Entregas Activas</div>
+        <div style={{ background: 'var(--bg-secondary)', padding: '12px 16px', borderRadius: '10px', border: '1px solid var(--border-color)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: 600 }}>Entregas Activas</div>
           <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--delivery-ink)' }}>{activeDeliveries.length}</div>
         </div>
-        <div style={{ background: '#fff', padding: '12px 16px', borderRadius: '10px', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>Entregadas Hoy</div>
-          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#10b981' }}>{completedToday.length}</div>
+        <div style={{ background: 'var(--bg-secondary)', padding: '12px 16px', borderRadius: '10px', border: '1px solid var(--border-color)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: 600 }}>Entregadas Hoy</div>
+          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#047857' }}>{completedToday.length}</div>
         </div>
-        <div style={{ background: '#fff', padding: '12px 16px', borderRadius: '10px', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>Efectivo a Rendir</div>
-          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#d97706' }}>S/. {cashCollectedToday.toFixed(2)}</div>
+        <div style={{ background: 'var(--bg-secondary)', padding: '12px 16px', borderRadius: '10px', border: '1px solid var(--border-color)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: 600 }}>Efectivo a Rendir</div>
+          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#b45309' }}>S/ {cashCollectedToday.toFixed(2)}</div>
         </div>
-        <div style={{ background: '#fff', padding: '12px 16px', borderRadius: '10px', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>Pagos Digitales</div>
-          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#3b82f6' }}>S/. {digitalCollectedToday.toFixed(2)}</div>
+        <div style={{ background: 'var(--bg-secondary)', padding: '12px 16px', borderRadius: '10px', border: '1px solid var(--border-color)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: 600 }}>Pagos Digitales</div>
+          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#1d4ed8' }}>S/ {digitalCollectedToday.toFixed(2)}</div>
         </div>
       </div>
 
@@ -246,8 +246,8 @@ export default function DriverDeliveryPanel({
             fontSize: '0.9rem',
             border: 'none',
             cursor: 'pointer',
-            background: activeSubTab === 'active' ? 'var(--delivery-color)' : '#e2e8f0',
-            color: activeSubTab === 'active' ? '#fff' : '#475569'
+            background: activeSubTab === 'active' ? '#b8300e' : 'var(--border-color)',
+            color: activeSubTab === 'active' ? '#fff' : 'var(--text-dark)'
           }}
         >
           🛵 Repartos Pendientes ({activeDeliveries.length})
@@ -263,8 +263,8 @@ export default function DriverDeliveryPanel({
             fontSize: '0.9rem',
             border: 'none',
             cursor: 'pointer',
-            background: activeSubTab === 'history' ? '#1e293b' : '#e2e8f0',
-            color: activeSubTab === 'history' ? '#fff' : '#475569'
+            background: activeSubTab === 'history' ? 'var(--text-dark)' : 'var(--border-color)',
+            color: activeSubTab === 'history' ? 'var(--bg-secondary)' : 'var(--text-dark)'
           }}
         >
           ✅ Entregados Hoy ({completedToday.length})
@@ -274,10 +274,10 @@ export default function DriverDeliveryPanel({
       {/* LISTA DE PEDIDOS */}
       {activeSubTab === 'active' ? (
         activeDeliveries.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '40px 20px', background: '#fff', borderRadius: '12px', border: '1px dashed #cbd5e1' }}>
+          <div style={{ textAlign: 'center', padding: '40px 20px', background: 'var(--bg-secondary)', borderRadius: '12px', border: '1px dashed var(--border-color)' }}>
             <div style={{ fontSize: '2.5rem', marginBottom: '8px' }}>🎉</div>
-            <h3 style={{ margin: '0 0 4px 0', color: '#1e293b' }}>No tienes repartos pendientes</h3>
-            <p style={{ margin: 0, color: '#64748b', fontSize: '0.9rem' }}>
+            <h3 style={{ margin: '0 0 4px 0', color: 'var(--text-dark)' }}>No tienes repartos pendientes</h3>
+            <p style={{ margin: 0, color: 'var(--text-light)', fontSize: '0.9rem' }}>
               Cuando cocina te asigne un pedido para delivery, aparecerá aquí con los datos del cliente y botones de navegación.
             </p>
           </div>
@@ -299,9 +299,9 @@ export default function DriverDeliveryPanel({
                 <div
                   key={order.id}
                   style={{
-                    background: '#fff',
+                    background: 'var(--bg-secondary)',
                     borderRadius: '12px',
-                    border: order.status === 'En camino' ? '2px solid var(--delivery-color)' : '1px solid #e2e8f0',
+                    border: order.status === 'En camino' ? '2px solid var(--delivery-color)' : '1px solid var(--border-color)',
                     padding: '16px',
                     boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
                   }}
@@ -310,7 +310,7 @@ export default function DriverDeliveryPanel({
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <span style={{
-                        background: order.status === 'En camino' ? '#ff441f' : '#f59e0b',
+                        background: order.status === 'En camino' ? '#b8300e' : '#b45309',
                         color: '#fff',
                         fontSize: '0.75rem',
                         fontWeight: 800,
@@ -320,15 +320,15 @@ export default function DriverDeliveryPanel({
                       }}>
                         {order.status === 'En camino' ? '🛵 EN RUTA' : '👨‍🍳 ' + order.status}
                       </span>
-                      <strong style={{ fontSize: '1rem', color: '#1e293b' }}>#{order.id}</strong>
+                      <strong style={{ fontSize: '1rem', color: 'var(--text-dark)' }}>#{order.id}</strong>
                     </div>
                     <div style={{ textAlign: 'right' }}>
                       {order.assignedDriver?.name && (
-                        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0284c7' }}>
+                        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0369a1' }}>
                           🛵 {order.assignedDriver.name}
                         </div>
                       )}
-                      <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                      <span style={{ fontSize: '0.8rem', color: 'var(--text-light)' }}>
                         {new Date(order.date).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>
@@ -336,7 +336,7 @@ export default function DriverDeliveryPanel({
 
                   {/* Datos del Cliente */}
                   <div style={{ marginBottom: '12px' }}>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-dark)' }}>
                       {customer.name || 'Cliente'}
                     </div>
                     <div style={{
@@ -353,11 +353,11 @@ export default function DriverDeliveryPanel({
                     </div>
                   </div>
 
-                  <div role="status" style={{ padding: '14px', borderRadius: '8px', marginBottom: '12px', background: needsCollection ? '#fff7ed' : '#f0fdf4', border: needsCollection ? '2px solid #f97316' : '2px solid #22c55e', color: needsCollection ? '#9a3412' : '#166534' }}>
+                  <div role="status" style={{ padding: '14px', borderRadius: '8px', marginBottom: '12px', background: needsCollection ? '#fff7ed' : '#f0fdf4', border: needsCollection ? '2px solid #c2410c' : '2px solid #047857', color: needsCollection ? '#9a3412' : '#166534' }}>
                     <strong style={{ display: 'block', fontSize: '1rem' }}>
                       {needsCollection ? '💰 SOLICITAR PAGO ANTES DE ENTREGAR' : '✅ PAGO CONFIRMADO'}
                     </strong>
-                    <strong style={{ display: 'block', marginTop: '6px', fontSize: '1.25rem' }}>S/. {Number(order.grandTotal || 0).toFixed(2)}</strong>
+                    <strong style={{ display: 'block', marginTop: '6px', fontSize: '1.25rem' }}>S/ {Number(order.grandTotal || 0).toFixed(2)}</strong>
                     <p style={{ fontSize: '0.875rem', margin: '8px 0' }}>
                       {needsCollection ? (isPaymentOnArrival(order) ? `El cliente eligió PAGAR AL LLEGAR por ${orderPaymentMethod(order)}. No entregues el pedido hasta recibir y verificar el total.` : 'Pago anticipado pendiente de validación. Solicita a caja que lo verifique antes de completar la entrega.') : `Pagado por ${customer.paymentMethod}. No volver a cobrar al cliente.`}
                     </p>
@@ -366,7 +366,7 @@ export default function DriverDeliveryPanel({
                         Medio de cobro recibido
                         <select aria-label={`Medio de cobro del pedido ${order.id}`} value={selectPaymentMethod(collectionMethods[order.id] || customer.paymentMethod, methods)}
                           disabled={Boolean(savingOrderId)} onChange={event => setCollectionMethods(previous => ({ ...previous, [order.id]: event.target.value }))}
-                          style={{ display: 'block', width: '100%', padding: '10px', marginTop: '6px', fontSize: '1rem', background: '#fff', color: '#1e293b', border: '1px solid #cbd5e1', borderRadius: '6px' }}>
+                          style={{ display: 'block', width: '100%', padding: '10px', marginTop: '6px', fontSize: '1rem', background: 'var(--bg-secondary)', color: 'var(--text-dark)', border: '1px solid var(--border-color)', borderRadius: '6px' }}>
                           <option value="" disabled>Seleccionar medio de pago</option>
                           {methods.map(method => <option key={method} value={method}>{method}</option>)}
                         </select>
@@ -381,7 +381,7 @@ export default function DriverDeliveryPanel({
                       target="_blank"
                       rel="noopener noreferrer"
                       style={{
-                        background: '#4285F4',
+                        background: '#1a56c4',
                         color: '#fff',
                         textDecoration: 'none',
                         padding: '8px',
@@ -402,7 +402,7 @@ export default function DriverDeliveryPanel({
                       target="_blank"
                       rel="noopener noreferrer"
                       style={{
-                        background: '#33ccff',
+                        background: '#0369a1',
                         color: '#003366',
                         textDecoration: 'none',
                         padding: '8px',
@@ -423,7 +423,7 @@ export default function DriverDeliveryPanel({
                         <a
                           href={`tel:${cleanPhone}`}
                           style={{
-                            background: '#0ea5e9',
+                            background: '#0369a1',
                             color: '#fff',
                             textDecoration: 'none',
                             padding: '8px',
@@ -492,7 +492,7 @@ export default function DriverDeliveryPanel({
                         disabled={Boolean(savingOrderId)}
                         style={{
                           flex: 1,
-                          background: '#10b981',
+                          background: '#047857',
                           color: '#fff',
                           border: 'none',
                           padding: '12px',
@@ -515,8 +515,8 @@ export default function DriverDeliveryPanel({
       ) : (
         /* HISTORIAL DE HOY */
         completedToday.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '40px 20px', background: '#fff', borderRadius: '12px', border: '1px dashed #cbd5e1' }}>
-            <p style={{ margin: 0, color: '#64748b' }}>Aún no has completado entregas el día de hoy.</p>
+          <div style={{ textAlign: 'center', padding: '40px 20px', background: 'var(--bg-secondary)', borderRadius: '12px', border: '1px dashed var(--border-color)' }}>
+            <p style={{ margin: 0, color: 'var(--text-light)' }}>Aún no has completado entregas el día de hoy.</p>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -526,9 +526,9 @@ export default function DriverDeliveryPanel({
                 <div
                   key={order.id}
                   style={{
-                    background: '#fff',
+                    background: 'var(--bg-secondary)',
                     borderRadius: '8px',
-                    border: '1px solid #e2e8f0',
+                    border: '1px solid var(--border-color)',
                     padding: '12px 16px',
                     display: 'flex',
                     alignItems: 'center',
@@ -538,23 +538,23 @@ export default function DriverDeliveryPanel({
                   }}
                 >
                   <div>
-                    <div style={{ fontWeight: 700, color: '#1e293b' }}>
+                    <div style={{ fontWeight: 700, color: 'var(--text-dark)' }}>
                       #{order.id} · {order.customer?.name}
                     </div>
-                    <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-light)' }}>
                       📍 {order.customer?.address}
                     </div>
                     {order.assignedDriver?.name && (
-                      <div style={{ fontSize: '0.74rem', color: '#0369a1', fontWeight: 600, marginTop: '2px' }}>
+                      <div style={{ fontSize: '0.75rem', color: '#0369a1', fontWeight: 600, marginTop: '2px' }}>
                         🛵 Entregado por: {order.assignedDriver.name}
                       </div>
                     )}
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <strong style={{ color: '#10b981', display: 'block' }}>
-                      S/. {Number(order.grandTotal || 0).toFixed(2)}
+                    <strong style={{ color: '#047857', display: 'block' }}>
+                      S/ {Number(order.grandTotal || 0).toFixed(2)}
                     </strong>
-                    <span style={{ fontSize: '0.72rem', color: isCash ? '#b45309' : '#3b82f6', fontWeight: 600 }}>
+                    <span style={{ fontSize: '0.75rem', color: isCash ? '#b45309' : '#1d4ed8', fontWeight: 600 }}>
                       {isCash ? '💵 Efectivo Cobrado' : `📱 ${order.customer?.paymentMethod || 'Pago digital'} confirmado`}
                     </span>
                   </div>

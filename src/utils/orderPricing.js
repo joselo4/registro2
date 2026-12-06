@@ -11,7 +11,11 @@ const validConfiguredMoney = value => (typeof value === 'number' || (typeof valu
 export function catalogItemPrice(item, catalog) {
   if (item.type === 'pack') return price(product(catalog.packs, item.id));
   if (item.type === 'popsicle') return price(product(catalog.popsicles, item.id));
-  if (item.type === 'extra') return EXTRAS[item.id];
+  if (item.type === 'extra') {
+    // Extras sold on their own use the owner's topping price; the old fixed ids stay valid for saved carts.
+    const topping = product(catalog.toppings, item.id);
+    return topping ? price(topping) : EXTRAS[item.id];
+  }
   if (item.type === 'custom') {
     const base = product(catalog.bases, item.base?.id);
     if (!base || !Array.isArray(item.scoops) || !item.scoops.length || item.scoops.length > 5 || !Array.isArray(item.toppings || []) || item.toppings.length > 5) return NaN;

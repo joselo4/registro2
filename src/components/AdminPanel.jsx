@@ -55,6 +55,7 @@ const WhatsAppChats = lazyModule('whatsapp');
 const BotPanelModule = lazyModule('botpanel');
 const AppReleaseManager = lazyModule('releases');
 import './admin/AdminGrowth.css';
+import './admin/operations.css';
 import { readRememberedOperator } from '../utils/rememberedOperator';
 import { sanitizeHTML } from '../utils/security';
 import { triggerDeviceVibration } from '../utils/appAudioNotifications';
@@ -359,7 +360,7 @@ export default function AdminPanel({
       const toValidate = arrived.filter(order => order.status === 'Por Corroborar').length;
       try {
         new window.Notification(toValidate ? `🔔 ${toValidate === 1 ? 'Pedido por validar' : `${toValidate} pedidos por validar`} en ${storeName}` : `🍦 ¡Nuevo pedido en ${storeName}!`, {
-          body: `${first.customer?.name || 'Cliente'} · S/. ${Number(first.grandTotal || 0).toFixed(2)}${arrived.length > 1 ? ` y ${arrived.length - 1} más` : ''}`,
+          body: `${first.customer?.name || 'Cliente'} · S/ ${Number(first.grandTotal || 0).toFixed(2)}${arrived.length > 1 ? ` y ${arrived.length - 1} más` : ''}`,
           tag: 'friozo-new-order',
           renotify: true,
           requireInteraction: toValidate > 0,
@@ -430,7 +431,9 @@ export default function AdminPanel({
     return () => window.clearInterval(timer);
   }, []);
   const attention = useMemo(() => orderAttention(orders, attentionNow, shopConfig?.attentionLimits), [orders, attentionNow, shopConfig?.attentionLimits]);
-  const toValidateCount = attention.toValidate.length;
+  // Validating money is the owner's and the cashier's job: only they get the payment alarm.
+  const canValidatePayments = Boolean(currentUser) && (isAdminUser(currentUser) || normalizeText(currentUser?.role).includes('cajero') || normalizeText(currentUser?.role).includes('caja'));
+  const toValidateCount = canValidatePayments ? attention.toValidate.length : 0;
   const overdueCount = attention.overdue.length;
 
   // While orders wait for validation, remind every two minutes: sound, vibration and a
@@ -442,7 +445,7 @@ export default function AdminPanel({
       triggerDeviceVibration([300, 150, 300]);
       if (canUseNotifications && window.Notification.permission === 'granted') {
         try {
-          new window.Notification(`🔔 ${toValidateCount === 1 ? 'Tienes 1 pedido por validar' : `Tienes ${toValidateCount} pedidos por validar`}`, {
+          new window.Notification(`${toValidateCount === 1 ? 'Tienes 1 pedido por validar' : `Tienes ${toValidateCount} pedidos por validar`}`, {
             body: 'Revisa el pago y confírmalo para que pase a cocina.',
             tag: 'friozo-to-validate',
             renotify: true,
@@ -567,7 +570,7 @@ export default function AdminPanel({
     const passwordSanitized = passwordInput.trim();
 
     if (!userInput || !passwordSanitized) {
-      setAuthError('Por favor ingresa usuario o correo y contrasena.');
+      setAuthError('Escribe tu usuario o correo y tu contraseña.');
       return;
     }
 
@@ -659,12 +662,12 @@ export default function AdminPanel({
     
     const textReport = `📊 REPORTE DE VENTAS DIARIO - ${storeName.toUpperCase()} (${today})\n` +
       `• Pedidos Válidos Hoy: ${ordersToday.length}\n` +
-      `• Ventas de Hoy: S/. ${salesToday.toFixed(2)}\n` +
-      `• Ticket Promedio Hoy: S/. ${avgTicket.toFixed(2)}\n` +
-      `• Meta Diaria: S/. ${salesGoal.toFixed(2)} (${Math.round((salesToday / salesGoal) * 100)}%)\n` +
+      `• Ventas de Hoy: S/ ${salesToday.toFixed(2)}\n` +
+      `• Ticket Promedio Hoy: S/ ${avgTicket.toFixed(2)}\n` +
+      `• Meta Diaria: S/ ${salesGoal.toFixed(2)} (${Math.round((salesToday / salesGoal) * 100)}%)\n` +
       `---------------------------\n` +
       (ordersToday.length > 0 
-        ? ordersToday.map(o => `[${o.status}] ${o.id} - ${o.customer.name} - S/. ${o.grandTotal.toFixed(2)}`).join('\n')
+        ? ordersToday.map(o => `[${o.status}] ${o.id} - ${o.customer.name} - S/ ${o.grandTotal.toFixed(2)}`).join('\n')
         : 'Sin pedidos el día de hoy.'
       );
       
@@ -737,7 +740,7 @@ export default function AdminPanel({
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
-                fontSize: '0.72rem',
+                fontSize: '0.75rem',
                 fontWeight: 'bold',
                 padding: '4px 10px',
                 borderRadius: '12px',
@@ -770,11 +773,11 @@ export default function AdminPanel({
 
         <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
           <div className="form-group">
-            <label>Nombre de Usuario o Correo</label>
-            <input aria-label="Nombre de Usuario o Correo"
+            <label htmlFor="admin-login-user">Usuario o correo</label>
+            <input id="admin-login-user"
               type="text"
               className="form-control"
-              placeholder="admin o admin@donhelado.com"
+              placeholder="Tu usuario o correo"
               autoComplete="username"
               value={emailInput}
               onChange={(e) => setEmailInput(e.target.value)}
@@ -783,9 +786,11 @@ export default function AdminPanel({
           </div>
 
           <div className="form-group">
-            <label>Contraseña de Acceso</label>
+            <label htmlFor="admin-login-password">Contraseña</label>
             <div style={{ position: 'relative' }}>
               <input
+                id="admin-login-password"
+                style={{ paddingRight: '92px' }}
                 type={showPassword ? 'text' : 'password'}
                 className="form-control"
                 placeholder="Contraseña"
@@ -805,12 +810,16 @@ export default function AdminPanel({
                   background: 'none',
                   border: 'none',
                   cursor: 'pointer',
-                  fontSize: '1rem',
-                  padding: '4px'
+                  fontSize: '0.85rem',
+                  fontWeight: 700,
+                  color: 'var(--text-dark)',
+                  minHeight: '44px',
+                  padding: '0 10px'
                 }}
-                title={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+                aria-pressed={showPassword}
+                aria-controls="admin-login-password"
               >
-                {showPassword ? '👁️' : '🔒'}
+                {showPassword ? 'Ocultar' : 'Mostrar'}
               </button>
             </div>
           </div>
@@ -839,6 +848,52 @@ export default function AdminPanel({
     );
   }
 
+  // Five groups the owner and the cashier think in: today's work, orders, chats, money, setup.
+  const myDeliveries = orders.filter(o => {
+    if (!o || o.status === 'Cancelado' || o.status === 'Entregado') return false;
+    const d = o.assignedDriver;
+    if (!d) return false;
+    if (isAdminUser(currentUser)) return true;
+    return String(d.email || '').toLowerCase().trim() === String(currentUser?.email || '').toLowerCase().trim() ||
+           String(d.id || '').trim() === String(currentUser?.id || '').trim();
+  }).length;
+  const navItems = [
+    { id: 'operations', group: 'hoy', icon: 'pulse', label: 'Centro de operaciones', show: isAdminUser(currentUser) },
+    { id: 'kds', group: 'hoy', icon: 'chef', label: 'Cocina', count: orders.filter(o => o.status === 'Pendiente' || o.status === 'Preparando').length, show: isTabAllowed('kds') },
+    { id: 'driver_panel', group: 'hoy', icon: 'scooter', label: 'Mis repartos', count: myDeliveries, show: isTabAllowed('driver_panel') },
+    { id: 'table_orders', group: 'hoy', icon: 'table', label: 'Pedidos en mesa', show: storeServiceEnabled && isTabAllowed('table_orders') },
+    { id: 'orders', group: 'pedidos', icon: 'box', label: 'Pedidos', count: orders.filter(o => o.status === 'Pendiente' || o.status === 'Por Corroborar').length, alert: toValidateCount, alertLabel: `${toValidateCount} por validar`, show: isTabAllowed('orders') },
+    { id: 'ordertaker', group: 'pedidos', icon: 'receipt', label: 'Tomar pedido', show: storeServiceEnabled && isTabAllowed('ordertaker'), onClick: () => { setOrderTakerContext(null); switchTab('ordertaker'); } },
+    { id: 'crm', group: 'pedidos', icon: 'contacts', label: 'Clientes', show: isTabAllowed('orders') && isTabAllowed('crm') },
+    { id: 'surveys', group: 'pedidos', icon: 'star', label: 'Encuestas', count: orders.filter(o => o.survey).length, show: isTabAllowed('surveys') },
+    { id: 'whatsapp', group: 'chats', icon: 'chat', label: 'Chats WhatsApp', alert: waWaiting, alertLabel: `${waWaiting} clientes esperan respuesta`, show: isTabAllowed('whatsapp') },
+    { id: 'botpanel', group: 'chats', icon: 'sparkle', label: 'Bot WhatsApp', show: isTabAllowed('botpanel') },
+    { id: 'finance', group: 'ventas', icon: 'wallet', label: 'Caja y finanzas', show: isTabAllowed('finance') },
+    { id: 'stats', group: 'ventas', icon: 'trend', label: 'Meta e ingresos', show: isTabAllowed('stats') },
+    { id: 'analytics', group: 'ventas', icon: 'funnel', label: 'Embudo de ventas', show: isAdminUser(currentUser) },
+    { id: 'inventory', group: 'ajustes', icon: 'icecream', label: 'Carta', show: isTabAllowed('inventory') },
+    { id: 'packs', group: 'ajustes', icon: 'gift', label: 'Packs y combos', show: isTabAllowed('packs') },
+    { id: 'users', group: 'ajustes', icon: 'users', label: 'Personal', show: Boolean(currentUser) && isAdminUser(currentUser) && isTabAllowed('users') },
+    { id: 'locations', group: 'ajustes', icon: 'pin', label: 'Carritos y ubicación', show: isTabAllowed('locations') },
+    { id: 'settings', group: 'ajustes', icon: 'gear', label: 'Todos los ajustes', show: isTabAllowed('settings') }
+  ].filter(item => item.show);
+  const visibleNavGroups = [
+    { id: 'hoy', label: 'Hoy', icon: 'pulse' },
+    { id: 'pedidos', label: 'Pedidos', icon: 'box' },
+    { id: 'chats', label: 'Chats', icon: 'chat' },
+    { id: 'ventas', label: 'Ventas', icon: 'trend' },
+    { id: 'ajustes', label: 'Ajustes', icon: 'gear' }
+  ].map(group => {
+    const items = navItems.filter(item => item.group === group.id);
+    return { ...group, items, alert: items.reduce((sum, item) => sum + (item.alert || 0), 0) };
+  }).filter(group => group.items.length);
+  const currentNavGroup = navItems.find(item => item.id === navTab)?.group || visibleNavGroups[0]?.id;
+  const openNavGroup = (group) => {
+    if (group.id === currentNavGroup) return;
+    const target = group.items[0];
+    if (target.onClick) target.onClick(); else switchTab(target.id);
+  };
+
   return (
     <div className="admin-layout">
       {/* Sidebar */}
@@ -849,7 +904,7 @@ export default function AdminPanel({
           display: 'flex',
           alignItems: 'center',
           gap: '6px',
-          fontSize: '0.68rem',
+          fontSize: '0.75rem',
           fontWeight: 'bold',
           padding: '4px 10px',
           borderRadius: '12px',
@@ -907,7 +962,7 @@ export default function AdminPanel({
               <span style={{ fontSize: '0.8rem', fontWeight: 'bold', color: 'var(--text-dark)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {currentUser.name || currentUser.username}
               </span>
-              <span style={{ fontSize: '0.65rem', color: 'var(--text-light)', fontWeight: 600 }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: 600 }}>
                 {currentUser.role || 'Operador'}
               </span>
             </div>
@@ -915,103 +970,31 @@ export default function AdminPanel({
         )}
         <PushAlertsToggle />
         <nav className="sidebar-menu" aria-label="Secciones del panel">
-          {isAdminUser(currentUser) && <button aria-current={navTab === 'operations' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'operations' ? 'active' : ''}`} onClick={() => switchTab('operations')}><Icon name="pulse" />Centro de operaciones</button>}
-          {isTabAllowed('whatsapp') && (
-            <button aria-current={navTab === 'whatsapp' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'whatsapp' ? 'active' : ''}`} onClick={() => switchTab('whatsapp')}>
-              <Icon name="chat" />Chats WhatsApp{waWaiting > 0 && <span className="sidebar-alert" aria-label={`${waWaiting} clientes esperan respuesta`}>{waWaiting}</span>}
-            </button>
-          )}
-          {isTabAllowed('botpanel') && (
-            <button aria-current={navTab === 'botpanel' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'botpanel' ? 'active' : ''}`} onClick={() => switchTab('botpanel')}>
-              <Icon name="sparkle" />Bot WhatsApp
-            </button>
-          )}
-          {isTabAllowed('driver_panel') && (
-            <button aria-current={navTab === 'driver_panel' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'driver_panel' ? 'active' : ''}`} onClick={() => switchTab('driver_panel')}>
-              <Icon name="scooter" />Mis Repartos ({orders.filter(o => {
-                if (!o || o.status === 'Cancelado' || o.status === 'Entregado') return false;
-                const d = o.assignedDriver;
-                if (!d) return false;
-                if (isAdminUser(currentUser)) return true;
-                return String(d.email || '').toLowerCase().trim() === String(currentUser?.email || '').toLowerCase().trim() ||
-                       String(d.id || '').trim() === String(currentUser?.id || '').trim();
-              }).length})
-            </button>
-          )}
-          {isTabAllowed('kds') && (
-            <button aria-current={navTab === 'kds' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'kds' ? 'active' : ''}`} onClick={() => switchTab('kds')}>
-              <Icon name="chef" />KDS Cocina ({orders.filter(o => o.status === 'Pendiente' || o.status === 'Preparando').length})
-            </button>
-          )}
-          {isTabAllowed('orders') && (
-            <>
-              <button aria-current={navTab === 'orders' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'orders' ? 'active' : ''}`} onClick={() => switchTab('orders')}>
-                <Icon name="box" />Pedidos ({orders.filter(o => o.status === 'Pendiente' || o.status === 'Por Corroborar').length}){toValidateCount > 0 && <span className="sidebar-alert" aria-label={`${toValidateCount} por validar`}>{toValidateCount}</span>}
-              </button>
-              {isTabAllowed('crm') && (
-                <button aria-current={navTab === 'crm' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'crm' ? 'active' : ''}`} onClick={() => switchTab('crm')}>
-                  <Icon name="contacts" />CRM Clientes
+          {visibleNavGroups.map(group => (
+            <div key={group.id} className={`sidebar-group${group.id === currentNavGroup ? ' is-current' : ''}`}>
+              <p className="sidebar-group-title">{group.label}</p>
+              {group.items.map(item => (
+                <button key={item.id} aria-current={navTab === item.id ? 'page' : undefined} className={`sidebar-btn ${navTab === item.id ? 'active' : ''}`} onClick={item.onClick || (() => switchTab(item.id))}>
+                  <Icon name={item.icon} />{item.label}{item.count > 0 ? ` (${item.count})` : ''}
+                  {item.alert > 0 && <span className="sidebar-alert" aria-label={item.alertLabel}>{item.alert}</span>}
                 </button>
-              )}
-            </>
-          )}
-          {storeServiceEnabled && isTabAllowed('ordertaker') && (
-            <button aria-current={navTab === 'ordertaker' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'ordertaker' ? 'active' : ''}`} onClick={() => { setOrderTakerContext(null); switchTab('ordertaker'); }}>
-              <Icon name="receipt" />Tomador de Pedidos
-            </button>
-          )}
-          {isTabAllowed('inventory') && (
-            <button aria-current={navTab === 'inventory' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'inventory' ? 'active' : ''}`} onClick={() => switchTab('inventory')}>
-              <Icon name="icecream" />Carta Helada
-            </button>
-          )}
-          {isTabAllowed('packs') && (
-            <button aria-current={navTab === 'packs' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'packs' ? 'active' : ''}`} onClick={() => switchTab('packs')}>
-              <Icon name="gift" />Packs Combos
-            </button>
-          )}
-          {currentUser && isAdminUser(currentUser) && isTabAllowed('users') && (
-            <button aria-current={navTab === 'users' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'users' ? 'active' : ''}`} onClick={() => switchTab('users')}>
-              <Icon name="users" />Personal / Staff
-            </button>
-          )}
-          {isTabAllowed('finance') && (
-            <button aria-current={navTab === 'finance' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'finance' ? 'active' : ''}`} onClick={() => switchTab('finance')}>
-              <Icon name="wallet" />Caja y Finanzas
-            </button>
-          )}
-          {isTabAllowed('stats') && (
-            <button aria-current={navTab === 'stats' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'stats' ? 'active' : ''}`} onClick={() => switchTab('stats')}>
-              <Icon name="trend" />Meta e Ingresos
-            </button>
-          )}
-          {isTabAllowed('surveys') && (
-            <button aria-current={navTab === 'surveys' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'surveys' ? 'active' : ''}`} onClick={() => switchTab('surveys')}>
-              <Icon name="star" />Encuestas ({orders.filter(o => o.survey).length})
-            </button>
-          )}
-          {storeServiceEnabled && isTabAllowed('table_orders') && (
-            <button aria-current={navTab === 'table_orders' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'table_orders' ? 'active' : ''}`} onClick={() => switchTab('table_orders')}>
-              <Icon name="table" />Pedidos en Mesa
-            </button>
-          )}
-          {isAdminUser(currentUser) && (
-            <button aria-current={navTab === 'analytics' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'analytics' ? 'active' : ''}`} onClick={() => switchTab('analytics')}>
-              <Icon name="funnel" />Embudo de ventas
-            </button>
-          )}
-          {isTabAllowed('settings') && (
-            <button aria-current={navTab === 'settings' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'settings' ? 'active' : ''}`} onClick={() => switchTab('settings')}>
-              <Icon name="gear" />Todos los ajustes
-            </button>
-          )}
-          {isTabAllowed('locations') && (
-            <button aria-current={navTab === 'locations' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'locations' ? 'active' : ''}`} onClick={() => switchTab('locations')}>
-              <Icon name="pin" />Carritos / Ubicación
-            </button>
-          )}
+              ))}
+            </div>
+          ))}
         </nav>
       </div>
+
+      {visibleNavGroups.length > 1 && (
+        <nav className="admin-groupbar" aria-label="Secciones del panel (móvil)">
+          {visibleNavGroups.map(group => (
+            <button key={group.id} type="button" className={group.id === currentNavGroup ? 'active' : ''} aria-current={group.id === currentNavGroup ? 'true' : undefined} onClick={() => openNavGroup(group)}>
+              <Icon name={group.icon} />
+              <span>{group.label}</span>
+              {group.alert > 0 && <span className="admin-groupbar-alert" aria-label={`${group.alert} pendientes`}>{group.alert}</span>}
+            </button>
+          ))}
+        </nav>
+      )}
 
       {/* Contenido de pestaña activa */}
       <div className={`admin-content${isSwitchingTab ? ' is-switching' : ''}`} aria-busy={isSwitchingTab}>
@@ -1029,13 +1012,13 @@ export default function AdminPanel({
                     const code = String(oldest.customer?.operationCode || '').trim();
                     return (
                       <span className="attention-detail">
-                        {oldest.customer?.name || 'Cliente'} · S/. {Number(oldest.grandTotal || 0).toFixed(2)} · {oldest.customer?.paymentMethod || 'Pago por definir'}
+                        {oldest.customer?.name || 'Cliente'} · S/ {Number(oldest.grandTotal || 0).toFixed(2)} · {oldest.customer?.paymentMethod || 'Pago por definir'}
                         {code && <> · Operación <b>{code}</b></>}
                       </span>
                     );
                   })()}
                 </span>
-                <button type="button" className="attention-action" onClick={() => openOrdersFiltered('Por Corroborar')}>Validar ahora</button>
+                <button type="button" className="attention-action" onClick={() => openOrdersFiltered('Por Corroborar')}>{(() => { const o = attention.toValidate[0]?.order; return o ? `Validar · S/ ${Number(o.grandTotal || 0).toFixed(2)}` : 'Validar ahora'; })()}</button>
               </div>
             )}
             {overdueCount > 0 && (
@@ -1045,7 +1028,7 @@ export default function AdminPanel({
                   <strong>{overdueCount === 1 ? '1 pedido demorado' : `${overdueCount} pedidos demorados`}</strong>
                   <small>{attention.overdue.slice(0, 2).map(entry => `${entry.order.id} · ${entry.label} ${formatWait(entry.minutes)}`).join(' — ')}</small>
                 </span>
-                <button type="button" className="attention-action" onClick={() => openOrdersFiltered(attention.overdue[0].status)}>Ver</button>
+                <button type="button" className="attention-action" onClick={() => openOrdersFiltered(attention.overdue[0].status)}>Ver pedido</button>
               </div>
             )}
           </section>
@@ -1368,7 +1351,7 @@ export default function AdminPanel({
             <span style={{ fontWeight: 'bold', color: 'var(--danger)', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
               🛎️ LLAMADOS DE MESA ACTIVOS ({tableCalls.filter(c => !c.resolved).length})
             </span>
-            <span style={{ background: 'var(--danger)', color: 'var(--bg-secondary)', fontSize: '0.65rem', fontWeight: 'bold', padding: '2px 8px', borderRadius: '12px' }}>PENDIENTE</span>
+            <span style={{ background: 'var(--danger)', color: 'var(--bg-secondary)', fontSize: '0.75rem', fontWeight: 'bold', padding: '2px 8px', borderRadius: '12px' }}>PENDIENTE</span>
           </div>
           <div style={{ maxHeight: '180px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {tableCalls.filter(c => !c.resolved).map((call, idx) => (
@@ -1376,7 +1359,7 @@ export default function AdminPanel({
                 background: 'var(--bg-secondary)',
                 padding: '8px 10px',
                 borderRadius: '8px',
-                fontSize: '0.72rem',
+                fontSize: '0.75rem',
                 border: '1px solid var(--border-color)',
                 display: 'flex',
                 justifyContent: 'space-between',
@@ -1386,7 +1369,7 @@ export default function AdminPanel({
                 <div style={{ textAlign: 'left', flex: 1 }}>
                   <strong style={{ color: 'var(--primary-color)' }}>Mesa {call.table}</strong>
                   <div style={{ fontWeight: '600', marginTop: '2px', wordBreak: 'break-word', color: 'var(--text-dark)' }}>{call.request}</div>
-                  <small style={{ color: 'var(--text-light)', display: 'block', marginTop: '2px', fontSize: '0.65rem' }}>
+                  <small style={{ color: 'var(--text-light)', display: 'block', marginTop: '2px', fontSize: '0.75rem' }}>
                     Hace: {new Date(call.timestamp).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}
                   </small>
                 </div>

@@ -5,6 +5,7 @@ import PromotionBanner from './PromotionBanner';
 import WelcomePromotion from './WelcomePromotion';
 import PackPhoto, { LiterPhoto } from './PackPhoto';
 import Icon from './Icon';
+import useDialogFocus from '../utils/useDialogFocus';
 import { preferWebp } from '../utils/imageUrl';
 import { normalizePromotion, DEFAULT_POPUP_PROMOTION, DEFAULT_WEB_PROMOTION } from '../utils/promotion';
 import { updateSyncedData } from '../utils/supabaseSync';
@@ -78,6 +79,8 @@ export default function CustomerShop({
   });
   const [catalogSearch, setCatalogSearch] = useState('');
   const [quickView, setQuickView] = useState(null);
+  const quickDialogRef = useRef(null);
+  useDialogFocus(Boolean(quickView), quickDialogRef);
   const openQuickView = useCallback((kind, item) => {
     const product = kind === 'liter' ? { ...item, id: 'liter', name: 'Helado familiar de 1 litro', type: 'liter' } : { ...item, type: kind };
     setQuickView({ kind, product });
@@ -436,7 +439,7 @@ export default function CustomerShop({
         price: totalPrice
       });
       setIsWizardLoading(false);
-    }, 1200);
+    }, 250); // a short beat so the result reads as "just mixed", not a fake wait
   };
 
   // Ref para estabilizar las dependencias del catálogo en el simulador de tendencias y evitar reinicios constantes
@@ -987,11 +990,12 @@ export default function CustomerShop({
             </button>
           </div>
           <div className="hero-quick-links" aria-label="Acciones rápidas">
+            {storePhone && (
             <button 
               type="button"
               className="hero-text-link whatsapp-link" 
               onClick={() => {
-                const waUrl = `https://wa.me/${String(storePhone || '51987654321').replace(/\D/g, '')}?text=${encodeURIComponent('¡Hola! Me gustaría hacer una consulta sobre los helados 🍦')}`;
+                const waUrl = `https://wa.me/${String(storePhone || '').replace(/\D/g, '')}?text=${encodeURIComponent('¡Hola! Me gustaría hacer una consulta sobre los helados 🍦')}`;
                 const waWindow = window.open(waUrl, '_blank', 'noopener,noreferrer');
                 if (waWindow) waWindow.opener = null;
               }}
@@ -1001,6 +1005,7 @@ export default function CustomerShop({
               </svg>
               <span>Preguntar por WhatsApp</span>
             </button>
+            )}
             {shopConfig?.locationTrackingEnabled !== false && (
               <button type="button" className="hero-text-link" onClick={() => setView('locations')}>
                 <Icon name="pin" size={16} /> Ver carritos cercanos
@@ -1031,7 +1036,7 @@ export default function CustomerShop({
       {renderValueStrip('value-strip--wide')}
 
       {quickView && <div className="product-quick-backdrop" onClick={() => setQuickView(null)}>
-        <div className="product-quick-dialog" role="dialog" aria-modal="true" aria-label={`Detalles de ${quickView.product.name}`} onClick={event => event.stopPropagation()}>
+        <div ref={quickDialogRef} tabIndex={-1} className="product-quick-dialog" role="dialog" aria-modal="true" aria-label={`Detalles de ${quickView.product.name}`} onClick={event => event.stopPropagation()}>
           <button type="button" className="product-quick-close" aria-label="Cerrar detalles" onClick={() => setQuickView(null)}>×</button>
           <div className="product-quick-art">{quickView.product.image ? <img src={preferWebp(quickView.product.image)} alt={quickView.product.name} /> : quickView.kind === 'classic' ? <DessertPreview compact base={{ id: 'cono', name: 'Cono' }} scoops={[quickView.product]} /> : quickView.kind === 'pack' ? <PackPhoto pack={quickView.product} /> : quickView.kind === 'liter' ? <LiterPhoto /> : <Icon name="popsicle" size={72} />}</div>
           <div className="product-quick-copy"><h2>{quickView.product.name}</h2><p>{houseMoney(quickView.product.description) || (quickView.kind === 'liter' ? 'Combina tus sabores favoritos en un pote para compartir.' : 'Preparado con el sabor de nuestra carta artesanal.')}</p>{quickView.kind === 'pack' && quickView.product.items && <p><strong>Incluye:</strong> {houseMoney(quickView.product.items)}</p>}<strong className="product-quick-price">S/ {(quickView.kind === 'classic' ? quickScoopItem(quickView.product, bases).price : Number(quickView.product.price || 0)).toFixed(2)}</strong><button type="button" className="btn btn-primary" onClick={() => {
@@ -1135,7 +1140,7 @@ export default function CustomerShop({
         <div className="catalog-search-row">
           <label htmlFor="catalog-search">Busca tu sabor</label>
           <div className="catalog-search-field">
-            <span aria-hidden="true">⌕</span>
+            <span aria-hidden="true"><Icon name="search" size={18} /></span>
             <input id="catalog-search" type="search" value={catalogSearch} onChange={event => setCatalogSearch(event.target.value)} placeholder="Prueba con chocolate, fresa o un pack…" autoComplete="off" />
             {catalogSearch && <button type="button" aria-label="Limpiar búsqueda" onClick={() => setCatalogSearch('')}>×</button>}
           </div>

@@ -170,7 +170,7 @@ export default function FinanceManager({
     };
 
     if (!await onUpdateOrders([newOrder, ...orders])) { setQuickSaleSubmitting(false); return; }
-    addLog(`Venta física registrada: ${newOrder.items[0].name} (S/. ${amountVal.toFixed(2)}) por ${currentUser?.name}.`);
+    addLog(`Venta física registrada: ${newOrder.items[0].name} (S/ ${amountVal.toFixed(2)}) por ${currentUser?.name}.`);
     setQuickSaleAmount('');
     setQuickSaleName('');
     setQuickSaleSubmitting(false);
@@ -205,7 +205,7 @@ export default function FinanceManager({
       setExpenseSubmitting(false);
       return;
     }
-    addLog(`Gasto registrado: ${newExpense.concept} (S/. ${amountVal.toFixed(2)}) por ${currentUser?.name}.`);
+    addLog(`Gasto registrado: ${newExpense.concept} (S/ ${amountVal.toFixed(2)}) por ${currentUser?.name}.`);
     setExpenseConcept('');
     setExpenseAmount('');
     setExpenseSubmitting(false);
@@ -249,17 +249,17 @@ export default function FinanceManager({
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '15px' }}>
         <div className="glass-card" style={{ padding: '15px', background: 'linear-gradient(135deg, rgba(46, 204, 113, 0.05) 0%, color-mix(in srgb, var(--bg-secondary) 20%, transparent) 100%)' }}>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: 600 }}>💰 INGRESOS TOTALES</span>
-          <div style={{ fontSize: '1.6rem', fontWeight: 'bold', color: 'var(--success)', marginTop: '5px' }}>S/. {totalSales.toFixed(2)}</div>
+          <div style={{ fontSize: '1.6rem', fontWeight: 'bold', color: 'var(--success)', marginTop: '5px' }}>S/ {totalSales.toFixed(2)}</div>
           <span style={{ fontSize: '0.65rem', color: 'var(--text-light)', display: 'block', marginTop: '2px' }}>Pedidos online + ventas físicas</span>
         </div>
         <div className="glass-card" style={{ padding: '15px', background: 'linear-gradient(135deg, rgba(231, 76, 60, 0.05) 0%, color-mix(in srgb, var(--bg-secondary) 20%, transparent) 100%)' }}>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: 600 }}>💸 EGRESOS / GASTOS</span>
-          <div style={{ fontSize: '1.6rem', fontWeight: 'bold', color: 'var(--danger)', marginTop: '5px' }}>S/. {totalExpenses.toFixed(2)}</div>
+          <div style={{ fontSize: '1.6rem', fontWeight: 'bold', color: 'var(--danger)', marginTop: '5px' }}>S/ {totalExpenses.toFixed(2)}</div>
           <span style={{ fontSize: '0.65rem', color: 'var(--text-light)', display: 'block', marginTop: '2px' }}>Compras e insumos registrados</span>
         </div>
         <div className="glass-card" style={{ padding: '15px', background: 'linear-gradient(135deg, rgba(255, 107, 129, 0.05) 0%, color-mix(in srgb, var(--bg-secondary) 20%, transparent) 100%)' }}>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: 600 }}>📈 BALANCE NETO</span>
-          <div style={{ fontSize: '1.6rem', fontWeight: 'bold', color: balance >= 0 ? 'var(--primary-color)' : 'var(--danger)', marginTop: '5px' }}>S/. {balance.toFixed(2)}</div>
+          <div style={{ fontSize: '1.6rem', fontWeight: 'bold', color: balance >= 0 ? 'var(--primary-color)' : 'var(--danger)', marginTop: '5px' }}>S/ {balance.toFixed(2)}</div>
           <span style={{ fontSize: '0.65rem', color: 'var(--text-light)', display: 'block', marginTop: '2px' }}>Ganancia real del local</span>
         </div>
         <div className="glass-card" style={{ padding: '15px', background: 'linear-gradient(135deg, rgba(52, 152, 219, 0.05) 0%, color-mix(in srgb, var(--bg-secondary) 20%, transparent) 100%)' }}>
@@ -279,7 +279,7 @@ export default function FinanceManager({
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
                 <span>🛵 Pedidos Online:</span>
-                <strong>S/. {onlineSales.toFixed(2)} ({totalSales > 0 ? Math.round((onlineSales / totalSales) * 100) : 0}%)</strong>
+                <strong>S/ {onlineSales.toFixed(2)} ({totalSales > 0 ? Math.round((onlineSales / totalSales) * 100) : 0}%)</strong>
               </div>
               <div style={{ width: '100%', height: '5px', background: 'var(--border-color)', borderRadius: '2px', overflow: 'hidden' }}>
                 <div style={{ width: `${totalSales > 0 ? (onlineSales / totalSales) * 100 : 0}%`, height: '100%', background: 'var(--primary-color)' }}></div>
@@ -288,7 +288,7 @@ export default function FinanceManager({
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
                 <span>🏪 Ventas Físicas (Mostrador):</span>
-                <strong>S/. {physicalSales.toFixed(2)} ({totalSales > 0 ? Math.round((physicalSales / totalSales) * 100) : 0}%)</strong>
+                <strong>S/ {physicalSales.toFixed(2)} ({totalSales > 0 ? Math.round((physicalSales / totalSales) * 100) : 0}%)</strong>
               </div>
               <div style={{ width: '100%', height: '5px', background: 'var(--border-color)', borderRadius: '2px', overflow: 'hidden' }}>
                 <div style={{ width: `${totalSales > 0 ? (physicalSales / totalSales) * 100 : 0}%`, height: '100%', background: 'var(--success)' }}></div>
@@ -308,7 +308,7 @@ export default function FinanceManager({
                 <div key={cat}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
                     <span>{cat === 'Insumos' ? '🍓' : cat === 'Servicios' ? '💡' : cat === 'Alquiler' ? '🏢' : '👤'} {cat}:</span>
-                    <strong>S/. {amount.toFixed(2)} ({pct}%)</strong>
+                    <strong>S/ {amount.toFixed(2)} ({pct}%)</strong>
                   </div>
                   <div style={{ width: '100%', height: '5px', background: 'var(--border-color)', borderRadius: '2px', overflow: 'hidden' }}>
                     <div style={{ width: `${pct}%`, height: '100%', background: 'var(--danger)' }}></div>
@@ -340,7 +340,7 @@ export default function FinanceManager({
               >
                 <option value="libre">✨ Venta de Importe Libre / Personalizado</option>
                 {packs.map(p => (
-                  <option key={p.id} value={p.name}>🎁 Pack: {p.name} (S/. {p.price.toFixed(2)})</option>
+                  <option key={p.id} value={p.name}>🎁 Pack: {p.name} (S/ {p.price.toFixed(2)})</option>
                 ))}
               </select>
             </div>
@@ -489,7 +489,7 @@ export default function FinanceManager({
                     <td><strong>{e.concept}</strong></td>
                     <td><span className="badge" style={{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border-color)', color: 'var(--text-dark)' }}>{e.category}</span></td>
                     <td>{e.date}</td>
-                    <td style={{ color: 'var(--danger)', fontWeight: 'bold' }}>- S/. {e.amount.toFixed(2)}</td>
+                    <td style={{ color: 'var(--danger)', fontWeight: 'bold' }}>- S/ {e.amount.toFixed(2)}</td>
                     <td>
                       <button className="admin-action-btn" style={{ color: 'var(--danger)' }} onClick={() => handleDeleteExpense(e.id)}>🗑️</button>
                     </td>
