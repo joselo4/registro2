@@ -96,3 +96,4 @@
 .wa-danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--border-color)); }
 .wa-note { display: grid; gap: 4px; font-size: .85rem; font-weight: 700; color: var(--text-dark); }
 .wa-note textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 8px 10px; font: inherit; font-weight: 400; background: var(--bg-secondary); color: var(--text-dark); resize: vertical; }
+.wa-menu-chip { display: inline-flex; align-items: center; margin-top: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--bg-secondary); font-size: .8rem; font-weight: 700; color: var(--text-dark); }

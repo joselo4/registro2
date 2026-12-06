@@ -7,6 +7,7 @@ import { money } from '../../src/utils/checkout.js';
 //   GET  ?action=ping                  → the bot checks the connection
 //   GET  ?action=orders&since=ISO      → WhatsApp orders changed here since that moment
 //   GET  ?action=customer&phone=9…     → what the shop knows about that customer (orders, favourites, address)
+//   GET  ?action=bestsellers&days=14   → what sells most (products and flavours), for the bot's recommendations
 //   POST {action:'create', order}      → an order closed by the bot enters as "Por Corroborar"
 //   POST {action:'proof', id, mediaId} → the payment photo the customer sent, attached to that order
 // Staff validate and dispatch WhatsApp orders here; the bot tells the customer each change.
@@ -113,6 +114,39 @@ export function buildBotOrder(order, now = new Date().toISOString()) {
   };
 }
 
+// Best sellers across channels: products as (type, id) the bot can map to its menu, plus flavours.
+export function bestSellers(orders) {
+  const products = new Map();
+  const flavors = new Map();
+  const add = (map, key, value, qty) => {
+    const row = map.get(key) || { ...value, qty: 0 };
+    row.qty += qty;
+    map.set(key, row);
+  };
+  for (const order of orders || []) {
+    if (!order || order.status === 'Cancelado') continue;
+    for (const item of order.items || []) {
+      const qty = Math.max(1, Math.min(50, Number(item?.quantity) || 1));
+      let ref = null;
+      if (item?.productType && item?.productId) ref = { type: String(item.productType), id: String(item.productId) };
+      else if (item?.type === 'popsicle' || item?.type === 'pack') ref = { type: item.type, id: String(item.id || '') };
+      else if (item?.type === 'liter') ref = { type: 'liter', id: 'liter' };
+      else if (item?.type === 'custom' && item?.base?.id) ref = { type: 'base', id: String(item.base.id) };
+      if (ref?.id) add(products, `${ref.type}:${ref.id}`, { ...ref, name: text(item.productName || item.base?.name || item.name, 80) }, qty);
+      const names = [
+        ...(Array.isArray(item?.scoops) ? item.scoops.map(s => s?.name) : []),
+        ...(Array.isArray(item?.flavors) ? item.flavors.map(f => (typeof f === 'string' ? f : f?.name)) : []),
+      ];
+      for (const name of names) {
+        const clean = text(name, 40);
+        if (clean) add(flavors, clean.toLowerCase(), { name: clean }, qty);
+      }
+    }
+  }
+  const top = map => [...map.values()].sort((a, b) => b.qty - a.qty).slice(0, 12);
+  return { products: top(products), flavors: top(flavors) };
+}
+
 // What the web knows about a WhatsApp customer, so the bot greets them as a regular.
 // Only orders that really happened count (not cancelled); the phone must match its last 9 digits.
 export function customerProfile(orders, phone) {
@@ -178,6 +212,19 @@ export async function onRequestGet({ request, env }, makeClient = createAdminCli
     const url = new URL(request.url);
     const action = url.searchParams.get('action');
     if (action === 'ping') return json({ ok: true, version: env.CF_PAGES_COMMIT_SHA ? String(env.CF_PAGES_COMMIT_SHA).slice(0, 7) : '', chats: Boolean(String(env.BOT_PANEL_URL || '').trim()) });
+    if (action === 'bestsellers') {
+      // What really sells (web + WhatsApp), so the bot recommends with real social proof
+      const days = Math.min(60, Math.max(3, Number(url.searchParams.get('days')) || 14));
+      const since = new Date(Date.now() - days * 86400000).toISOString();
+      const client = await makeClient(env);
+      const { data, error } = await client.from('helados_sync')
+        .select('value')
+        .like('key', 'order_PED-%')
+        .gte('value->>createdAt', since)
+        .limit(3000);
+      if (error) return fail(502, 'read', 'No se pudo leer las ventas.');
+      return json({ ok: true, days, ...bestSellers((data || []).map(row => row.value)) });
+    }
     if (action === 'customer') {
       const phone = String(url.searchParams.get('phone') || '').replace(/\D/g, '').slice(-9);
       if (phone.length < 6) return fail(400, 'input', 'Teléfono inválido.');

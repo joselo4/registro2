@@ -301,3 +301,17 @@ test('herramientas del chat: eliminar (solo administrador), bloquear, no leído,
   assert.equal(botRequest('clearOrder', p, {}).path, '/api/chats/51939579127/vaciar-pedido');
   assert.equal(botRequest('delete', new URLSearchParams({ wa: '../x' }), {}), null);
 });
+
+import { bestSellers } from '../functions/api/bot.js';
+
+test('best sellers count every channel and map to menu products', () => {
+  const r = bestSellers([
+    { status: 'Entregado', items: [{ type: 'pack', id: 'pk1', name: 'Pack Familiar', quantity: 2 }, { type: 'custom', base: { id: 'cono', name: 'Cono' }, scoops: [{ name: 'Lúcuma' }, { name: 'Fresa' }] }] },
+    { status: 'Entregado', items: [{ type: 'whatsapp', productType: 'pack', productId: 'pk1', productName: 'Pack Familiar', quantity: 1, flavors: ['lúcuma'] }] },
+    { status: 'Cancelado', items: [{ type: 'popsicle', id: 'p9', name: 'Paleta', quantity: 40 }] },
+  ]);
+  assert.deepEqual(r.products[0], { type: 'pack', id: 'pk1', name: 'Pack Familiar', qty: 3 });
+  assert.equal(r.products[1].type, 'base');
+  assert.equal(r.flavors[0].qty, 2);
+  assert.ok(!r.products.some(p => p.id === 'p9'), 'cancelled orders do not count');
+});

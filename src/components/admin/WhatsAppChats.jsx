@@ -52,7 +52,17 @@ function Bubble({ message }) {
   return (
     <div className={`wa-bubble wa-${message.autor}${failed ? ' wa-failed' : ''}`}>
       {message.media_id && message.autor === 'cliente' && <Media message={message} />}
-      {message.texto && <p>{message.texto}</p>}
+      {message.texto && (() => {
+        // The bot stores its WhatsApp menu as «…\n[menú: Ver la carta]»: show it as the button the customer saw
+        const menu = /\n?\[menú: ([^\]]{1,40})\]\s*$/.exec(message.texto);
+        const body = menu ? message.texto.slice(0, menu.index) : message.texto;
+        return (
+          <>
+            {body && <p>{body}</p>}
+            {menu && <span className="wa-menu-chip">Botón enviado: {menu[1]}</span>}
+          </>
+        );
+      })()}
       {message.autor !== 'sistema' && (
         <span className="wa-meta">{AUTHOR[message.autor] ? `${AUTHOR[message.autor]} · ` : ''}{timeLabel(message.ts)}{mark}</span>
       )}
