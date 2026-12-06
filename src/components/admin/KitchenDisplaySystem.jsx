@@ -173,7 +173,7 @@ export default function KitchenDisplaySystem({
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '1.6rem' }}>👨‍🍳</span>
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.15rem' }}>KDS - Pantalla Táctil de Cocina y Barra</h3>
+            <h3 style={{ margin: 0, fontSize: '1.15rem' }}>Preparación</h3>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>
               Comandas en tiempo real con semáforo de preparación y alertas sonoras.
             </span>
@@ -260,7 +260,7 @@ export default function KitchenDisplaySystem({
       {kitchenOrders.length === 0 ? (
         <div className="glass" style={{ padding: '50px 20px', textAlign: 'center', borderRadius: '16px' }}>
           <span style={{ fontSize: '3rem' }}>🎉</span>
-          <h3 style={{ marginTop: '10px' }}>¡Cocina al día!</h3>
+          <h3 style={{ marginTop: '10px' }}>¡Preparación al día!</h3>
           <p style={{ color: 'var(--text-light)', fontSize: '0.85rem' }}>
             No hay comandas pendientes en este momento. Las nuevas órdenes sonarán automáticamente al ingresar.
           </p>

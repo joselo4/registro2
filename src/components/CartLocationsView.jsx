@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { canOpenModule } from '../utils/adminModules';
 import Icon from './Icon';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -121,20 +122,10 @@ export default function CartLocationsView({
   };
 
   const normalizedEmail = normalizeText(currentUser?.email);
-  const permissions = Array.isArray(staffPermissions?.[currentUser?.email])
-    ? staffPermissions[currentUser.email]
-    : Array.isArray(staffPermissions?.[normalizedEmail])
-      ? staffPermissions[normalizedEmail]
-      : [];
-
   const canManageLocation = Boolean(
     mode !== 'public' &&
     currentUser &&
-    (
-      normalizeText(currentUser?.role).includes('admin') ||
-      permissions.includes('locations') ||
-      permissions.includes('location_tracking')
-    )
+    canOpenModule(currentUser, 'locations', staffPermissions)
   );
 
   const visibleCarts = useMemo(() => {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { supabase } from '../../utils/supabaseClient';
 import { updateSyncedData } from '../../utils/supabaseSync';
 import { sanitizeHTML } from '../../utils/security';
+import { ADMIN_MODULES, MODULE_GROUPS, ROLE_OPTIONS, roleKey, roleCanUse, defaultModulesForRole, cleanModuleList } from '../../utils/adminModules';
 
 
 const isValidEmail = (email) => {
@@ -18,28 +19,8 @@ const isAdminUser = (user) => {
   return email === 'admin@donhelado.com' || role.includes('admin');
 };
 
-const getDefaultAllowedTabsForRole = (role) => {
-  const normalizedRole = normalizeText(role);
-  if (normalizedRole.includes('admin')) {
-    return ['orders', 'crm', 'ordertaker', 'kds', 'cash_register', 'cart_dispatch', 'table_orders', 'inventory', 'packs', 'users', 'finance', 'audit_log', 'settings', 'stats', 'surveys', 'locations'];
-  }
-  if (normalizedRole.includes('vendedor')) {
-    return ['orders', 'crm', 'ordertaker', 'inventory', 'surveys', 'table_orders', 'locations', 'cash_register', 'cart_dispatch'];
-  }
-  if (normalizedRole.includes('cocina')) {
-    return ['orders', 'kds'];
-  }
-  if (normalizedRole.includes('repartidor') || normalizedRole.includes('delivery')) {
-    return ['driver_panel', 'orders', 'locations'];
-  }
-  if (normalizedRole.includes('cajero')) {
-    return ['orders', 'crm', 'ordertaker', 'finance', 'cash_register'];
-  }
-  if (normalizedRole.includes('mozo') || normalizedRole.includes('salon')) {
-    return ['table_orders'];
-  }
-  return ['orders'];
-};
+// Defaults per role, role limits and module names live in utils/adminModules.
+const getDefaultAllowedTabsForRole = (role) => defaultModulesForRole(role);
 
 const withTimeout = (promise, ms, label) => {
   let timer = null;
@@ -141,12 +122,14 @@ export default function UserManager({
 
   const handleCopyStaffSummary = async () => {
     const report = staffUsers.map(user => {
-      const tabs = staffPermissions[user.email] || [];
+      const saved = staffPermissions[user.email];
+      const tabs = (Array.isArray(saved) ? cleanModuleList(saved, roleKey(user.role)) : defaultModulesForRole(user.role))
+        .map(id => ADMIN_MODULES.find(m => m.id === id)?.label || id);
       return [
         `${user.name} <${user.email}>`,
         `Rol: ${user.role}`,
         `Estado: ${user.status || 'Activo'}`,
-        `Modulos: ${tabs.length > 0 ? tabs.join(', ') : 'Todos por defecto'}`
+        `Módulos: ${tabs.length > 0 ? tabs.join(', ') : 'ninguno'}`
       ].join(' | ');
     }).join('\n');
 
@@ -327,7 +310,7 @@ export default function UserManager({
       return;
     }
 
-    const safeAllowedTabs = Array.isArray(editingUser.allowedTabs) ? editingUser.allowedTabs : [];
+    const safeAllowedTabs = cleanModuleList(editingUser.allowedTabs, roleKey(editingUser.role));
     const updatedStaff = staffUsers.map(u => u.email === editingUser.email ? { ...u, name: sanitizedName, role: editingUser.role, phone: sanitizedPhone } : u);
     onUpdateStaffUsers(updatedStaff);
 
@@ -395,12 +378,7 @@ export default function UserManager({
           <div className="form-group">
             <label>Rol de Trabajo</label>
             <select aria-label="Rol de Trabajo" className="form-control" value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}>
-              <option value="Administrador">Administrador</option>
-              <option value="Vendedor">Vendedor</option>
-              <option value="Cocina">Cocina / Preparador</option>
-              <option value="Repartidor">Repartidor / Delivery</option>
-              <option value="Cajero">Cajero</option>
-              <option value="Mozo">Mozo / Salón</option>
+              {ROLE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </div>
           <div className="form-group">
@@ -452,14 +430,9 @@ export default function UserManager({
             <select aria-label="Rol de Trabajo" 
               className="form-control" 
               value={editingUser.role} 
-              onChange={(e) => setEditingUser({ ...editingUser, role: e.target.value })}
+              onChange={(e) => setEditingUser({ ...editingUser, role: e.target.value, allowedTabs: defaultModulesForRole(e.target.value) })}
             >
-              <option value="Administrador">Administrador</option>
-              <option value="Vendedor">Vendedor</option>
-              <option value="Cocina">Cocina / Preparador</option>
-              <option value="Repartidor">Repartidor / Delivery</option>
-              <option value="Cajero">Cajero</option>
-              <option value="Mozo">Mozo / Salón</option>
+              {ROLE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </div>
           <div className="form-group">
@@ -473,49 +446,11 @@ export default function UserManager({
             />
           </div>
           
-          <div className="form-group">
-            <label style={{ fontWeight: 'bold', fontSize: '0.8rem', display: 'block', marginBottom: '5px' }}>
-              Ventanas y Módulos Autorizados:
-            </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px', fontSize: '0.78rem' }}>
-              {[
-                { id: 'orders', label: '📦 Pedidos' },
-                { id: 'driver_panel', label: '🛵 Mis Repartos' },
-                { id: 'crm', label: '📇 CRM Clientes' },
-                { id: 'ordertaker', label: '🛒 Tomador de Pedidos' },
-                { id: 'kds', label: '👨‍🍳 KDS Cocina' },
-                { id: 'cash_register', label: '💵 Caja Chica / Z' },
-                { id: 'cart_dispatch', label: '🍦 Cierre Carritos' },
-                { id: 'table_orders', label: '🍽️ Mesas y Salón' },
-                { id: 'inventory', label: '🍨 Carta Helada' },
-                { id: 'packs', label: '🎁 Packs Combos' },
-                { id: 'finance', label: '📊 Finanzas y Gastos' },
-                { id: 'audit_log', label: '🛡️ Auditoría' },
-                { id: 'locations', label: '📍 Carritos / GPS' },
-                { id: 'users', label: '👥 Personal / Staff' },
-                { id: 'settings', label: '⚙️ Ajustes Tienda' },
-                { id: 'stats', label: '📈 Metas e Ingresos' },
-                { id: 'surveys', label: '⭐ Encuestas' }
-              ].map(tab => {
-                const isChecked = editingUser.allowedTabs.includes(tab.id);
-                return (
-                  <label key={tab.id} style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                    <input 
-                      type="checkbox" 
-                      checked={isChecked}
-                      onChange={() => {
-                        const nextTabs = isChecked 
-                          ? editingUser.allowedTabs.filter(t => t !== tab.id)
-                          : [...editingUser.allowedTabs, tab.id];
-                        setEditingUser({ ...editingUser, allowedTabs: nextTabs });
-                      }}
-                    />
-                    <span>{tab.label}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
+          <ModulePermissions
+            role={editingUser.role}
+            allowedTabs={editingUser.allowedTabs}
+            onChange={(allowedTabs) => setEditingUser({ ...editingUser, allowedTabs })}
+          />
 
           <div style={{ display: 'flex', gap: '8px', marginTop: '5px' }}>
             <button type="submit" className="btn btn-primary" style={{ flex: 1, padding: '8px' }}>Guardar Cambios</button>
@@ -530,7 +465,7 @@ export default function UserManager({
           <thead>
             <tr>
               <th>Colaborador</th>
-              <th>Rol</th>
+              <th>Rol y módulos</th>
               <th>Estado</th>
               <th>Acciones</th>
             </tr>
@@ -550,7 +485,10 @@ export default function UserManager({
                       </div>
                     )}
                   </td>
-                  <td><span className="badge" style={{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border-color)', color: 'var(--text-dark)' }}>{user.role}</span></td>
+                  <td>
+                    <span className="badge" style={{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border-color)', color: 'var(--text-dark)' }}>{user.role}</span>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: '4px' }}>{moduleSummary(user, staffPermissions)}</div>
+                  </td>
                   <td>
                     <button 
                       className="admin-action-btn"
@@ -563,7 +501,8 @@ export default function UserManager({
                   <td>
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <button className="admin-action-btn" style={{ color: 'var(--primary-color)' }} onClick={() => {
-                        const userPerms = staffPermissions[user.email] || [];
+                        const saved = staffPermissions[user.email];
+                        const userPerms = Array.isArray(saved) ? cleanModuleList(saved, roleKey(user.role)) : defaultModulesForRole(user.role);
                         setEditingUser({
                           name: user.name,
                           email: user.email,
@@ -583,5 +522,79 @@ export default function UserManager({
         </table>
       </div>
     </div>
+  );
+}
+
+function moduleSummary(user, staffPermissions) {
+  const role = roleKey(user.role);
+  if (role === 'admin') return 'Todos los módulos';
+  const saved = staffPermissions[user.email];
+  const ids = Array.isArray(saved) ? cleanModuleList(saved, role) : defaultModulesForRole(role);
+  if (!ids.length) return 'Sin módulos';
+  const names = ids.map(id => ADMIN_MODULES.find(m => m.id === id)?.label).filter(Boolean);
+  return `${names.join(' · ')}${Array.isArray(saved) ? '' : ' (según rol)'}`;
+}
+
+// One checkbox per module, grouped like the menu. Modules the role cannot work in are
+// shown disabled with the reason, so the owner sees each job's limits at a glance.
+function ModulePermissions({ role, allowedTabs = [], onChange }) {
+  const key = roleKey(role);
+  if (key === 'admin') {
+    return <p style={{ fontSize: '0.8rem', color: 'var(--text-light)', margin: 0 }}>El administrador tiene acceso a todos los módulos.</p>;
+  }
+  const allowed = new Set(allowedTabs);
+  const toggle = (id) => {
+    const next = new Set(allowed);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    onChange(cleanModuleList([...next], key));
+  };
+  const setGroup = (ids, on) => {
+    const next = new Set(allowed);
+    ids.forEach(id => (on ? next.add(id) : next.delete(id)));
+    onChange(cleanModuleList([...next], key));
+  };
+  return (
+    <fieldset className="form-group" style={{ border: 'none', padding: 0, margin: 0 }}>
+      <legend style={{ fontWeight: 'bold', fontSize: '0.8rem', marginBottom: '6px' }}>Módulos que puede abrir</legend>
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
+        <button type="button" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.75rem' }} onClick={() => onChange(defaultModulesForRole(key))}>Restablecer según rol</button>
+        <button type="button" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.75rem' }} onClick={() => onChange([])}>Quitar todos</button>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        {MODULE_GROUPS.map(group => {
+          const modules = ADMIN_MODULES.filter(m => m.group === group.id && !m.adminOnly);
+          if (!modules.length) return null;
+          const usable = modules.filter(m => roleCanUse(key, m.id)).map(m => m.id);
+          const allOn = usable.length > 0 && usable.every(id => allowed.has(id));
+          return (
+            <div key={group.id} style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '8px 10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                <strong style={{ fontSize: '0.8rem' }}>{group.label}</strong>
+                {usable.length > 1 && (
+                  <button type="button" className="admin-action-btn" style={{ fontSize: '0.72rem' }} onClick={() => setGroup(usable, !allOn)}>
+                    {allOn ? 'Quitar todo' : 'Marcar todo'}
+                  </button>
+                )}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '6px', fontSize: '0.78rem' }}>
+                {modules.map(mod => {
+                  const canUse = roleCanUse(key, mod.id);
+                  return (
+                    <label key={mod.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', cursor: canUse ? 'pointer' : 'not-allowed', opacity: canUse ? 1 : 0.55 }}>
+                      <input type="checkbox" checked={canUse && allowed.has(mod.id)} disabled={!canUse} onChange={() => toggle(mod.id)} style={{ marginTop: '2px' }} />
+                      <span>
+                        <span style={{ fontWeight: 600 }}>{mod.label}</span>
+                        <small style={{ display: 'block', color: 'var(--text-light)', fontSize: '0.7rem' }}>{canUse ? mod.hint : 'No corresponde a este rol'}</small>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <small style={{ display: 'block', color: 'var(--text-light)', fontSize: '0.7rem', marginTop: '6px' }}>Embudo y Personal son solo del administrador.</small>
+    </fieldset>
   );
 }

@@ -64,6 +64,7 @@ import PushAlertsToggle from './admin/PushAlertsToggle';
 import Icon from './Icon';
 import UpdateBanner from './admin/UpdateBanner';
 import { botChats } from '../utils/botChats';
+import { ADMIN_MODULES, MODULE_GROUPS, MODULE_IDS, canOpenModule, getModule } from '../utils/adminModules';
 
 // eslint-disable-next-line no-unused-vars
 const isValidEmail = (email) => {
@@ -251,9 +252,6 @@ export default function AdminPanel({
     return () => { cancelled = true; if (handle) cancelIdle(handle); };
   }, [isLoggedIn]);
   const storeServiceEnabled = tableOrdersEnabled || shopConfig?.barOrdersEnabled !== false;
-  useEffect(() => {
-    if (!storeServiceEnabled && (activeTab === 'table_orders' || activeTab === 'ordertaker')) setActiveTab('orders');
-  }, [storeServiceEnabled, activeTab]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -503,28 +501,12 @@ export default function AdminPanel({
     switchTab('orders');
   };
 
-  // --- Control de Acceso por Ventanas/Módulos ---
+  // --- Control de Acceso por Módulos (catálogo único en utils/adminModules) ---
   const isTabAllowed = useCallback((tabId) => {
     if (!currentUser) return false;
-    if (isAdminUser(currentUser)) return true;
-
-    const userPerms =
-      staffPermissions[currentUser.email] ||
-      staffPermissions[normalizeText(currentUser.email)] ||
-      Object.entries(staffPermissions).find(([email]) => normalizeText(email) === normalizeText(currentUser.email))?.[1];
-
-    if (userPerms) {
-      return userPerms.includes(tabId);
-    }
-
-    const role = normalizeText(currentUser.role);
-    if (role.includes('vendedor')) return ['orders', 'crm', 'ordertaker', 'inventory', 'surveys', 'table_orders', 'locations'].includes(tabId);
-    if (role.includes('cajero')) return ['orders', 'crm', 'ordertaker', 'finance', 'whatsapp', 'botpanel'].includes(tabId);
-    if (role.includes('cocina')) return ['orders', 'kds'].includes(tabId);
-    if (role.includes('repartidor') || role.includes('delivery')) return ['driver_panel', 'orders', 'locations'].includes(tabId);
-    if (role.includes('mozo') || role.includes('salon')) return ['table_orders', 'ordertaker'].includes(tabId);
-    return false;
-  }, [currentUser, staffPermissions]);
+    if (getModule(tabId)?.storeService && !storeServiceEnabled) return false;
+    return canOpenModule(currentUser, tabId, staffPermissions);
+  }, [currentUser, staffPermissions, storeServiceEnabled]);
 
   // Customers waiting for a reply on WhatsApp (badge in the sidebar), checked every minute.
   useEffect(() => {
@@ -542,14 +524,11 @@ export default function AdminPanel({
     return () => { alive = false; clearInterval(timer); };
   }, [currentUser, isTabAllowed]);
 
+  // Each person lands on the first module of their job, in menu order
+  // (cashier → Corroborar, cook → Preparación, driver → Reparto).
   useEffect(() => {
     if (currentUser && !isTabAllowed(activeTab)) {
-      const role = normalizeText(currentUser.role);
-      const isDriver = role.includes('repartidor') || role.includes('delivery');
-      const fallbackTab = (isDriver && isTabAllowed('driver_panel'))
-        ? 'driver_panel'
-        : ['operations', 'driver_panel', 'orders', 'kds', 'crm', 'ordertaker', 'inventory', 'packs', 'users', 'finance', 'locations', 'settings', 'stats', 'surveys', 'table_orders']
-            .find((tabId) => isTabAllowed(tabId));
+      const fallbackTab = MODULE_IDS.find((tabId) => isTabAllowed(tabId));
       if (fallbackTab) setActiveTab(fallbackTab);
     }
   }, [currentUser, activeTab, isTabAllowed]);
@@ -848,7 +827,7 @@ export default function AdminPanel({
     );
   }
 
-  // Five groups the owner and the cashier think in: today's work, orders, chats, money, setup.
+  // Groups and modules come from utils/adminModules: Operación, Salón, Clientes, Caja, Ajustes.
   const myDeliveries = orders.filter(o => {
     if (!o || o.status === 'Cancelado' || o.status === 'Entregado') return false;
     const d = o.assignedDriver;
@@ -857,48 +836,45 @@ export default function AdminPanel({
     return String(d.email || '').toLowerCase().trim() === String(currentUser?.email || '').toLowerCase().trim() ||
            String(d.id || '').trim() === String(currentUser?.id || '').trim();
   }).length;
-  const navItems = [
-    { id: 'operations', group: 'hoy', icon: 'pulse', label: 'Centro de operaciones', show: isAdminUser(currentUser) },
-    { id: 'kds', group: 'hoy', icon: 'chef', label: 'Cocina', count: orders.filter(o => o.status === 'Pendiente' || o.status === 'Preparando').length, show: isTabAllowed('kds') },
-    { id: 'driver_panel', group: 'hoy', icon: 'scooter', label: 'Mis repartos', count: myDeliveries, show: isTabAllowed('driver_panel') },
-    { id: 'table_orders', group: 'hoy', icon: 'table', label: 'Pedidos en mesa', show: storeServiceEnabled && isTabAllowed('table_orders') },
-    { id: 'orders', group: 'pedidos', family: 'pedidos', tabLabel: 'Pedidos', icon: 'box', label: 'Pedidos', count: orders.filter(o => o.status === 'Pendiente' || o.status === 'Por Corroborar').length, alert: toValidateCount, alertLabel: `${toValidateCount} por validar`, show: isTabAllowed('orders') },
-    { id: 'ordertaker', group: 'pedidos', family: 'pedidos', tabLabel: 'Tomar pedido', icon: 'receipt', label: 'Tomar pedido', show: storeServiceEnabled && isTabAllowed('ordertaker'), onClick: () => { setOrderTakerContext(null); switchTab('ordertaker'); } },
-    { id: 'crm', group: 'pedidos', family: 'clientes', tabLabel: 'Clientes', icon: 'contacts', label: 'Clientes', show: isTabAllowed('orders') && isTabAllowed('crm') },
-    { id: 'surveys', group: 'pedidos', family: 'clientes', tabLabel: 'Encuestas', icon: 'star', label: 'Encuestas', count: orders.filter(o => o.survey).length, show: isTabAllowed('surveys') },
-    { id: 'whatsapp', group: 'chats', family: 'whatsapp', familyLabel: 'WhatsApp', tabLabel: 'Chats', icon: 'chat', label: 'Chats WhatsApp', alert: waWaiting, alertLabel: `${waWaiting} clientes esperan respuesta`, show: isTabAllowed('whatsapp') },
-    { id: 'botpanel', group: 'chats', family: 'whatsapp', familyLabel: 'WhatsApp', tabLabel: 'Bot', icon: 'sparkle', label: 'Bot WhatsApp', show: isTabAllowed('botpanel') },
-    { id: 'finance', group: 'ventas', family: 'ventas', familyLabel: 'Ventas y caja', tabLabel: 'Caja', icon: 'wallet', label: 'Caja y finanzas', show: isTabAllowed('finance') },
-    { id: 'stats', group: 'ventas', family: 'ventas', familyLabel: 'Ventas y caja', tabLabel: 'Metas e ingresos', icon: 'trend', label: 'Meta e ingresos', show: isTabAllowed('stats') },
-    { id: 'analytics', group: 'ventas', family: 'ventas', familyLabel: 'Ventas y caja', tabLabel: 'Embudo', icon: 'funnel', label: 'Embudo de ventas', show: isAdminUser(currentUser) },
-    { id: 'inventory', group: 'ajustes', icon: 'icecream', label: 'Carta', show: isTabAllowed('inventory') },
-    { id: 'packs', group: 'ajustes', icon: 'gift', label: 'Packs y combos', show: isTabAllowed('packs') },
-    { id: 'users', group: 'ajustes', icon: 'users', label: 'Personal', show: Boolean(currentUser) && isAdminUser(currentUser) && isTabAllowed('users') },
-    { id: 'locations', group: 'ajustes', icon: 'pin', label: 'Carritos y ubicación', show: isTabAllowed('locations') },
-    { id: 'settings', group: 'ajustes', icon: 'gear', label: 'Todos los ajustes', show: isTabAllowed('settings') }
-  ].filter(item => item.show);
+  // Live counters and alerts per module; the structure (groups, order, names) comes from the catalog.
+  const moduleBadges = {
+    orders: { count: orders.filter(o => o.status === 'Por Corroborar').length, alert: toValidateCount, alertLabel: `${toValidateCount} por validar` },
+    kds: { count: orders.filter(o => o.status === 'Pendiente' || o.status === 'Preparando').length },
+    driver_panel: { count: myDeliveries },
+    surveys: { count: orders.filter(o => o.survey).length },
+    whatsapp: { alert: waWaiting, alertLabel: `${waWaiting} clientes esperan respuesta` },
+  };
+  const familyLabels = { operacion: 'Operación', clientes: 'Clientes', whatsapp: 'WhatsApp', caja: 'Caja y ventas' };
+  const navItems = ADMIN_MODULES.filter(mod => isTabAllowed(mod.id)).map(mod => ({
+    id: mod.id,
+    group: mod.group,
+    family: mod.family,
+    familyLabel: mod.family ? familyLabels[mod.family] : undefined,
+    icon: mod.icon,
+    label: mod.label,
+    tabLabel: mod.label,
+    ...(moduleBadges[mod.id] || {}),
+    ...(mod.id === 'ordertaker' ? { onClick: () => { setOrderTakerContext(null); switchTab('ordertaker'); } } : {}),
+  }));
   // Related sections share one entry in the menu and switch with tabs inside (fewer places to look).
+  // Operación always keeps its name, even when a person only has one of its parts.
   const familyMembers = (family) => navItems.filter(item => item.family === family);
   const menuItems = navItems.filter(item => !item.family || familyMembers(item.family)[0] === item).map(item => {
     if (!item.family) return item;
     const members = familyMembers(item.family);
     return {
       ...item,
+      icon: item.family === 'operacion' ? 'pulse' : item.icon,
       members: members.map(m => m.id),
-      label: members.length > 1 ? (item.familyLabel || item.label) : item.label,
+      label: members.length > 1 || item.family === 'operacion' ? (item.familyLabel || item.label) : item.label,
+      count: members.length > 1 ? 0 : item.count,
       alert: members.reduce((sum, m) => sum + (m.alert || 0), 0),
       alertLabel: members.find(m => m.alert)?.alertLabel || item.alertLabel,
     };
   });
   const currentFamily = navItems.find(item => item.id === navTab)?.family;
   const familyTabs = currentFamily ? familyMembers(currentFamily) : [];
-  const visibleNavGroups = [
-    { id: 'hoy', label: 'Hoy', icon: 'pulse' },
-    { id: 'pedidos', label: 'Pedidos', icon: 'box' },
-    { id: 'chats', label: 'Chats', icon: 'chat' },
-    { id: 'ventas', label: 'Ventas', icon: 'trend' },
-    { id: 'ajustes', label: 'Ajustes', icon: 'gear' }
-  ].map(group => {
+  const visibleNavGroups = MODULE_GROUPS.map(group => {
     const items = menuItems.filter(item => item.group === group.id);
     return { ...group, items, alert: items.reduce((sum, item) => sum + (item.alert || 0), 0) };
   }).filter(group => group.items.length);
@@ -1064,7 +1040,7 @@ export default function AdminPanel({
         {activeTab === 'whatsapp' && isTabAllowed('whatsapp') && (
           <WhatsAppChats initialChat={waChat} onAttention={setWaWaiting} onOpenOrder={() => switchTab('orders')} />
         )}
-          {activeTab === 'operations' && isAdminUser(currentUser) && <OperationsCenter orders={orders} salesGoal={salesGoal} shopOpen={shopOpen} onNavigate={switchTab} onUpdateOrderStatus={onUpdateOrderStatus} groups={[
+          {activeTab === 'operations' && isTabAllowed('operations') && <OperationsCenter orders={orders} salesGoal={salesGoal} shopOpen={shopOpen} onNavigate={switchTab} canOpen={isTabAllowed} onUpdateOrderStatus={onUpdateOrderStatus} groups={[
           {key:'flavors',name:'Sabores',items:flavors,update:onUpdateFlavors},
           {key:'bases',name:'Envases',items:bases,update:onUpdateBases},
           {key:'toppings',name:'Toppings y salsas',items:toppings,update:onUpdateToppings},
@@ -1072,7 +1048,7 @@ export default function AdminPanel({
           {key:'packs',name:'Packs',items:packs,update:onUpdatePacks}
         ]} />}
         {storeServiceEnabled && activeTab === 'ordertaker' && <OrderTaker catalog={{ bases, flavors, toppings, packs, popsicles, literConfig }} onPlaceOrder={onPlaceOrder} showAlert={showAlert} shopConfig={shopConfig} orders={orders} orderContext={orderTakerContext} onBack={() => { setOrderTakerContext(null); setActiveTab('table_orders'); }} onCreated={() => { if (orderTakerContext) { setOrderTakerContext(null); setActiveTab('table_orders'); } }} />}
-        {activeTab === 'analytics' && isAdminUser(currentUser) && <AnalyticsPanel googleAnalyticsId={googleAnalyticsId} />}
+        {activeTab === 'analytics' && isTabAllowed('analytics') && <AnalyticsPanel googleAnalyticsId={googleAnalyticsId} />}
         {activeTab === 'crm' && (
           <CustomerCRM
             orders={orders}

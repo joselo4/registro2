@@ -57,3 +57,18 @@ El repartidor ve el importe pendiente y selecciona el medio recibido: Yape, Plin
 Admin → Ajustes → Métodos de pago permite activar o desactivar Yape, Plin, efectivo, transferencia y tarjeta con **Guardar métodos de pago**. El cambio se guarda en la configuración compartida de la tienda; las nuevas selecciones del carrito, ventas rápidas y cobros respetan la disponibilidad. Si todos se desactivan, se impiden nuevos pedidos. Los pedidos existentes conservan el método acordado y los reintentos recuperan el comprobante original. El servidor rechaza nuevos pedidos y cambios a métodos desactivados.
 
 Tarjeta es un cobro presencial mediante POS al recibir el pedido. El repartidor debe verificar que la operación esté aprobada antes de confirmar cobro y entrega. No se capturan números de tarjeta ni se procesa un cargo en línea.
+
+## Módulo Operación y permisos
+
+El panel agrupa el trabajo del día en un solo módulo, **Operación**, con una pestaña por responsabilidad y en el orden en que avanza un pedido:
+
+| Pestaña | Responsable por defecto | Qué hace |
+| --- | --- | --- |
+| Resumen | Administrador | Pulso del día, meta, existencias y márgenes. |
+| Corroborar | Cajero, Vendedor | Validar pagos y aceptar pedidos. |
+| Preparación | Cocina | Empezar a preparar y marcar listo. |
+| Reparto | Repartidor | Llevar, cobrar al llegar y entregar. |
+
+El resto del menú queda en Salón (Tomar pedido, Mesas), Clientes (Clientes, Encuestas, WhatsApp), Caja (Caja, Metas e ingresos, Embudo) y Ajustes (Carta, Packs, Carritos, Personal, Todos los ajustes).
+
+En **Ajustes → Personal → Permisos** cada módulo se activa o desactiva por separado para cada persona. Los módulos que no corresponden a su rol aparecen bloqueados, porque el servidor rechazaría sus cambios (por ejemplo, Cocina no puede corroborar pagos y un Repartidor no puede preparar). Al cambiar el rol se cargan los módulos de ese rol; **Restablecer según rol** vuelve a ellos. Embudo y Personal son solo del administrador. El catálogo de módulos, grupos y roles está en `src/utils/adminModules.js`.

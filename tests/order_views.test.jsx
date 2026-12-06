@@ -122,7 +122,7 @@ test('DriverDeliveryPanel in admin mode renders driver filter selector and shows
       orders={[orderForDriver]}
     />
   );
-  assert.ok(html.includes('Despacho y Repartos'));
+  assert.ok(html.includes('🛵 Reparto'));
   assert.ok(html.includes('Filtrar Repartidor:'));
   assert.ok(html.includes('Todos los Repartidores'));
   assert.ok(html.includes('Carlos Motorizado'));

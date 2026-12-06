@@ -1858,7 +1858,7 @@ export default function SettingsManager({
             {/* KDS Cocina */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(0,0,0,0.05)', paddingBottom: '10px' }}>
               <div>
-                <strong style={{ fontSize: '0.85rem', display: 'block' }}>👨‍🍳 Pantalla KDS para Cocina</strong>
+                <strong style={{ fontSize: '0.85rem', display: 'block' }}>👨‍🍳 Pantalla de Preparación</strong>
                 <span style={{ fontSize: '0.72rem', color: 'var(--text-light)' }}>
                   Semáforo por tiempo (&lt;5m verde, 5-10m amarillo, &gt;10m rojo) y avisos sonoros de nuevos pedidos.
                 </span>

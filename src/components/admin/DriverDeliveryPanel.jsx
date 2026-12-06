@@ -177,7 +177,7 @@ export default function DriverDeliveryPanel({
               Panel de Despacho Móvil · {storeName}
             </div>
             <h1 style={{ margin: '4px 0 0 0', fontSize: '1.4rem', fontWeight: 800, color: '#fff' }}>
-              🛵 {isAdminOrSupervisor ? 'Despacho y Repartos' : `Hola, ${currentUser?.name || 'Repartidor'}`}
+              🛵 {isAdminOrSupervisor ? 'Reparto' : `Hola, ${currentUser?.name || 'Repartidor'}`}
             </h1>
           </div>
           {isAdminOrSupervisor && (
