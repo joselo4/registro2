@@ -27,7 +27,7 @@ export function buildStoreReport({ funnelRows = [], orders = [], days = 30, now 
     const channel = order.customer?.orderType || 'Delivery';
     channels[channel] = (channels[channel] || 0) + 1;
     for (const item of Array.isArray(order.items) ? order.items : []) {
-      const name = String(item?.name || 'Producto').slice(0, 80);
+      const name = String(item?.productName || item?.name || 'Producto').slice(0, 80);
       const entry = products.get(name) || { name, units: 0, revenue: 0 };
       entry.units += Number(item.quantity) || 0;
       entry.revenue += (Number(item.price) || 0) * (Number(item.quantity) || 0);

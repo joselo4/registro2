@@ -46,3 +46,18 @@
 }
 .order-management-table td small, .order-management-table td .badge { font-size: max(.75rem, 1em); }
 @media (max-width: 600px) { .admin-action-btn.order-primary { max-width: none; } }
+.order-proof {
+  display: inline-flex; align-items: center; min-height: 40px; margin-top: 6px; padding: 0 12px; border-radius: 10px;
+  border: 1.5px solid #1d7347; background: color-mix(in srgb, #1d7347 10%, var(--bg-secondary)); color: var(--text-dark);
+  font-weight: 700; font-size: .85rem; cursor: pointer;
+}
+.order-proof:disabled { opacity: .7; cursor: progress; }
+
+/* Payment and route chips (AA contrast in light and dark) */
+.order-pay { display: inline-flex; align-items: center; width: fit-content; padding: 3px 8px; border-radius: 6px; color: #fff; font-size: .75rem; font-weight: 700; }
+.order-pay--yape { background: #6a1b9a; }
+.order-pay--plin { background: #00646f; }
+.order-pay--cash { background: #1d7347; }
+.order-route { padding: 4px 8px; border-radius: 6px; font-size: .75rem; font-weight: 700; background: color-mix(in srgb, #0369a1 14%, var(--bg-secondary)); color: var(--text-dark); }
+.order-route.is-cancelled { background: color-mix(in srgb, var(--danger) 14%, var(--bg-secondary)); }
+.admin-action-btn.order-send-route { min-height: 36px; background: #1d7347; border-color: #1d7347; color: #fff; font-weight: 700; }

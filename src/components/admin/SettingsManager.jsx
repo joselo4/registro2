@@ -11,6 +11,28 @@ import { sendDailySalesReportToTelegram } from '../../utils/telegramDailyReport'
 import { mergeOrders, orderStatusLabel } from '../../utils/orderLifecycle';
 import { STATUS_LIMIT_MINUTES, attentionLimits } from '../../utils/orderAttention';
 import { isGoogleMeasurementId } from '../../utils/commerceAnalytics';
+import { normalizeZones } from '../../utils/deliveryZones';
+
+// Zones with their own delivery fee. Empty list = the single fee above for everyone.
+function DeliveryZonesEditor({ zones, onChange }) {
+  const list = Array.isArray(zones) ? zones : [];
+  const update = (index, patch) => onChange(list.map((zone, i) => (i === index ? { ...zone, ...patch } : zone)));
+  return (
+    <fieldset className="delivery-zones">
+      <legend>Zonas de delivery</legend>
+      <p>Si las usas, el cliente elige su zona al pagar y se cobra su precio. El bot de WhatsApp usa las mismas zonas y reconoce los otros nombres que pongas (barrios, calles conocidas).</p>
+      {list.map((zone, index) => (
+        <div className="delivery-zone-row" key={index}>
+          <label>Zona<input className="form-control" value={zone.name || ''} maxLength={60} placeholder="Ej. Centro" onChange={e => update(index, { name: e.target.value })} /></label>
+          <label>Precio (S/)<input className="form-control" type="number" min="0" step="0.50" value={zone.fee ?? ''} onChange={e => update(index, { fee: e.target.value })} /></label>
+          <label className="delivery-zone-aliases">Otros nombres<input className="form-control" value={Array.isArray(zone.aliases) ? zone.aliases.join(', ') : (zone.aliases || '')} placeholder="Ej. plaza de armas, jr. Ayacucho" onChange={e => update(index, { aliases: e.target.value })} /></label>
+          <button type="button" className="admin-action-btn" onClick={() => onChange(list.filter((_, i) => i !== index))}>Quitar</button>
+        </div>
+      ))}
+      <button type="button" className="admin-action-btn" onClick={() => onChange([...list, { name: '', fee: '', aliases: [] }])}>Agregar zona</button>
+    </fieldset>
+  );
+}
 import SettingsOverview from './SettingsOverview';
 
 const sanitizeUrlToHTTPS = (url) => {
@@ -262,6 +284,7 @@ export default function SettingsManager({
         ...localShopConfig,
         promotion,
         attentionLimits: attentionLimits(localShopConfig.attentionLimits),
+        deliveryZones: normalizeZones(localShopConfig.deliveryZones),
         smsTemplates: normalizeSmsTemplates(localShopConfig.smsTemplates)
       });
     }
@@ -1253,6 +1276,12 @@ export default function SettingsManager({
             onChange={(e) => setLocalDeliveryFee(e.target.value)}
           />
         </div>
+
+        {/* Zonas de delivery: la tienda web y el bot de WhatsApp cobran igual */}
+        <DeliveryZonesEditor
+          zones={localShopConfig.deliveryZones || []}
+          onChange={(deliveryZones) => setLocalShopConfig(prev => ({ ...prev, deliveryZones }))}
+        />
 
         {/* Delivery gratis */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-color)', paddingBottom: '10px' }}>

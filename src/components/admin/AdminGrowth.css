@@ -54,3 +54,22 @@
   }
   .admin-content { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* Zonas de delivery */
+.delivery-zones { margin: 4px 0 0; padding: 12px 14px; border: 1px solid var(--border-color); border-radius: 12px; display: grid; gap: 10px; }
+.delivery-zones legend { padding: 0 6px; font-weight: 800; }
+.delivery-zones > p { margin: 0; font-size: .85rem; color: var(--text-light); }
+.delivery-zone-row { display: grid; grid-template-columns: minmax(0, 1.2fr) 110px minmax(0, 2fr) auto; gap: 8px; align-items: end; }
+.delivery-zone-row label { display: grid; gap: 4px; font-size: .8rem; font-weight: 700; }
+@media (max-width: 700px) { .delivery-zone-row { grid-template-columns: 1fr 110px; } .delivery-zone-aliases { grid-column: 1 / -1; } }
+
+/* Tabs inside a merged section (WhatsApp: Chats · Bot; Ventas y caja: Caja · Metas · Embudo; …) */
+.admin-subtabs { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
+.admin-subtabs::-webkit-scrollbar { display: none; }
+.admin-subtabs button {
+  position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px;
+  border: 1px solid var(--border-color); border-radius: 999px; background: var(--bg-secondary); color: var(--text-dark);
+  font: 600 .9rem var(--font-body); cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.admin-subtabs button.active { background: var(--text-dark); border-color: var(--text-dark); color: var(--bg-secondary); font-weight: 800; }
+.admin-subtabs .sidebar-alert { position: static; }

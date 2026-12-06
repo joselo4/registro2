@@ -1,5 +1,28 @@
 import { useState, useEffect } from 'react';
 import './orders.css';
+import { botMediaUrl } from '../../utils/botChats';
+
+// The customer sent the payment photo on WhatsApp: open it next to the amount before validating.
+function PaymentProofButton({ order }) {
+  const [state, setState] = useState('idle');
+  const open = async () => {
+    const win = window.open('about:blank', '_blank');
+    setState('loading');
+    try {
+      const url = await botMediaUrl(order.paymentProof.mediaId);
+      if (win) win.location.href = url; else window.location.href = url;
+      setState('idle');
+    } catch {
+      if (win) win.close();
+      setState('error');
+    }
+  };
+  return (
+    <button type="button" className="order-proof" onClick={open} disabled={state === 'loading'}>
+      {state === 'loading' ? 'Abriendo…' : state === 'error' ? 'No se pudo abrir: reintentar' : 'Ver comprobante de pago'}
+    </button>
+  );
+}
 import { buildSmsHref, formatOrderStatusMessage, normalizeSmsTemplates, formatDriverDispatchMessage, buildWhatsAppHref } from '../../utils/orderMessaging';
 import { getCollectionPaymentMethods } from '../../utils/paymentMethods';
 import { isPaymentOnArrival, orderPaymentTiming, requiresAdvancePayment, isRecognizedSale, orderRecognizedAt } from '../../utils/orderLifecycle';
@@ -760,11 +783,6 @@ export default function OrderManager({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Subnavegación */}
-      <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-color)', paddingBottom: '10px' }}>
-        <button className={`admin-action-btn ${activeSubTab === 'orders' ? 'active' : ''}`} style={{ padding: '6px 12px', fontSize: '0.8rem', fontWeight: 600, border: 'none', background: activeSubTab === 'orders' ? 'var(--primary-color)' : 'rgba(0,0,0,0.05)', color: activeSubTab === 'orders' ? 'white' : 'inherit', borderRadius: '6px', cursor: 'pointer' }} onClick={() => setActiveSubTab('orders')}>📦 Pedidos</button>
-        <button className={`admin-action-btn ${activeSubTab === 'surveys' ? 'active' : ''}`} style={{ padding: '6px 12px', fontSize: '0.8rem', fontWeight: 600, border: 'none', background: activeSubTab === 'surveys' ? 'var(--primary-color)' : 'rgba(0,0,0,0.05)', color: activeSubTab === 'surveys' ? 'white' : 'inherit', borderRadius: '6px', cursor: 'pointer' }} onClick={() => setActiveSubTab('surveys')}>⭐ Encuestas y Opiniones</button>
-      </div>
 
       {activeSubTab === 'orders' ? (
         <div>
@@ -1087,7 +1105,7 @@ export default function OrderManager({
                             fontWeight: 700,
                             lineHeight: 1.35
                           }}>
-                            💰 COBRO PENDIENTE EN REPARTO: el cliente eligió pagar al llegar. El repartidor debe cobrar S/ {Number(order.grandTotal || 0).toFixed(2)} por {order.customer?.paymentMethod || 'el medio acordado'} antes de entregar.
+                            Cobro pendiente en reparto: el cliente eligió pagar al llegar. El repartidor debe cobrar S/ {Number(order.grandTotal || 0).toFixed(2)} por {order.customer?.paymentMethod || 'el medio acordado'} antes de entregar.
                           </div>
                         )}
                         {isDelivery && (
@@ -1107,54 +1125,36 @@ export default function OrderManager({
                                   maxWidth: '185px'
                                 }}
                               >
-                                <option value="">🛵 Asignar repartidor...</option>
+                                <option value="">Asignar repartidor…</option>
                                 {order.assignedDriver && !staffUsers.some(u => String(u.id || u.email) === String(order.assignedDriver.id || order.assignedDriver.email)) && (
                                   <option value={order.assignedDriver.id || order.assignedDriver.email}>
-                                    🛵 {order.assignedDriver.name || order.assignedDriver.email} (Asignado)
+                                    {order.assignedDriver.name || order.assignedDriver.email} (asignado)
                                   </option>
                                 )}
                                 {staffUsers.map(u => (
                                   <option key={u.id || u.email} value={u.id || u.email}>
-                                    {String(u.role || '').toLowerCase().includes('repartidor') ? '🛵 ' : '👤 '}
                                     {u.name || u.email} {u.role ? `(${u.role})` : ''}
                                   </option>
                                 ))}
-                                <option value="__NEW_DRIVER__">➕ Registrar nuevo repartidor...</option>
+                                <option value="__NEW_DRIVER__">Registrar nuevo repartidor…</option>
                               </select>
                             ) : (
-                              <span style={{
-                                padding: '4px 8px', borderRadius: '6px', fontSize: '0.7rem', fontWeight: 700,
-                                background: order.status === 'Cancelado' ? '#fee2e2' : '#e0f2fe',
-                                color: order.status === 'Cancelado' ? '#b91c1c' : '#075985'
-                              }}>
+                              <span className={`order-route ${order.status === 'Cancelado' ? 'is-cancelled' : ''}`}>
                                 {order.status === 'Cancelado'
-                                  ? '🚫 Pedido cancelado · sin despacho'
+                                  ? 'Pedido cancelado · sin despacho'
                                   : order.status === 'Entregado'
-                                    ? `✅ Entregado por ${order.assignedDriver?.name || 'repartidor'}`
-                                    : `🛵 En ruta con ${order.assignedDriver?.name || 'repartidor'}`}
+                                    ? `Entregado por ${order.assignedDriver?.name || 'repartidor'}`
+                                    : `En ruta con ${order.assignedDriver?.name || 'repartidor'}`}
                               </span>
                             )}
                             {order.assignedDriver && order.status === 'Listo' && (
                               <button
                                 type="button"
-                                className="admin-action-btn"
                                 onClick={() => handleDispatchToDriverWhatsApp(order)}
-                                style={{
-                                  background: '#0E7A5C',
-                                  color: '#fff',
-                                  fontSize: '0.75rem',
-                                  padding: '3px 6px',
-                                  borderRadius: '4px',
-                                  border: 'none',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '2px'
-                                }}
+                                className="admin-action-btn order-send-route"
                                 title={`Enviar hoja de ruta por WhatsApp a ${order.assignedDriver.name}`}
                               >
-                                📲 Despachar
+                                Enviar ruta al repartidor
                               </button>
                             )}
                           </div>
@@ -1178,54 +1178,9 @@ export default function OrderManager({
                         </strong>
                         {/* Insignias de Forma de Pago y Estado de Verificación */}
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', marginTop: '4px' }}>
-                          {String(order.customer?.paymentMethod || '').toLowerCase().includes('yape') && (
-                            <span style={{
-                              background: '#7b1fa2',
-                              color: '#fff',
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                              padding: '2px 6px',
-                              borderRadius: '4px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '3px',
-                              width: 'fit-content'
-                            }}>
-                              📱 Yape
-                            </span>
-                          )}
-                          {String(order.customer?.paymentMethod || '').toLowerCase().includes('plin') && (
-                            <span style={{
-                              background: '#00727f',
-                              color: '#fff',
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                              padding: '2px 6px',
-                              borderRadius: '4px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '3px',
-                              width: 'fit-content'
-                            }}>
-                              💸 Plin
-                            </span>
-                          )}
-                          {String(order.customer?.paymentMethod || '').toLowerCase().includes('efectivo') && (
-                            <span style={{
-                              background: '#16a34a',
-                              color: '#fff',
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                              padding: '2px 6px',
-                              borderRadius: '4px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '3px',
-                              width: 'fit-content'
-                            }}>
-                              💵 Efectivo
-                            </span>
-                          )}
+                          {String(order.customer?.paymentMethod || '').toLowerCase().includes('yape') && <span className="order-pay order-pay--yape">Yape</span>}
+                          {String(order.customer?.paymentMethod || '').toLowerCase().includes('plin') && <span className="order-pay order-pay--plin">Plin</span>}
+                          {String(order.customer?.paymentMethod || '').toLowerCase().includes('efectivo') && <span className="order-pay order-pay--cash">Efectivo</span>}
                           {order.customer?.operationCode && (
                             <span style={{
                               fontSize: '0.75rem',
@@ -1288,17 +1243,18 @@ export default function OrderManager({
                                 }}
                                 title="Clic para confirmar verificación del comprobante en la cuenta"
                               >
-                                ⚠️ Validar Abono
+                                Validar abono
                               </button>
                           ) : isPaymentOnArrival(order) && isDelivery ? (
                             <span style={{ fontSize: '0.75rem', color: 'var(--warning)', fontWeight: 700 }}>
-                              🚚 Cobro a cargo del repartidor
+                              Cobro a cargo del repartidor
                             </span>
                           ) : isPaymentOnArrival(order) ? (
-                            <span style={{ fontSize: '0.75rem', color: 'var(--warning)', fontWeight: 700 }}>🏪 Cobro pendiente en tienda</span>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--warning)', fontWeight: 700 }}>Cobro pendiente en tienda</span>
                           ) : (
                             <span style={{ fontSize: '0.75rem', color: 'var(--danger)', fontWeight: 700 }}>Pago pendiente de validar</span>
                           )}
+                          {order.paymentProof?.mediaId && !order.paymentVerified && <PaymentProofButton order={order} />}
                         </div>
                       </td>
                       <td data-label="Acciones" className="order-actions-cell">

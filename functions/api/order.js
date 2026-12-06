@@ -310,6 +310,7 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
       const nextOrder = {
         id,
         revision: 1,
+        contactKey: contactKey(order.customer?.phone),      // lets the WhatsApp bot recognise this customer
         customer: {
           ...order.customer,
           orderType: order.customer.orderType || 'Barra',

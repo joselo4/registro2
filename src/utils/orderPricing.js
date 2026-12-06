@@ -1,4 +1,5 @@
 import { INITIAL_BASES, INITIAL_FLAVORS, INITIAL_PACKS, INITIAL_POPSICLES, INITIAL_TOPPINGS } from './mockData.js';
+import { zoneDeliveryFee } from './deliveryZones.js';
 import { checkoutTotals, money } from './checkout.js';
 
 const EXTRAS = { impulse_fudge: 1.5, impulse_oreo: 1.5, impulse_chispas: 1, impulse_cono: 1.5 };
@@ -53,9 +54,11 @@ export function validateCustomerPricing(order, config) {
   const code = String(order.couponCode || '').trim().toUpperCase();
   const coupon = code && Array.isArray(config.coupons) ? config.coupons.find(c => String(c.code).toUpperCase() === code && c.active !== false && !(Number(c.limit) > 0 && Number(c.usedCount) >= Number(c.limit))) : null;
   if (code && !coupon) return 'El cupón no está disponible. Actualiza el carrito.';
+  const zoneFee = zoneDeliveryFee(config.shop_open, order.customer?.zone, config.delivery_fee);
+  if (order.customer?.orderType === 'Delivery' && !Number.isFinite(zoneFee)) return 'Elige tu zona de delivery para calcular el envío.';
   const options = {
     orderType: order.customer?.orderType,
-    deliveryFee: config.delivery_fee,
+    deliveryFee: Number.isFinite(zoneFee) ? zoneFee : config.delivery_fee,
     freeDeliveryThreshold: config.free_delivery_threshold,
     freeDeliveryEnabled: config.shop_open?.freeDeliveryEnabled !== false,
     coupon,

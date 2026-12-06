@@ -176,3 +176,51 @@ test('bot settings send back only real changes and never secrets', () => {
   assert.deepEqual(splitPhrases('hola\n¿abren?, horario\n\n'), ['hola', '¿abren?', 'horario']);
   assert.deepEqual(fieldOptions('opcion:tú|usted'), ['tú', 'usted']);
 });
+
+import { withPaymentProof } from '../functions/api/bot.js';
+import { botAdminTarget as target2, NOTIFY_PATH } from '../functions/api/bot-admin.js';
+
+test('a WhatsApp payment photo turns the order into a digital advance payment to validate', () => {
+  const order = { id: 'PED-WA-AB12-7', revision: 2, customer: { paymentMethod: 'Por definir', paymentTiming: 'Al llegar' } };
+  const next = withPaymentProof(order, { mediaId: 'M1', kind: 'image' }, '2026-12-06T10:00:00.000Z');
+  assert.equal(next.customer.paymentMethod, 'Yape/Plin');
+  assert.equal(next.customer.paymentTiming, 'Anticipado');
+  assert.deepEqual(next.paymentProof, { mediaId: 'M1', kind: 'image', at: '2026-12-06T10:00:00.000Z' });
+  assert.equal(next.revision, 3);
+  assert.equal(withPaymentProof({ customer: { paymentMethod: 'Plin' } }, { mediaId: 'M2' }).customer.paymentMethod, 'Plin');
+  assert.equal(target2({ method: 'POST', path: NOTIFY_PATH }, 'cajero').path, NOTIFY_PATH);
+});
+
+import { normalizeZones, zoneDeliveryFee, findZone } from '../src/utils/deliveryZones.js';
+import { validateCustomerPricing } from '../src/utils/orderPricing.js';
+
+test('bot items keep the menu product they came from', () => {
+  const order = buildBotOrder({
+    id: 'PED-WA-AB12-9', waId: '51987654321', deliveryFee: 0, grandTotal: 30,
+    customer: { name: 'Ana', phone: '987654321', orderType: 'Llevar' },
+    items: [
+      { id: 'PACK_AHORRO', name: 'Pack Ahorro (fresa)', price: 15, quantity: 1, productId: 'pack-ahorro', productType: 'pack', productName: 'Pack Ahorro' },
+      { id: 'LITRO', name: 'Litro', price: 15, quantity: 1, productId: 'liter', productType: 'liter' },
+      { id: 'X', name: 'Raro', price: 0, quantity: 1, productId: 'x', productType: 'hack' },
+    ],
+  });
+  assert.equal(order.items[0].id, 'pack-ahorro');
+  assert.equal(order.items[0].productName, 'Pack Ahorro');
+  assert.equal(order.items[1].id, 'LITRO');
+  assert.equal(order.items[1].productType, 'liter');
+  assert.equal(order.items[2].productId, undefined);
+});
+
+test('delivery zones price the same in the shop, the server and the bot', () => {
+  const shop = { deliveryZones: [{ name: ' Centro ', fee: '3', aliases: 'plaza, jr ayacucho' }, { name: 'centro', fee: 9 }, { name: 'Talavera', fee: 6 }] };
+  assert.deepEqual(normalizeZones(shop.deliveryZones).map(z => [z.name, z.fee]), [['Centro', 3], ['Talavera', 6]]);
+  assert.deepEqual(findZone(shop.deliveryZones, 'centro').aliases, ['plaza', 'jr ayacucho']);
+  assert.equal(zoneDeliveryFee(shop, 'Talavera', 4), 6);
+  assert.ok(Number.isNaN(zoneDeliveryFee(shop, '', 4)));
+  assert.equal(zoneDeliveryFee({}, '', 4), 4);
+  const config = { delivery_fee: 4, free_delivery_threshold: 0, shop_open: { ...shop, freeDeliveryEnabled: false }, popsicles: [{ id: 'p1', name: 'Paleta', price: 3 }] };
+  const order = (zone, fee) => ({ items: [{ type: 'popsicle', id: 'p1', name: 'Paleta', price: 3, quantity: 1 }], deliveryFee: fee, discount: 0, customer: { orderType: 'Delivery', zone } });
+  assert.equal(validateCustomerPricing(order('Talavera', 6), config), null);
+  assert.match(validateCustomerPricing(order('Talavera', 4), config), /envío cambió/);
+  assert.match(validateCustomerPricing(order('', 4), config), /zona/);
+});

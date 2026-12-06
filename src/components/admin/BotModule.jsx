@@ -16,6 +16,10 @@ const TABS = [
 ];
 const CASHIER_LOCKED = new Set(['whatsapp', 'ia', 'avisos', 'integracion', 'web']);
 const READ_ONLY_GROUPS = new Set(['integracion']);
+// What an owner changes week to week; everything else stays under «Todos los ajustes».
+const ESSENTIALS = ['marca', 'asistente_nombre', 'nombre_dueno', 'tono', 'trato', 'emojis', 'mensaje_bienvenida', 'sobre_negocio',
+  'promociones', 'aceptar_fuera_horario', 'ultimo_pedido_min', 'nota_horario', 'vender_mas', 'recordar_clientes', 'invitar_web',
+  'seguimiento_activo', 'modo_ahorro', 'palabras_derivar', 'mensaje_pausa'];
 const RANGES = [['hoy', 'Hoy'], ['7d', '7 días'], ['mes', 'Este mes'], ['mes_pasado', 'Mes pasado']];
 
 function Notice({ notice, onClose }) {
@@ -159,7 +163,7 @@ function Summary({ isAdmin, onOpenChats, setNotice }) {
         <ul className="bot-checks">
           <li className={menuWeb.activa && !menuWeb.error ? 'ok' : 'warn'}>
             <b>Carta y precios</b>{' '}
-            {menuWeb.activa ? (menuWeb.error ? `no se pudo leer: ${menuWeb.error}` : 'el bot usa la carta de esta web (se actualiza sola al guardar la carta).') : 'el bot usa su propia carta.'}
+            {menuWeb.activa ? (menuWeb.error ? `no se pudo leer: ${menuWeb.error}` : 'el bot usa la carta de esta web (se actualiza sola menos de un minuto después de guardar la carta).') : 'el bot usa su propia carta.'}
           </li>
           {settings && (
             <li className={allFromWeb ? 'ok' : 'warn'}>
@@ -323,7 +327,8 @@ function QuickReplies({ setNotice }) {
 /* ─────────────────────────────── Ajustes ─────────────────────────────── */
 function Settings({ isAdmin, setNotice }) {
   const [groups, setGroups] = useState(null);
-  const [current, setCurrent] = useState('bot');
+  const [current, setCurrent] = useState('esencial');
+  const [showAll, setShowAll] = useState(false);
   const [draft, setDraft] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -339,8 +344,13 @@ function Settings({ isAdmin, setNotice }) {
 
   if (error) return <Setup error={error} />;
   if (!groups) return <p className="bot-loading" role="status">Cargando ajustes…</p>;
-  const group = groups[current] && visible.some(([id]) => id === current) ? groups[current] : groups[visible[0]?.[0]];
-  const groupId = groups[current] && visible.some(([id]) => id === current) ? current : visible[0]?.[0];
+  const essentials = {
+    titulo: 'Lo esencial',
+    campos: ESSENTIALS.map(name => visible.flatMap(([, g]) => g.campos || []).find(f => f.nombre === name)).filter(Boolean),
+  };
+  const known = current === 'esencial' || (groups[current] && visible.some(([id]) => id === current));
+  const groupId = known ? current : 'esencial';
+  const group = groupId === 'esencial' ? essentials : groups[groupId];
   const readOnly = READ_ONLY_GROUPS.has(groupId);
 
   const save = async () => {
@@ -358,9 +368,12 @@ function Settings({ isAdmin, setNotice }) {
   return (
     <div className="bot-settings">
       <nav className="bot-groups" aria-label="Grupos de ajustes">
-        {visible.map(([id, g]) => (
+        <button type="button" className={groupId === 'esencial' ? 'active' : ''} aria-current={groupId === 'esencial' ? 'true' : undefined} onClick={() => setCurrent('esencial')}>Lo esencial</button>
+        {(showAll || groupId !== 'esencial') ? visible.map(([id, g]) => (
           <button key={id} type="button" className={id === groupId ? 'active' : ''} aria-current={id === groupId ? 'true' : undefined} onClick={() => setCurrent(id)}>{g.titulo}</button>
-        ))}
+        )) : (
+          <button type="button" className="bot-groups-more" aria-expanded="false" onClick={() => setShowAll(true)}>Todos los ajustes ({visible.length} grupos)</button>
+        )}
       </nav>
       <section className="bot-card bot-form" aria-label={group?.titulo}>
         <h3>{group?.titulo}</h3>

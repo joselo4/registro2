@@ -862,21 +862,36 @@ export default function AdminPanel({
     { id: 'kds', group: 'hoy', icon: 'chef', label: 'Cocina', count: orders.filter(o => o.status === 'Pendiente' || o.status === 'Preparando').length, show: isTabAllowed('kds') },
     { id: 'driver_panel', group: 'hoy', icon: 'scooter', label: 'Mis repartos', count: myDeliveries, show: isTabAllowed('driver_panel') },
     { id: 'table_orders', group: 'hoy', icon: 'table', label: 'Pedidos en mesa', show: storeServiceEnabled && isTabAllowed('table_orders') },
-    { id: 'orders', group: 'pedidos', icon: 'box', label: 'Pedidos', count: orders.filter(o => o.status === 'Pendiente' || o.status === 'Por Corroborar').length, alert: toValidateCount, alertLabel: `${toValidateCount} por validar`, show: isTabAllowed('orders') },
-    { id: 'ordertaker', group: 'pedidos', icon: 'receipt', label: 'Tomar pedido', show: storeServiceEnabled && isTabAllowed('ordertaker'), onClick: () => { setOrderTakerContext(null); switchTab('ordertaker'); } },
-    { id: 'crm', group: 'pedidos', icon: 'contacts', label: 'Clientes', show: isTabAllowed('orders') && isTabAllowed('crm') },
-    { id: 'surveys', group: 'pedidos', icon: 'star', label: 'Encuestas', count: orders.filter(o => o.survey).length, show: isTabAllowed('surveys') },
-    { id: 'whatsapp', group: 'chats', icon: 'chat', label: 'Chats WhatsApp', alert: waWaiting, alertLabel: `${waWaiting} clientes esperan respuesta`, show: isTabAllowed('whatsapp') },
-    { id: 'botpanel', group: 'chats', icon: 'sparkle', label: 'Bot WhatsApp', show: isTabAllowed('botpanel') },
-    { id: 'finance', group: 'ventas', icon: 'wallet', label: 'Caja y finanzas', show: isTabAllowed('finance') },
-    { id: 'stats', group: 'ventas', icon: 'trend', label: 'Meta e ingresos', show: isTabAllowed('stats') },
-    { id: 'analytics', group: 'ventas', icon: 'funnel', label: 'Embudo de ventas', show: isAdminUser(currentUser) },
+    { id: 'orders', group: 'pedidos', family: 'pedidos', tabLabel: 'Pedidos', icon: 'box', label: 'Pedidos', count: orders.filter(o => o.status === 'Pendiente' || o.status === 'Por Corroborar').length, alert: toValidateCount, alertLabel: `${toValidateCount} por validar`, show: isTabAllowed('orders') },
+    { id: 'ordertaker', group: 'pedidos', family: 'pedidos', tabLabel: 'Tomar pedido', icon: 'receipt', label: 'Tomar pedido', show: storeServiceEnabled && isTabAllowed('ordertaker'), onClick: () => { setOrderTakerContext(null); switchTab('ordertaker'); } },
+    { id: 'crm', group: 'pedidos', family: 'clientes', tabLabel: 'Clientes', icon: 'contacts', label: 'Clientes', show: isTabAllowed('orders') && isTabAllowed('crm') },
+    { id: 'surveys', group: 'pedidos', family: 'clientes', tabLabel: 'Encuestas', icon: 'star', label: 'Encuestas', count: orders.filter(o => o.survey).length, show: isTabAllowed('surveys') },
+    { id: 'whatsapp', group: 'chats', family: 'whatsapp', familyLabel: 'WhatsApp', tabLabel: 'Chats', icon: 'chat', label: 'Chats WhatsApp', alert: waWaiting, alertLabel: `${waWaiting} clientes esperan respuesta`, show: isTabAllowed('whatsapp') },
+    { id: 'botpanel', group: 'chats', family: 'whatsapp', familyLabel: 'WhatsApp', tabLabel: 'Bot', icon: 'sparkle', label: 'Bot WhatsApp', show: isTabAllowed('botpanel') },
+    { id: 'finance', group: 'ventas', family: 'ventas', familyLabel: 'Ventas y caja', tabLabel: 'Caja', icon: 'wallet', label: 'Caja y finanzas', show: isTabAllowed('finance') },
+    { id: 'stats', group: 'ventas', family: 'ventas', familyLabel: 'Ventas y caja', tabLabel: 'Metas e ingresos', icon: 'trend', label: 'Meta e ingresos', show: isTabAllowed('stats') },
+    { id: 'analytics', group: 'ventas', family: 'ventas', familyLabel: 'Ventas y caja', tabLabel: 'Embudo', icon: 'funnel', label: 'Embudo de ventas', show: isAdminUser(currentUser) },
     { id: 'inventory', group: 'ajustes', icon: 'icecream', label: 'Carta', show: isTabAllowed('inventory') },
     { id: 'packs', group: 'ajustes', icon: 'gift', label: 'Packs y combos', show: isTabAllowed('packs') },
     { id: 'users', group: 'ajustes', icon: 'users', label: 'Personal', show: Boolean(currentUser) && isAdminUser(currentUser) && isTabAllowed('users') },
     { id: 'locations', group: 'ajustes', icon: 'pin', label: 'Carritos y ubicación', show: isTabAllowed('locations') },
     { id: 'settings', group: 'ajustes', icon: 'gear', label: 'Todos los ajustes', show: isTabAllowed('settings') }
   ].filter(item => item.show);
+  // Related sections share one entry in the menu and switch with tabs inside (fewer places to look).
+  const familyMembers = (family) => navItems.filter(item => item.family === family);
+  const menuItems = navItems.filter(item => !item.family || familyMembers(item.family)[0] === item).map(item => {
+    if (!item.family) return item;
+    const members = familyMembers(item.family);
+    return {
+      ...item,
+      members: members.map(m => m.id),
+      label: members.length > 1 ? (item.familyLabel || item.label) : item.label,
+      alert: members.reduce((sum, m) => sum + (m.alert || 0), 0),
+      alertLabel: members.find(m => m.alert)?.alertLabel || item.alertLabel,
+    };
+  });
+  const currentFamily = navItems.find(item => item.id === navTab)?.family;
+  const familyTabs = currentFamily ? familyMembers(currentFamily) : [];
   const visibleNavGroups = [
     { id: 'hoy', label: 'Hoy', icon: 'pulse' },
     { id: 'pedidos', label: 'Pedidos', icon: 'box' },
@@ -884,7 +899,7 @@ export default function AdminPanel({
     { id: 'ventas', label: 'Ventas', icon: 'trend' },
     { id: 'ajustes', label: 'Ajustes', icon: 'gear' }
   ].map(group => {
-    const items = navItems.filter(item => item.group === group.id);
+    const items = menuItems.filter(item => item.group === group.id);
     return { ...group, items, alert: items.reduce((sum, item) => sum + (item.alert || 0), 0) };
   }).filter(group => group.items.length);
   const currentNavGroup = navItems.find(item => item.id === navTab)?.group || visibleNavGroups[0]?.id;
@@ -974,7 +989,7 @@ export default function AdminPanel({
             <div key={group.id} className={`sidebar-group${group.id === currentNavGroup ? ' is-current' : ''}`}>
               <p className="sidebar-group-title">{group.label}</p>
               {group.items.map(item => (
-                <button key={item.id} aria-current={navTab === item.id ? 'page' : undefined} className={`sidebar-btn ${navTab === item.id ? 'active' : ''}`} onClick={item.onClick || (() => switchTab(item.id))}>
+                <button key={item.id} aria-current={(item.members || [item.id]).includes(navTab) ? 'page' : undefined} className={`sidebar-btn ${(item.members || [item.id]).includes(navTab) ? 'active' : ''}`} onClick={item.onClick || (() => switchTab(item.id))}>
                   <Icon name={item.icon} />{item.label}{item.count > 0 ? ` (${item.count})` : ''}
                   {item.alert > 0 && <span className="sidebar-alert" aria-label={item.alertLabel}>{item.alert}</span>}
                 </button>
@@ -998,6 +1013,16 @@ export default function AdminPanel({
 
       {/* Contenido de pestaña activa */}
       <div className={`admin-content${isSwitchingTab ? ' is-switching' : ''}`} aria-busy={isSwitchingTab}>
+        {familyTabs.length > 1 && (
+          <nav className="admin-subtabs" aria-label="Partes de esta sección">
+            {familyTabs.map(tab => (
+              <button key={tab.id} type="button" className={navTab === tab.id ? 'active' : ''} aria-current={navTab === tab.id ? 'page' : undefined} onClick={tab.onClick || (() => switchTab(tab.id))}>
+                {tab.tabLabel || tab.label}{tab.count > 0 ? ` (${tab.count})` : ''}
+                {tab.alert > 0 && <span className="sidebar-alert" aria-label={tab.alertLabel}>{tab.alert}</span>}
+              </button>
+            ))}
+          </nav>
+        )}
         {(toValidateCount > 0 || overdueCount > 0) && isTabAllowed('orders') && (
           <section className="attention-bar" role="status" aria-live="polite" aria-label="Pedidos que requieren atención">
             {toValidateCount > 0 && (

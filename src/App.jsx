@@ -524,7 +524,7 @@ export default function App() {
     if (!isLoggedIn || view !== 'admin') return;
     import('./utils/botAdmin').then(m => m.syncBotMenuSoon()).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only menu changes trigger it
-  }, [flavors, toppings, bases, packs, popsicles, deliveryFee, freeDeliveryThreshold, storeName]);
+  }, [flavors, toppings, bases, packs, popsicles, deliveryFee, freeDeliveryThreshold, storeName, shopConfig]);
 
   // --- Estados de Integración de Notificaciones (Telegram) ---
   const [telegramToken, setTelegramToken] = useState('');
@@ -1628,6 +1628,7 @@ export default function App() {
         }
       }
       setOrders(current => current.map(order => sameOrder(order) ? saved : order));
+      if (cleanOrderId.startsWith('PED-WA-')) import('./utils/botAdmin').then(m => m.notifyBotOrderChange()).catch(() => {});
       return true;
     } catch (error) {
       console.warn('No se pudo actualizar el pedido:', error.message);
@@ -1654,6 +1655,7 @@ export default function App() {
         }));
         const savedById = new Map(savedChanges.map(order => [order.id, order]));
         setOrders(newOrders.map(order => savedById.get(order.id) || order));
+        if (changedOrders.some(order => String(order.id).startsWith('PED-WA-'))) import('./utils/botAdmin').then(m => m.notifyBotOrderChange()).catch(() => {});
         return true;
       } catch (err) {
         console.warn('⚠️ No se pudieron sincronizar algunos pedidos en Supabase:', err);

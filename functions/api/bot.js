@@ -8,6 +8,7 @@ import { money } from '../../src/utils/checkout.js';
 //   GET  ?action=orders&since=ISO      → WhatsApp orders changed here since that moment
 //   GET  ?action=customer&phone=9…     → what the shop knows about that customer (orders, favourites, address)
 //   POST {action:'create', order}      → an order closed by the bot enters as "Por Corroborar"
+//   POST {action:'proof', id, mediaId} → the payment photo the customer sent, attached to that order
 // Staff validate and dispatch WhatsApp orders here; the bot tells the customer each change.
 
 export const BOT_ORDER_ID_RE = /^PED-WA-[A-F0-9]{4}-\d{1,9}$/;
@@ -38,21 +39,29 @@ export function validateBotOrder(order) {
 
 export function buildBotOrder(order, now = new Date().toISOString()) {
   const c = order.customer;
-  const items = order.items.map(item => ({
-    id: text(item.id, 60) || 'WHATSAPP',
+  const PRODUCT_TYPES = ['popsicle', 'base', 'liter', 'pack'];
+  const items = order.items.map(item => {
+    // the bot sends which menu product it was, so reports and pack stats count it like a web sale
+    const productType = PRODUCT_TYPES.includes(item.productType) ? item.productType : '';
+    const productId = productType ? text(item.productId, 80) : '';
+    return {
+    id: (productId && ['pack', 'popsicle'].includes(productType) ? productId : text(item.id, 60)) || 'WHATSAPP',
     type: 'whatsapp',
     name: text(item.name, 160),
+    ...(productId ? { productId, productType, productName: text(item.productName, 120) || text(item.name, 120) } : {}),
     price: money(item.price),
     quantity: Number(item.quantity),
     ...(Array.isArray(item.flavors) && item.flavors.length ? { flavors: item.flavors.slice(0, 10).map(f => text(f, 40)) } : {}),
     ...(Array.isArray(item.extras) && item.extras.length ? { extras: item.extras.slice(0, 10).map(f => text(f, 40)) } : {}),
-  }));
+    };
+  });
   const total = money(items.reduce((sum, item) => sum + item.price * item.quantity, 0));
   const deliveryFee = money(order.deliveryFee || 0);
   return {
     id: order.id,
     revision: 1,
     source: 'whatsapp',
+    contactKey: String(c.phone || '').replace(/\D/g, '').slice(-9) || null,
     waId: text(order.waId, 20).replace(/\D/g, ''),
     botId: Number(order.botId) || null,
     customer: {
@@ -112,6 +121,30 @@ export function customerProfile(orders, phone) {
   };
 }
 
+// The customer sent the payment photo on WhatsApp: it is attached to the order and validated from Pedidos.
+// A proof means the customer paid in advance by a digital method.
+export function withPaymentProof(order, proof, now = new Date().toISOString()) {
+  const customer = { ...(order.customer || {}) };
+  if (!/yape|plin|transferencia/i.test(customer.paymentMethod || '')) customer.paymentMethod = 'Yape/Plin';
+  customer.paymentTiming = 'Anticipado';
+  return { ...order, customer, revision: (Number(order.revision) || 1) + 1, paymentProof: { mediaId: proof.mediaId, kind: proof.kind === 'document' ? 'document' : 'image', at: now }, updatedAt: now };
+}
+
+async function attachProof(body, client) {
+  const id = String(body?.id || '');
+  const mediaId = String(body?.mediaId || '');
+  if (!BOT_ORDER_ID_RE.test(id) || !/^[\w.-]{1,200}$/.test(mediaId)) return fail(400, 'input', 'Comprobante inválido.');
+  const key = `order_${id}`;
+  const { data: row, error } = await client.from('helados_sync').select('value').eq('key', key).maybeSingle();
+  if (error) return fail(502, 'read', 'No se pudo leer el pedido.');
+  if (!row?.value) return fail(404, 'missing', 'Ese pedido no está en la web.');
+  if (row.value.paymentVerified || ['Cancelado', 'Entregado'].includes(row.value.status)) return json({ ok: true, ignored: true });
+  const order = withPaymentProof(row.value, { mediaId, kind: body.kind });
+  const { error: writeError } = await client.from('helados_sync').update({ value: order, updated_at: order.updatedAt }).eq('key', key);
+  if (writeError) return fail(502, 'write', 'No se pudo adjuntar el comprobante.');
+  return json({ ok: true });
+}
+
 const sinceParam = (value) => {
   const date = Date.parse(value || '');
   const floor = Date.now() - 7 * 86400000;              // never scan more than a week
@@ -128,12 +161,21 @@ export async function onRequestGet({ request, env }, makeClient = createAdminCli
       const phone = String(url.searchParams.get('phone') || '').replace(/\D/g, '').slice(-9);
       if (phone.length < 6) return fail(400, 'input', 'Teléfono inválido.');
       const client = await makeClient(env);
-      const { data, error } = await client.from('helados_sync')
+      // Fast path: orders carry contactKey (last 9 digits), indexed. Older orders without it: text search.
+      let { data, error } = await client.from('helados_sync')
         .select('value,updated_at')
-        .like('key', 'order_%')
-        .ilike('value->customer->>phone', `%${phone}%`)
+        .like('key', 'order_PED-%')
+        .eq('value->>contactKey', phone)
         .order('updated_at', { ascending: false })
         .limit(40);
+      if (!error && !(data || []).length) {
+        ({ data, error } = await client.from('helados_sync')
+          .select('value,updated_at')
+          .like('key', 'order_PED-%')
+          .ilike('value->customer->>phone', `%${phone}%`)
+          .order('updated_at', { ascending: false })
+          .limit(40));
+      }
       if (error) return fail(502, 'read', 'No se pudo leer el cliente.');
       return json({ ok: true, customer: customerProfile((data || []).map(row => row.value), phone) });
     }
@@ -167,6 +209,7 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
     if (!await isBotRequest(request, env)) return fail(401, 'auth', 'Clave del bot incorrecta o sin configurar (BOT_SECRET).');
     let body;
     try { body = await request.json(); } catch { return fail(400, 'input', 'Solicitud inválida.'); }
+    if (body?.action === 'proof') return attachProof(body, await makeClient(env));
     if (body?.action !== 'create') return fail(400, 'input', 'Acción desconocida.');
     const problem = validateBotOrder(body.order);
     if (problem) return fail(400, 'input', problem);

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Icon from './Icon';
 import useDialogFocus from '../utils/useDialogFocus';
+import { findZone, normalizeZones, zoneDeliveryFee } from '../utils/deliveryZones';
 import CartItemPreview from './CartItemPreview';
 import './checkout.css';
 import DessertPreview from './DessertPreview';
@@ -14,7 +15,7 @@ import { validateOrderInput } from '../utils/orderValidation';
 import { checkCoupon } from '../utils/apiClient';
 import { suggestFreeDeliveryCloser, suggestPack } from '../utils/cartSuggestions';
 
-const FIELD_IDS = { name: 'checkout-name', phone: 'checkout-phone', address: 'checkout-address', table: 'checkout-table' };
+const FIELD_IDS = { name: 'checkout-name', phone: 'checkout-phone', zone: 'checkout-zone', address: 'checkout-address', table: 'checkout-table' };
 
 
 export default function Cart({ 
@@ -179,8 +180,16 @@ export default function Cart({
 
 
 
+  // Delivery by zone when the shop set zones (same rule the server and the WhatsApp bot use)
+  const deliveryZones = normalizeZones(shopConfig?.deliveryZones);
+  const [deliveryZone, setDeliveryZone] = useState(() => {
+    try { const saved = localStorage.getItem('friozo_delivery_zone') || ''; return findZone(deliveryZones, saved) ? saved : ''; } catch { return ''; }
+  });
+  const zoneFee = zoneDeliveryFee(shopConfig, deliveryZone, deliveryFee);
+  const zoneMissing = orderType === 'Delivery' && deliveryZones.length > 0 && !Number.isFinite(zoneFee);
+
   const { subtotal: cartSubtotal, freeDelivery: isFreeDelivery, shipping: activeDeliveryFee, discount, total } = checkoutTotals(cart, {
-    deliveryFee,
+    deliveryFee: Number.isFinite(zoneFee) ? zoneFee : Math.min(...deliveryZones.map(z => z.fee), Number(deliveryFee) || 0),
     freeDeliveryEnabled,
     freeDeliveryThreshold,
     orderType,
@@ -271,7 +280,8 @@ export default function Cart({
       paymentMethod,
       occupiedTables,
     });
-    if (!validation.isValid) {
+    if (zoneMissing) validation.errors = { ...(validation.errors || {}), zone: 'Elige tu zona para calcular el delivery.' };
+    if (!validation.isValid || zoneMissing) {
       setFieldErrors(validation.errors);
       const firstField = Object.keys(FIELD_IDS).find(field => validation.errors[field]);
       const input = firstField && document.getElementById(FIELD_IDS[firstField]);
@@ -351,7 +361,8 @@ export default function Cart({
           paymentTiming: effectivePaymentTiming,
           operationCode: sanitizedOpCode || undefined,
           orderType,
-          tableNumber: activeMesaNumber
+          tableNumber: activeMesaNumber,
+          ...(orderType === 'Delivery' && deliveryZones.length ? { zone: findZone(deliveryZones, deliveryZone)?.name || '' } : {})
         },
         items: [...cart],
         total: cartSubtotal,
@@ -916,6 +927,26 @@ export default function Cart({
               </div>
             )}
 
+            {orderType === 'Delivery' && deliveryZones.length > 0 && (
+              <div className="form-group">
+                <label htmlFor={FIELD_IDS.zone} style={{ fontSize: '0.8rem' }}>Zona de entrega</label>
+                <select
+                  id={FIELD_IDS.zone}
+                  className="form-control"
+                  value={deliveryZone}
+                  onChange={(e) => { setDeliveryZone(e.target.value); clearFieldError('zone'); try { localStorage.setItem('friozo_delivery_zone', e.target.value); } catch { /* sin almacenamiento */ } }}
+                  aria-invalid={fieldErrors.zone ? 'true' : undefined}
+                  aria-describedby={fieldErrors.zone ? `${FIELD_IDS.zone}-error` : undefined}
+                  required
+                  disabled={!shopOpen}
+                >
+                  <option value="">Elige tu zona…</option>
+                  {deliveryZones.map(zone => <option key={zone.name} value={zone.name}>{zone.name} · {zone.fee > 0 ? `S/ ${zone.fee.toFixed(2)}` : 'gratis'}</option>)}
+                </select>
+                {fieldErrors.zone && <small id={`${FIELD_IDS.zone}-error`} className="checkout-field-error" role="alert">{fieldErrors.zone}</small>}
+              </div>
+            )}
+
             {orderType === 'Delivery' && (
               <div className="form-group">
                 <label htmlFor={FIELD_IDS.address} style={{ fontSize: '0.8rem' }}>Dirección de entrega</label>
@@ -1169,7 +1200,7 @@ export default function Cart({
               {orderType === 'Delivery' && (
                 <div className="cart-summary-row" style={{ marginTop: '4px' }}>
                   <span>Delivery:</span>
-                  <span>{isFreeDelivery ? <strong style={{ color: 'var(--success)' }}>Gratis</strong> : `S/ ${activeDeliveryFee.toFixed(2)}`}</span>
+                  <span>{isFreeDelivery ? <strong style={{ color: 'var(--success)' }}>Gratis</strong> : zoneMissing ? 'Elige tu zona' : `S/ ${activeDeliveryFee.toFixed(2)}`}</span>
                 </div>
               )}
               <div className="cart-summary-total" style={{ fontSize: '1.05rem', marginTop: '6px', paddingTop: '6px' }}>

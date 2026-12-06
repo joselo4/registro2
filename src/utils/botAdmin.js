@@ -30,13 +30,22 @@ export async function botAdmin(method, path, { query, body, timeoutMs = 25000 } 
   }
 }
 
-// After the shop saves its menu, ask the bot to read it now instead of waiting for its next check.
+// A WhatsApp order changed here: the bot tells the customer now instead of at its next check.
+let notifyTimer = null;
+export function notifyBotOrderChange() {
+  clearTimeout(notifyTimer);
+  notifyTimer = setTimeout(() => {
+    botAdmin('POST', '/api/pedidos/sincronizar-web', { timeoutMs: 30000 }).catch(() => {});
+  }, 800);
+}
+
+// After the shop saves its menu, ask the bot to read it soon instead of waiting for its next check.
 let syncTimer = null;
 export function syncBotMenuSoon() {
   clearTimeout(syncTimer);
   syncTimer = setTimeout(() => {
     botAdmin('POST', '/api/carta/sincronizar', { timeoutMs: 70000 }).catch(() => {});
-  }, 4000);
+  }, 35000);                       // the public menu is cached ~30 s at the edge: read it after that
 }
 
 export { soles, fieldOptions, settingsChanges, splitPhrases } from './botAdminFormat.js';

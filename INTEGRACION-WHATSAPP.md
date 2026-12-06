@@ -6,6 +6,10 @@ El bot de WhatsApp (en el NAS) y esta web trabajan juntos:
 - **Chats:** la sección **Chats WhatsApp** del panel (Administrador y Cajero) muestra las conversaciones del bot: leer, responder, atender tú o devolver al bot, marcar atendido y sugerir una respuesta con IA. La insignia roja cuenta los clientes que esperan respuesta. En la lista de pedidos, **Abrir chat** lleva a la conversación de ese pedido.
 - **Módulo «Bot WhatsApp» (nativo):** el bot se maneja aquí como cualquier parte de la tienda (Administrador y Cajero): encenderlo o apagarlo, abrir o cerrar ahora, ver quién espera respuesta, respuestas rápidas (crear, editar, pausar, probar), todos sus ajustes, números del periodo y un simulador para probarlo sin enviar nada. El Cajero no ve los ajustes de WhatsApp, IA, avisos ni conexiones. Solo queda en el panel propio del bot (botón **Sistema del bot**, solo Administrador): actualizar, contraseña, verificación en dos pasos, respaldos, registrar el número y las claves.
 - **Una sola tienda:** el bot vende con la carta, los precios, el horario y el nombre de esta web (al guardar la carta aquí, el bot la vuelve a leer en segundos), y reconoce a quien ya compró en la web: sus pedidos, lo que más pide y la dirección que usó.
+- **Avisos al instante:** al cambiar el estado de un pedido de WhatsApp (también desde cocina o el repartidor), la web avisa al bot y el cliente recibe el mensaje en el momento; la revisión cada 20 s queda de respaldo.
+- **Comprobante en el pedido:** si el cliente manda la foto del pago por WhatsApp, se adjunta al pedido («Ver comprobante de pago») y el botón principal pasa a «Validar Yape/Plin · S/ …».
+- **Zonas de delivery:** en Todos los ajustes → Delivery. El cliente elige su zona al pagar, el servidor cobra ese precio y el bot usa las mismas zonas (con sus otros nombres).
+- **Productos reales:** los pedidos del bot llevan el producto de la carta (`productId`, `productType`, `productName`) y cuentan en «lo más pedido».
 - **Actualizaciones:** la web avisa «Hay una versión nueva del panel» después de cada publicación. La app Android avisa cuando publicas un APK nuevo en **Todos los ajustes → Actualizaciones**.
 
 ## Configuración (una sola vez)
@@ -26,6 +30,7 @@ La clave nunca llega al navegador: el panel habla con `/api/bot-chats` (chats) y
 | `GET ?action=ping` | Prueba la conexión. |
 | `POST {action:'create', order}` | Crea el pedido `PED-WA-…` en estado «Por Corroborar». Si el bot reintenta, devuelve el mismo pedido. |
 | `GET ?action=orders&since=ISO` | Pedidos de WhatsApp que cambiaron desde esa fecha (el bot pregunta cada 20 s). |
+| `POST {action:'proof', id, mediaId}` | Adjunta al pedido la foto del pago que mandó el cliente. |
 | `GET ?action=customer&phone=987654321` | Lo que la tienda sabe del cliente: cuántos pedidos, lo que más pide, el último pedido y su dirección (sin cancelados). El bot lo guarda 6 h. |
 
 ## App Android: publicar una versión
@@ -38,3 +43,11 @@ La clave nunca llega al navegador: el panel habla con `/api/bot-chats` (chats) y
 La **primera vez** hay que instalar la 1.2 a mano en cada teléfono (la 1.1 no sabe buscar actualizaciones). Android no instala una versión con código menor: si una versión sale mal, **Retírala** (los que no actualizaron ya no la verán) y publica una corregida con un código mayor.
 
 **Web:** se publica sola al subir a GitHub. Para volver atrás: Cloudflare → Implementaciones → la anterior → **Revertir**.
+
+## Opcional: búsqueda de clientes con índice
+
+Ejecuta `supabase-clientes-whatsapp.sql` una vez en Supabase → SQL Editor. Les pone el teléfono indexado a los pedidos antiguos para que el bot reconozca clientes al instante aunque haya miles de pedidos (los nuevos ya lo traen).
+
+## Panel del bot desde internet
+
+Con la integración activa, panel.pideanda.com queda solo para lo técnico (ajustes de conexión y Sistema). Desde internet se entra con el botón **Sistema del bot** del panel de la web (Administrador) o con clave + verificación en dos pasos; la clave sola funciona solo desde tu red o Tailscale. Se cambia en el panel del bot → Ajustes → Integración → «Entrar a este panel desde internet».

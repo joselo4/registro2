@@ -89,9 +89,9 @@ test('legacy unpaid digital delivery remains collectible and visible to driver a
   assert.ok(!driverHtml.includes('Pago anticipado pendiente'));
 
   const operatorHtml = renderToStaticMarkup(<OrderManager {...props} orders={[legacy]} />);
-  assert.ok(operatorHtml.includes('COBRO PENDIENTE EN REPARTO'));
+  assert.ok(operatorHtml.includes('Cobro pendiente en reparto'));
   assert.ok(operatorHtml.includes('Cobro a cargo del repartidor'));
-  assert.ok(!operatorHtml.includes('Validar Abono'));
+  assert.ok(!operatorHtml.includes('Validar abono'));
 });
 
 test('OrderManager renders staff drivers in the assignment select and includes quick register option', () => {
@@ -104,7 +104,7 @@ test('OrderManager renders staff drivers in the assignment select and includes q
   const html = renderToStaticMarkup(<OrderManager {...props} staffUsers={staff} orders={[deliveryOrder]} />);
   assert.ok(html.includes('Carlos Motorizado'));
   assert.ok(html.includes('Registrar nuevo repartidor'));
-  assert.ok(html.includes('Asignar repartidor...'));
+  assert.ok(html.includes('Asignar repartidor…'));
 });
 
 test('DriverDeliveryPanel in admin mode renders driver filter selector and shows deliveries across drivers', () => {

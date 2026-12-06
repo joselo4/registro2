@@ -9,13 +9,14 @@ import { CHAT_ROLES } from './bot-chats.js';
 // The operator's role travels as X-Rol so the bot applies the same Cajero limits as here.
 const ROUTES = [
   ['GET', /^\/api\/(estado|inicio|estadisticas|clientes|carrito|carta|ajustes|plantillas|respuestas|pedidos|ia\/disponibles)$/],
-  ['POST', /^\/api\/(bot\/(encender|apagar)|horario\/rapido|carta\/sincronizar|respuestas|respuestas\/probar|plantillas|simulador|simulador\/reiniciar|whatsapp\/probar|avisos\/probar|ia\/probar|integracion\/probar|primeros-pasos\/[\w-]{1,40}\/ocultar)$/],
+  ['POST', /^\/api\/(pedidos\/sincronizar-web|bot\/(encender|apagar)|horario\/rapido|carta\/sincronizar|respuestas|respuestas\/probar|plantillas|simulador|simulador\/reiniciar|whatsapp\/probar|avisos\/probar|ia\/probar|integracion\/probar|primeros-pasos\/[\w-]{1,40}\/ocultar)$/],
   ['PUT', /^\/api\/(ajustes|carrito|respuestas\/\d{1,9}|plantillas\/\d{1,9})$/],
   ['DELETE', /^\/api\/(respuestas|plantillas)\/\d{1,9}$/],
 ];
 // Cajero runs the shop, not the connection: no WhatsApp/AI/alerts tests, same as in the bot.
 const ADMIN_ONLY = /^\/api\/(whatsapp\/|ia\/|avisos\/|integracion\/)/;
 const QUERY_KEYS = ['desde', 'hasta', 'rango', 'buscar', 'estado'];
+export const NOTIFY_PATH = '/api/pedidos/sincronizar-web';
 
 export function botAdminTarget(input, role) {
   const method = String(input?.method || 'GET').toUpperCase();
@@ -41,9 +42,12 @@ export async function onRequestPost({ request, env }) {
     if (tooManyRequests(request, 'bot-admin', 180, 60000)) return fail(429, 'limit', 'Demasiadas consultas seguidas. Espera un momento.');
     const { user, error } = await getAuthenticatedUser(request, env);
     if (!user) return fail(401, 'auth', error || 'Inicia sesión.');
-    const role = orderStaffRole(user);
-    if (!CHAT_ROLES.includes(role)) return fail(403, 'auth', 'Tu rol no tiene acceso al bot de WhatsApp.');
+    const staffRole = orderStaffRole(user);
     const input = await request.json().catch(() => null);
+    // Anyone on the team who moves a WhatsApp order (kitchen, driver…) may ask the bot to tell the customer now.
+    const notifyOnly = String(input?.path || '') === NOTIFY_PATH && String(input?.method || '').toUpperCase() === 'POST';
+    if (!CHAT_ROLES.includes(staffRole) && !(notifyOnly && staffRole)) return fail(403, 'auth', 'Tu rol no tiene acceso al bot de WhatsApp.');
+    const role = CHAT_ROLES.includes(staffRole) ? staffRole : 'cajero';
     const target = botAdminTarget(input, role);
     if (target.error) return fail(target.status || 400, 'input', target.error);
     const operator = String(user.user_metadata?.name || user.user_metadata?.full_name || user.email || 'Operador').slice(0, 50);

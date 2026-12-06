@@ -102,3 +102,4 @@
   .bot-savebar span { min-width: 0; font-size: .85rem; }
   .bot-savebar .wa-btn { padding: 8px 12px; }
 }
+.bot-groups .bot-groups-more { border-style: dashed; }
