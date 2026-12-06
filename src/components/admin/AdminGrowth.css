@@ -25,7 +25,7 @@
 .wa-source-badge { font-size: .7rem; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--success) 16%, transparent); color: color-mix(in srgb, var(--success) 70%, var(--text-dark)); }
 .wa-source-open { border: 1px solid var(--border-color); background: transparent; border-radius: 99px; padding: 1px 9px; font: inherit; font-size: .72rem; cursor: pointer; color: var(--text-dark); }
 
-/* ── Navigation in five groups: Hoy · Pedidos · Chats · Ventas · Ajustes ── */
+/* ── Navigation in five groups: Operación · Salón · Clientes · Caja · Ajustes ── */
 .sidebar-group { display: flex; flex-direction: column; gap: 4px; }
 .sidebar-group + .sidebar-group { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-color); }
 .sidebar-group-title { margin: 0 0 2px 12px; font-size: .8rem; font-weight: 800; color: var(--text-dark); }
@@ -35,6 +35,8 @@
   /* Phones: only the current group's sections on top; groups live in the thumb zone */
   .sidebar-menu .sidebar-group { display: none; }
   .sidebar-menu .sidebar-group.is-current { display: contents; }
+  /* A group with one entry is already the bottom-bar button: no repeated button on top */
+  .sidebar-menu .sidebar-group.is-current.is-single { display: none; }
   .sidebar-menu .sidebar-group-title { display: none; }
   .sidebar-menu .sidebar-btn { min-height: 44px; }
   .admin-groupbar {
@@ -73,3 +75,14 @@
 }
 .admin-subtabs button.active { background: var(--text-dark); border-color: var(--text-dark); color: var(--bg-secondary); font-weight: 800; }
 .admin-subtabs .sidebar-alert { position: static; }
+.subtab-count {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; font-size: .75rem; font-weight: 800; line-height: 20px; text-align: center;
+  background: color-mix(in srgb, var(--text-dark) 10%, transparent); color: inherit;
+}
+.admin-subtabs button.active .subtab-count { background: color-mix(in srgb, var(--bg-secondary) 22%, transparent); }
+@media (max-width: 560px) {
+  /* Phones: the parts of a section fit in one row, like a segmented control */
+  .admin-subtabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; overflow: visible; padding: 3px; border: 1px solid var(--border-color); border-radius: 14px; background: var(--bg-secondary); }
+  .admin-subtabs button { justify-content: center; gap: 3px; min-height: 42px; padding: 0 2px; border: 0; border-radius: 11px; background: transparent; font-size: .76rem; }
+  .admin-subtabs .sidebar-alert, .subtab-count { min-width: 18px; height: 18px; line-height: 18px; padding: 0 4px; }
+}

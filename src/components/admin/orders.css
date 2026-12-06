@@ -61,3 +61,9 @@
 .order-route { padding: 4px 8px; border-radius: 6px; font-size: .75rem; font-weight: 700; background: color-mix(in srgb, #0369a1 14%, var(--bg-secondary)); color: var(--text-dark); }
 .order-route.is-cancelled { background: color-mix(in srgb, var(--danger) 14%, var(--bg-secondary)); }
 .admin-action-btn.order-send-route { min-height: 36px; background: #1d7347; border-color: #1d7347; color: #fff; font-weight: 700; }
+/* Contacto del cliente en cada pedido */
+.order-contact { display: grid; gap: 2px; margin-top: 2px; }
+.order-contact-phone { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: .8rem; }
+.order-contact-phone a { display: inline-flex; align-items: center; min-height: 32px; color: var(--primary-color); font-weight: 700; text-decoration: none; }
+.order-contact-phone a:hover { text-decoration: underline; }
+.order-contact-missing { font-size: .75rem; font-weight: 700; color: var(--danger); }

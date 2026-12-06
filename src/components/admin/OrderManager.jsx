@@ -78,7 +78,7 @@ export default function OrderManager({
   }, [activeSubTabProp]);
 
   // --- Estados Locales de Filtro y Búsqueda ---
-  const [orderFilter, setOrderFilter] = useState(focus?.filter || 'all');
+  const [orderFilter, setOrderFilter] = useState(() => focus?.filter || (orders.some(o => o?.status === 'Por Corroborar') ? 'Por Corroborar' : 'all'));
   // The panel's attention banner opens this list already filtered to the orders it named.
   useEffect(() => {
     if (focus?.filter) setOrderFilter(focus.filter);
@@ -175,7 +175,7 @@ export default function OrderManager({
   };
 
   const handleSendToKitchen = async (order) => {
-    if (!await handleStatusChange(order, 'Preparando', `Pedido ${order.id} enviado a cocina por ${currentUser?.name}`)) return;
+    if (!await handleStatusChange(order, 'Preparando', `Pedido ${order.id} enviado a preparación por ${currentUser?.name}`)) return;
     playKitchenSound();
     triggerDeviceVibration([200, 100, 200]);
 
@@ -1162,7 +1162,7 @@ export default function OrderManager({
                       </td>
                       <td data-label="Cliente">
                         <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>{order.customer.name}</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>{order.customer.address}</div>
+                        <OrderContact order={order} storeName={storeName} />
                         {order.source === 'whatsapp' && (
                           <div className="wa-order-source">
                             <span className="wa-source-badge">WhatsApp</span>
@@ -1273,9 +1273,9 @@ export default function OrderManager({
                             <button
                               className="admin-action-btn order-primary"
                               onClick={() => handleSendToKitchen(order)}
-                              title="Enviar a cocina o barra para su elaboración"
+                              title="Pasar el pedido a Preparación"
                             >
-                              Enviar a cocina
+                              Enviar a preparación
                             </button>
                           )}
                           {order.status === 'Preparando' && <button className="admin-action-btn order-primary" onClick={() => handleStatusChange(order, 'Listo', `Pedido ${order.id} listo para entregar`)}>Marcar listo</button>}
@@ -1817,6 +1817,39 @@ export default function OrderManager({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// How to reach the customer: the number they gave and, for WhatsApp orders, the number
+// they wrote from (when different), plus where to deliver. Without these nobody can call them.
+const digits = (value) => String(value || '').replace(/\D/g, '');
+const samePhone = (a, b) => Boolean(a && b) && digits(a).slice(-9) === digits(b).slice(-9);
+export function OrderContact({ order, storeName = '' }) {
+  const c = order?.customer || {};
+  const phone = digits(c.phone).length >= 7 ? c.phone : '';
+  const waNumber = digits(c.whatsapp || order?.waId);
+  const writtenFrom = waNumber.length >= 8 && !samePhone(waNumber, phone) ? waNumber : '';
+  const greeting = `Hola ${c.name || ''}, te escribimos de ${storeName} por tu pedido ${order?.id || ''}.`;
+  const line = { fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '2px' };
+  return (
+    <div className="order-contact">
+      {phone ? (
+        <div className="order-contact-phone">
+          <a href={`tel:${digits(phone)}`} aria-label={`Llamar a ${c.name || 'cliente'} al ${phone}`}>📞 {phone}</a>
+          <a href={buildWhatsAppHref(phone, greeting)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        </div>
+      ) : (
+        <div className="order-contact-missing" role="note">{writtenFrom ? 'No dio otro teléfono' : 'Sin teléfono de contacto'}</div>
+      )}
+      {writtenFrom && (
+        <div className="order-contact-phone">
+          <a href={`tel:+${writtenFrom}`}>💬 Escribió desde +{writtenFrom}</a>
+        </div>
+      )}
+      {c.address && <div style={line}>{c.address}{c.zone ? ` · ${c.zone}` : ''}</div>}
+      {c.reference && <div style={line}>Ref.: {c.reference}</div>}
+      {c.notes && <div style={line}>Nota: {c.notes}</div>}
     </div>
   );
 }

@@ -836,6 +836,13 @@ export default function AdminPanel({
     return String(d.email || '').toLowerCase().trim() === String(currentUser?.email || '').toLowerCase().trim() ||
            String(d.id || '').trim() === String(currentUser?.id || '').trim();
   }).length;
+  const catalogGroups = [
+    { key: 'flavors', name: 'Sabores', items: flavors, update: onUpdateFlavors },
+    { key: 'bases', name: 'Envases', items: bases, update: onUpdateBases },
+    { key: 'toppings', name: 'Toppings y salsas', items: toppings, update: onUpdateToppings },
+    { key: 'popsicles', name: 'Paletas', items: popsicles, update: onUpdatePopsicles },
+    { key: 'packs', name: 'Packs', items: packs, update: onUpdatePacks },
+  ];
   // Live counters and alerts per module; the structure (groups, order, names) comes from the catalog.
   const moduleBadges = {
     orders: { count: orders.filter(o => o.status === 'Por Corroborar').length, alert: toValidateCount, alertLabel: `${toValidateCount} por validar` },
@@ -962,8 +969,8 @@ export default function AdminPanel({
         <PushAlertsToggle />
         <nav className="sidebar-menu" aria-label="Secciones del panel">
           {visibleNavGroups.map(group => (
-            <div key={group.id} className={`sidebar-group${group.id === currentNavGroup ? ' is-current' : ''}`}>
-              <p className="sidebar-group-title">{group.label}</p>
+            <div key={group.id} className={`sidebar-group${group.id === currentNavGroup ? ' is-current' : ''}${group.items.length === 1 ? ' is-single' : ''}`}>
+              {group.items.length > 1 && <p className="sidebar-group-title">{group.label}</p>}
               {group.items.map(item => (
                 <button key={item.id} aria-current={(item.members || [item.id]).includes(navTab) ? 'page' : undefined} className={`sidebar-btn ${(item.members || [item.id]).includes(navTab) ? 'active' : ''}`} onClick={item.onClick || (() => switchTab(item.id))}>
                   <Icon name={item.icon} />{item.label}{item.count > 0 ? ` (${item.count})` : ''}
@@ -993,13 +1000,15 @@ export default function AdminPanel({
           <nav className="admin-subtabs" aria-label="Partes de esta sección">
             {familyTabs.map(tab => (
               <button key={tab.id} type="button" className={navTab === tab.id ? 'active' : ''} aria-current={navTab === tab.id ? 'page' : undefined} onClick={tab.onClick || (() => switchTab(tab.id))}>
-                {tab.tabLabel || tab.label}{tab.count > 0 ? ` (${tab.count})` : ''}
-                {tab.alert > 0 && <span className="sidebar-alert" aria-label={tab.alertLabel}>{tab.alert}</span>}
+                {tab.tabLabel || tab.label}
+                {tab.alert > 0
+                  ? <span className="sidebar-alert" aria-label={tab.alertLabel}>{tab.alert}</span>
+                  : tab.count > 0 && <span className="subtab-count" aria-label={`${tab.count} en curso`}>{tab.count}</span>}
               </button>
             ))}
           </nav>
         )}
-        {(toValidateCount > 0 || overdueCount > 0) && isTabAllowed('orders') && (
+        {(toValidateCount > 0 || overdueCount > 0) && isTabAllowed('orders') && ['operations', 'orders'].includes(activeTab) && (
           <section className="attention-bar" role="status" aria-live="polite" aria-label="Pedidos que requieren atención">
             {toValidateCount > 0 && (
               <div className="attention-item attention-validate">
@@ -1040,13 +1049,7 @@ export default function AdminPanel({
         {activeTab === 'whatsapp' && isTabAllowed('whatsapp') && (
           <WhatsAppChats initialChat={waChat} onAttention={setWaWaiting} onOpenOrder={() => switchTab('orders')} />
         )}
-          {activeTab === 'operations' && isTabAllowed('operations') && <OperationsCenter orders={orders} salesGoal={salesGoal} shopOpen={shopOpen} onNavigate={switchTab} canOpen={isTabAllowed} onUpdateOrderStatus={onUpdateOrderStatus} groups={[
-          {key:'flavors',name:'Sabores',items:flavors,update:onUpdateFlavors},
-          {key:'bases',name:'Envases',items:bases,update:onUpdateBases},
-          {key:'toppings',name:'Toppings y salsas',items:toppings,update:onUpdateToppings},
-          {key:'popsicles',name:'Paletas',items:popsicles,update:onUpdatePopsicles},
-          {key:'packs',name:'Packs',items:packs,update:onUpdatePacks}
-        ]} />}
+          {activeTab === 'operations' && isTabAllowed('operations') && <OperationsCenter orders={orders} salesGoal={salesGoal} shopOpen={shopOpen} onNavigate={switchTab} canOpen={isTabAllowed} onUpdateOrderStatus={onUpdateOrderStatus} groups={catalogGroups} />}
         {storeServiceEnabled && activeTab === 'ordertaker' && <OrderTaker catalog={{ bases, flavors, toppings, packs, popsicles, literConfig }} onPlaceOrder={onPlaceOrder} showAlert={showAlert} shopConfig={shopConfig} orders={orders} orderContext={orderTakerContext} onBack={() => { setOrderTakerContext(null); setActiveTab('table_orders'); }} onCreated={() => { if (orderTakerContext) { setOrderTakerContext(null); setActiveTab('table_orders'); } }} />}
         {activeTab === 'analytics' && isTabAllowed('analytics') && <AnalyticsPanel googleAnalyticsId={googleAnalyticsId} />}
         {activeTab === 'crm' && (
@@ -1131,6 +1134,11 @@ export default function AdminPanel({
             showAlert={showAlert}
             subTab={activeTab === 'inventory' ? 'flavors' : 'packs'}
           />
+        )}
+        {activeTab === 'inventory' && isTabAllowed('inventory') && (
+          <div style={{ marginTop: '28px' }}>
+            <OperationsCenter section="catalog" orders={orders} onNavigate={switchTab} canOpen={isTabAllowed} groups={catalogGroups} />
+          </div>
         )}
 
         {activeTab === 'users' && (

@@ -65,6 +65,24 @@ test('WhatsApp orders are validated and enter as Por Corroborar', () => {
   assert.equal(order.grandTotal, 26);
 });
 
+test('sin teléfono, el pedido toma el número de WhatsApp desde el que escribió', () => {
+  const noPhone = botOrder({ customer: { ...botOrder().customer, phone: '' } });
+  assert.equal(validateBotOrder(noPhone), null);
+  const order = buildBotOrder(noPhone);
+  assert.equal(order.customer.phone, '987654321');
+  assert.equal(order.customer.whatsapp, '51987654321');
+  assert.equal(order.contactKey, '987654321');
+
+  const other = buildBotOrder(botOrder({ customer: { ...botOrder().customer, phone: '912 345 678' } }));
+  assert.equal(other.customer.phone, '912 345 678');
+  assert.equal(other.customer.whatsapp, '51987654321');
+
+  const foreign = buildBotOrder(botOrder({ waId: '5491122334455', customer: { ...botOrder().customer, phone: 'no tengo' } }));
+  assert.equal(foreign.customer.phone, '+5491122334455');
+
+  assert.match(validateBotOrder(botOrder({ waId: '', customer: { ...botOrder().customer, phone: '' } })), /teléfono/);
+});
+
 test('the bot creates orders idempotently and reads changes', async () => {
   const db = database();
   const make = async () => db;

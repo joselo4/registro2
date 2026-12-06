@@ -15,6 +15,17 @@ export const BOT_ORDER_ID_RE = /^PED-WA-[A-F0-9]{4}-\d{1,9}$/;
 const text = (value, max = 160) => String(value ?? '').trim().slice(0, max);
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+// The phone the customer gave; if they gave none (or not a real number), the WhatsApp
+// number they wrote from. WhatsApp ids are full numbers with country code (51 9xx xxx xxx).
+const onlyDigits = value => String(value ?? '').replace(/\D/g, '');
+export function contactPhone(order) {
+  const given = text(order?.customer?.phone, 40);
+  if (onlyDigits(given).length >= 7) return given;
+  const wa = onlyDigits(order?.customer?.whatsapp || order?.waId);
+  if (wa.length < 8 || wa.length > 15) return '';
+  return wa.length === 11 && wa.startsWith('519') ? wa.slice(2) : `+${wa}`;
+}
+
 export function validateBotOrder(order) {
   if (!isObject(order) || JSON.stringify(order).length > 40000) return 'Pedido inválido.';
   if (!BOT_ORDER_ID_RE.test(String(order.id || ''))) return 'Código de pedido de WhatsApp inválido.';
@@ -25,7 +36,8 @@ export function validateBotOrder(order) {
     if (!isObject(item) || !text(item.name) || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) return 'Producto inválido.';
     if (!Number.isFinite(price) || price < 0 || price > 10000) return 'Precio inválido.';
   }
-  if (!isObject(order.customer) || !text(order.customer.name, 80) || !text(order.customer.phone, 40)) return 'Faltan los datos del cliente.';
+  if (!isObject(order.customer) || !text(order.customer.name, 80)) return 'Falta el nombre del cliente.';
+  if (!contactPhone(order)) return 'Falta un teléfono de contacto del cliente.';
   if (!['Delivery', 'Llevar'].includes(order.customer.orderType)) return 'Tipo de entrega inválido.';
   if (order.customer.orderType === 'Delivery' && text(order.customer.address, 200).length < 3) return 'Falta la dirección de entrega.';
   const subtotal = money(order.items.reduce((sum, item) => sum + money(item.price) * Number(item.quantity), 0));
@@ -39,6 +51,8 @@ export function validateBotOrder(order) {
 
 export function buildBotOrder(order, now = new Date().toISOString()) {
   const c = order.customer;
+  const phone = contactPhone(order);
+  const waId = onlyDigits(order.waId || c.whatsapp).slice(0, 20);
   const PRODUCT_TYPES = ['popsicle', 'base', 'liter', 'pack'];
   const items = order.items.map(item => {
     // the bot sends which menu product it was, so reports and pack stats count it like a web sale
@@ -61,12 +75,13 @@ export function buildBotOrder(order, now = new Date().toISOString()) {
     id: order.id,
     revision: 1,
     source: 'whatsapp',
-    contactKey: String(c.phone || '').replace(/\D/g, '').slice(-9) || null,
-    waId: text(order.waId, 20).replace(/\D/g, ''),
+    contactKey: onlyDigits(phone).slice(-9) || null,
+    waId,
     botId: Number(order.botId) || null,
     customer: {
       name: text(c.name, 80),
-      phone: text(c.phone, 40),
+      phone,
+      ...(waId ? { whatsapp: waId } : {}),
       orderType: c.orderType,
       address: c.orderType === 'Delivery' ? text(c.address, 200) : '',
       reference: text(c.reference, 200),
