@@ -19,7 +19,7 @@ function templateBody(body) {
 
 export function botRequest(op, params, body) {
   const wa = String(params.get('wa') || '');
-  const needsChat = ['chat', 'send', 'mode', 'attended', 'suggest', 'sendTemplate'].includes(op);
+  const needsChat = ['chat', 'send', 'mode', 'attended', 'suggest', 'sendTemplate', 'delete', 'block', 'unread', 'note', 'clearOrder', 'unpause'].includes(op);
   if (needsChat && !WA_RE.test(wa)) return null;
   switch (op) {
     case 'state': return { method: 'GET', path: '/api/estado' };
@@ -43,6 +43,13 @@ export function botRequest(op, params, body) {
       const template = templateBody(body);
       return template ? { method: 'POST', path: `/api/chats/${wa}/plantilla`, body: template, timeout: 40000 } : null;
     }
+    // Chat tools: delete (administrator only), block, unread, internal note, empty the cart, lift the anti-spam pause.
+    case 'delete': return { method: 'DELETE', path: `/api/chats/${wa}`, adminOnly: true };
+    case 'block': return { method: 'POST', path: `/api/chats/${wa}/bloquear`, body: { valor: body?.valor === true } };
+    case 'unread': return { method: 'POST', path: `/api/chats/${wa}/no-leido` };
+    case 'note': return { method: 'POST', path: `/api/chats/${wa}/nota`, body: { nota: String(body?.nota || '').slice(0, 500) } };
+    case 'clearOrder': return { method: 'POST', path: `/api/chats/${wa}/vaciar-pedido` };
+    case 'unpause': return { method: 'POST', path: `/api/chats/${wa}/quitar-pausa` };
     case 'mode': return ['bot', 'humano'].includes(body?.modo) ? { method: 'POST', path: `/api/chats/${wa}/modo`, body: { modo: body.modo } } : null;
     case 'attended': return { method: 'POST', path: `/api/chats/${wa}/atendido` };
     case 'suggest': return { method: 'POST', path: `/api/chats/${wa}/ia?tipo=respuesta`, timeout: 70000 };
@@ -71,11 +78,13 @@ async function handle(context, body) {
   if (tooManyRequests(request, 'bot-chats', 240, 60000)) return fail(429, 'limit', 'Demasiadas consultas seguidas. Espera un momento.');
   const { user, error } = await getAuthenticatedUser(request, env);
   if (!user) return fail(401, 'auth', error || 'Inicia sesión.');
-  if (!CHAT_ROLES.includes(orderStaffRole(user))) return fail(403, 'auth', 'Tu rol no tiene acceso a los chats de WhatsApp.');
+  const role = orderStaffRole(user);
+  if (!CHAT_ROLES.includes(role)) return fail(403, 'auth', 'Tu rol no tiene acceso a los chats de WhatsApp.');
   const params = new URL(request.url).searchParams;
   const op = params.get('op');
   const target = botRequest(op, params, body);
   if (!target) return fail(400, 'input', 'Solicitud inválida.');
+  if (target.adminOnly && role !== 'admin') return fail(403, 'auth', 'Solo el administrador puede eliminar chats.');
   const operator = String(user.user_metadata?.name || user.user_metadata?.full_name || user.email || 'Operador').slice(0, 50);
   let response;
   try {
@@ -84,6 +93,7 @@ async function handle(context, body) {
       headers: {
         Authorization: `Bearer ${botSecret(env)}`,
         'X-Operador': encodeURIComponent(operator),          // headers are ASCII-only; the bot decodes it
+        'X-Rol': role,
         ...(target.body ? { 'Content-Type': 'application/json' } : {}),
       },
       body: target.body ? JSON.stringify(target.body) : undefined,

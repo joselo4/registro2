@@ -88,3 +88,11 @@
 .wa-closed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .wa-closed span { flex: 1 1 220px; }
 .wa-fail-reason { display: block; margin-top: 4px; font-size: .78rem; font-weight: 600; color: var(--danger); }
+
+/* Herramientas del chat (Más ▾) */
+.wa-tools { display: grid; gap: 10px; padding: 10px 14px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-primary); }
+.wa-tools-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.wa-tools .wa-btn { min-height: 40px; }
+.wa-danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--border-color)); }
+.wa-note { display: grid; gap: 4px; font-size: .85rem; font-weight: 700; color: var(--text-dark); }
+.wa-note textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 8px 10px; font: inherit; font-weight: 400; background: var(--bg-secondary); color: var(--text-dark); resize: vertical; }

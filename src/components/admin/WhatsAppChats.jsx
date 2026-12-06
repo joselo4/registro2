@@ -155,7 +155,7 @@ function TemplateComposer({ fixedNumber = '', onSent, onCancel }) {
   );
 }
 
-export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrder }) {
+export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrder, isAdmin = false }) {
   const [chats, setChats] = useState([]);
   const [listError, setListError] = useState('');
   const [search, setSearch] = useState('');
@@ -168,6 +168,8 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
   const [notice, setNotice] = useState('');
   const [composing, setComposing] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [noteDraft, setNoteDraft] = useState('');
   const endRef = useRef(null);
   const lastCount = useRef(0);
 
@@ -190,7 +192,8 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
   }, [openId]);
 
   useEffect(() => { const t = setTimeout(loadList, search ? 300 : 0); return () => clearTimeout(t); }, [loadList, search]);
-  useEffect(() => { setChat(null); setDraft(''); setTemplateOpen(false); if (openId) loadChat(openId); }, [openId, loadChat]);
+  useEffect(() => { setChat(null); setDraft(''); setTemplateOpen(false); setToolsOpen(false); if (openId) loadChat(openId); }, [openId, loadChat]);
+  useEffect(() => { if (toolsOpen) setNoteDraft(chat?.nota || ''); }, [toolsOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   useVisiblePolling(loadList, 8000, [loadList]);
   useVisiblePolling(() => loadChat(), 5000, [loadChat]);
   useEffect(() => { if (initialChat) setOpenId(initialChat); }, [initialChat]);
@@ -211,6 +214,17 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
       await botChats(op, { params: { wa: openId }, body });
       setNotice('');
       await Promise.all([loadChat(), loadList()]);
+    } catch (error) { setNotice(error.message); } finally { setBusy(''); }
+  };
+
+  const deleteChat = async () => {
+    if (!window.confirm('¿Eliminar este chat y sus mensajes? Los pedidos y las estadísticas se conservan. No se puede deshacer.')) return;
+    setBusy('delete');
+    try {
+      await botChats('delete', { params: { wa: openId }, body: {} });
+      setOpenId('');
+      setNotice('');
+      await loadList();
     } catch (error) { setNotice(error.message); } finally { setBusy(''); }
   };
 
@@ -309,8 +323,30 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
                   : <button type="button" className="wa-btn" disabled={!!busy} onClick={() => act('mode', 'mode', { modo: 'bot' })}>Devolver al bot</button>}
                 {waitingForReply(chat) && <button type="button" className="wa-btn" disabled={!!busy} onClick={() => act('attended', 'attended', {})}>Atendido</button>}
                 {hasPhone(openId) && <a className="wa-btn" href={`tel:+${openId}`}>Llamar</a>}
+                <button type="button" className="wa-btn" aria-expanded={toolsOpen} aria-controls="wa-tools" onClick={() => setToolsOpen(v => !v)}>Más ▾</button>
               </div>
             </header>
+            {toolsOpen && chat && (
+              <div id="wa-tools" className="wa-tools">
+                <div className="wa-tools-row">
+                  <button type="button" className="wa-btn" disabled={!!busy} onClick={async () => { await act('unread', 'unread', {}); setToolsOpen(false); setOpenId(''); }}>Marcar no leído</button>
+                  {chat.pedido_en_curso && <button type="button" className="wa-btn" disabled={!!busy} onClick={() => act('clearOrder', 'clearOrder', {})}>Vaciar pedido en curso</button>}
+                  {chat.silencio_hasta > 0 && <button type="button" className="wa-btn" disabled={!!busy} onClick={() => act('unpause', 'unpause', {})}>Quitar pausa</button>}
+                  <button type="button" className="wa-btn" disabled={!!busy} onClick={() => {
+                    if (chat.bloqueado || window.confirm('¿Bloquear este número? El bot no le responderá ni te avisará; sus mensajes se guardan.')) act('block', 'block', { valor: !chat.bloqueado });
+                  }}>{chat.bloqueado ? 'Desbloquear' : 'Bloquear'}</button>
+                  {isAdmin && <button type="button" className="wa-btn wa-danger" disabled={!!busy} onClick={deleteChat}>Eliminar chat</button>}
+                </div>
+                <label className="wa-note">Nota interna (solo la ve el equipo)
+                  <textarea rows={2} maxLength={500} value={noteDraft} onChange={e => setNoteDraft(e.target.value)} placeholder="Ej. prefiere pagar con Yape, vive en el 3er piso" />
+                </label>
+                <div className="wa-compose-actions">
+                  <button type="button" className="wa-btn" disabled={!!busy || noteDraft === (chat.nota || '')} onClick={() => act('note', 'note', { nota: noteDraft })}>Guardar nota</button>
+                </div>
+              </div>
+            )}
+            {chat?.nota && !toolsOpen && <p className="wa-status">📝 {chat.nota}</p>}
+            {chat?.bloqueado && <p className="wa-status wait">Número bloqueado: el bot no le responde.</p>}
             {chat?.modo === 'humano' && (
               <p className={`wa-status${waitingForReply(chat) ? ' wait' : ''}`}>
                 {waitingForReply(chat) ? `Te espera: ${chat.motivo}. El bot no responde en este chat.` : 'Lo atiende el equipo: el bot no responde en este chat.'}

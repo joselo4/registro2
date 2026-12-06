@@ -290,3 +290,14 @@ test('clientes sin número visible (BSUID): el pedido usa el celular que dio y e
   assert.match(validateBotOrder(botOrder({ waId: bsuid, customer: { ...botOrder().customer, phone: '' } })), /teléfono/);
   assert.equal(botRequest('chat', new URLSearchParams({ wa: bsuid }), null).path.startsWith(`/api/chats/${bsuid}`), true);
 });
+
+test('herramientas del chat: eliminar (solo administrador), bloquear, no leído, nota y vaciar pedido', () => {
+  const p = new URLSearchParams({ wa: '51939579127' });
+  assert.deepEqual(botRequest('delete', p, {}), { method: 'DELETE', path: '/api/chats/51939579127', adminOnly: true });
+  assert.deepEqual(botRequest('block', p, { valor: true }).body, { valor: true });
+  assert.deepEqual(botRequest('block', p, { valor: 'sí' }).body, { valor: false });
+  assert.equal(botRequest('unread', p, {}).path, '/api/chats/51939579127/no-leido');
+  assert.equal(botRequest('note', p, { nota: 'x'.repeat(900) }).body.nota.length, 500);
+  assert.equal(botRequest('clearOrder', p, {}).path, '/api/chats/51939579127/vaciar-pedido');
+  assert.equal(botRequest('delete', new URLSearchParams({ wa: '../x' }), {}), null);
+});
