@@ -242,3 +242,20 @@ test('delivery zones price the same in the shop, the server and the bot', () => 
   assert.match(validateCustomerPricing(order('Talavera', 4), config), /envío cambió/);
   assert.match(validateCustomerPricing(order('', 4), config), /zona/);
 });
+
+test('la revisión de respuestas rápidas detecta frases cruzadas', async () => {
+  const { phraseConflicts, probeVerdict, normalizePhrase } = await import('../src/utils/botAdminFormat.js');
+  assert.equal(normalizePhrase('¿Hacen DELIVERY?'), 'hacen delivery');
+  const replies = [
+    { nombre: 'Zonas de delivery', activa: true, frases: ['hacen delivery', 'costo de envio', 'llegan a'] },
+    { nombre: 'Carta', activa: true, frases: ['carta', 'que tienen', 'precios de delivery'] },
+    { nombre: 'Horario', activa: true, frases: ['horario', 'carta'] },
+    { nombre: 'Pausada', activa: false, frases: ['delivery'] },
+  ];
+  const issues = phraseConflicts(replies);
+  assert.ok(issues.some(i => i.kind === 'repetida' && i.reply === 'Horario' && i.other === 'Carta'));
+  assert.ok(!issues.some(i => i.other === 'Pausada'));
+  assert.equal(probeVerdict(replies[0], 'hacen delivery', { encontrada: true, nombre: 'Zonas de delivery' }), null);
+  assert.match(probeVerdict(replies[0], 'llegan a', { encontrada: true, nombre: 'Carta' }).text, /responde «Carta» en vez de «Zonas de delivery»/);
+  assert.equal(probeVerdict(replies[0], 'x', { encontrada: false }).kind, 'ninguna');
+});

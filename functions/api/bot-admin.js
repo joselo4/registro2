@@ -10,8 +10,8 @@ import { CHAT_ROLES } from './bot-chats.js';
 const ROUTES = [
   ['GET', /^\/api\/(estado|inicio|estadisticas|clientes|carrito|carta|ajustes|plantillas|respuestas|pedidos|ia\/disponibles)$/],
   ['POST', /^\/api\/(pedidos\/sincronizar-web|bot\/(encender|apagar)|horario\/rapido|carta\/sincronizar|respuestas|respuestas\/probar|plantillas|simulador|simulador\/reiniciar|whatsapp\/probar|avisos\/probar|ia\/probar|integracion\/probar|primeros-pasos\/[\w-]{1,40}\/ocultar)$/],
-  ['PUT', /^\/api\/(ajustes|carrito|respuestas\/\d{1,9}|plantillas\/\d{1,9})$/],
-  ['DELETE', /^\/api\/(respuestas|plantillas)\/\d{1,9}$/],
+  ['PUT', /^\/api\/(ajustes|carrito|respuestas\/[\w-]{1,40}|plantillas\/\d{1,9})$/],
+  ['DELETE', /^\/api\/(respuestas\/[\w-]{1,40}|plantillas\/\d{1,9})$/],
 ];
 // Cajero runs the shop, not the connection: no WhatsApp/AI/alerts tests, same as in the bot.
 const ADMIN_ONLY = /^\/api\/(whatsapp\/|ia\/|avisos\/|integracion\/)/;

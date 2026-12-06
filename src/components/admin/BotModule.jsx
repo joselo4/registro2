@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../utils/supabaseClient';
 import { apiUrl, currentSession } from '../../utils/apiClient';
-import { botAdmin, fieldOptions, settingsChanges, soles, splitPhrases } from '../../utils/botAdmin';
+import { botAdmin, fieldOptions, normalizePhrase, phraseConflicts, probeVerdict, settingsChanges, soles, splitPhrases } from '../../utils/botAdmin';
 import './whatsapp.css';
 import './botmodule.css';
 
@@ -9,10 +9,10 @@ import './botmodule.css';
 // The bot's own panel stays only for System (updates, password, 2FA) and connection keys.
 const TABS = [
   { id: 'resumen', label: 'Resumen' },
-  { id: 'respuestas', label: 'Respuestas rápidas' },
+  { id: 'respuestas', label: 'Respuestas' },
+  { id: 'probar', label: 'Probar' },
   { id: 'ajustes', label: 'Ajustes' },
   { id: 'numeros', label: 'Números' },
-  { id: 'probar', label: 'Probar el bot' },
 ];
 const CASHIER_LOCKED = new Set(['whatsapp', 'ia', 'avisos', 'integracion', 'web']);
 const READ_ONLY_GROUPS = new Set(['integracion']);
@@ -224,12 +224,45 @@ function Summary({ isAdmin, onOpenChats, setNotice }) {
 
 /* ─────────────────────────── Respuestas rápidas ─────────────────────────── */
 const EMPTY_REPLY = { nombre: '', frases: '', respuesta: '', imagen_carta: false, activa: true };
+const replyPath = id => `/api/respuestas/${encodeURIComponent(id)}`;
+
+// The form opens where the reply is (or at the top for a new one), scrolls into view and
+// puts the cursor in the first field, so «Editar» always shows something on a phone.
+function ReplyForm({ value, busy, onChange, onSave, onCancel, onDelete }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    ref.current?.querySelector('input, textarea')?.focus({ preventScroll: true });
+  }, [value.id]);
+  const isNew = value.id === 'new';
+  return (
+    <form ref={ref} className="bot-card bot-form bot-reply-form" onSubmit={onSave}>
+      <h3>{isNew ? 'Nueva respuesta' : `Editar «${value.nombre || 'respuesta'}»`}</h3>
+      <label htmlFor="reply-name">Nombre</label>
+      <input id="reply-name" className="form-control" value={value.nombre} maxLength={60} onChange={e => onChange({ ...value, nombre: e.target.value })} placeholder="Ej. Zonas de delivery" />
+      <label htmlFor="reply-phrases">Cuando el cliente escriba</label>
+      <textarea id="reply-phrases" className="form-control" rows={4} value={value.frases} onChange={e => onChange({ ...value, frases: e.target.value })} placeholder={'Una frase por línea\nhacen delivery\nzonas de delivery'} />
+      <small className="bot-muted">Escribe frases completas como las escriben tus clientes. Evita palabras sueltas que también aparecen en otras preguntas.</small>
+      <label htmlFor="reply-text">El bot responde</label>
+      <textarea id="reply-text" className="form-control" rows={5} value={value.respuesta} onChange={e => onChange({ ...value, respuesta: e.target.value })} />
+      <label className="bot-check"><input type="checkbox" checked={value.imagen_carta} onChange={e => onChange({ ...value, imagen_carta: e.target.checked })} /> Enviar también la imagen de la carta</label>
+      <label className="bot-check"><input type="checkbox" checked={value.activa} onChange={e => onChange({ ...value, activa: e.target.checked })} /> Activa</label>
+      <div className="bot-actions">
+        <button type="submit" className="wa-btn wa-btn-primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</button>
+        <button type="button" className="wa-btn" onClick={onCancel}>Cancelar</button>
+        {!isNew && <button type="button" className="wa-btn bot-danger bot-push-end" onClick={onDelete}>Borrar</button>}
+      </div>
+    </form>
+  );
+}
 
 function QuickReplies({ setNotice }) {
   const [list, setList] = useState(null);
-  const [editing, setEditing] = useState(null);   // {id?|'new', ...form}
+  const [editing, setEditing] = useState(null);   // {id|'new', ...form}
+  const [query, setQuery] = useState('');
   const [test, setTest] = useState('');
   const [testResult, setTestResult] = useState(null);
+  const [review, setReview] = useState(null);     // {running, done, total, issues}
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -238,6 +271,8 @@ function QuickReplies({ setNotice }) {
   }, []);
   useEffect(() => { load(); }, [load]);
 
+  const bodyOf = (item, over = {}) => ({ nombre: item.nombre, frases: item.frases, respuesta: item.respuesta, imagen_carta: Boolean(item.imagen_carta), activa: item.activa !== false, ...over });
+
   const save = async (event) => {
     event.preventDefault();
     const body = { nombre: editing.nombre.trim(), frases: splitPhrases(editing.frases), respuesta: editing.respuesta.trim(), imagen_carta: editing.imagen_carta, activa: editing.activa };
@@ -245,19 +280,19 @@ function QuickReplies({ setNotice }) {
     setBusy(true);
     try {
       if (editing.id === 'new') await botAdmin('POST', '/api/respuestas', { body });
-      else await botAdmin('PUT', `/api/respuestas/${editing.id}`, { body });
-      setEditing(null); setNotice({ text: 'Respuesta guardada.' }); await load();
+      else await botAdmin('PUT', replyPath(editing.id), { body });
+      setEditing(null); setReview(null); setNotice({ text: 'Respuesta guardada.' }); await load();
     } catch (err) { setNotice({ type: 'error', text: err.message }); } finally { setBusy(false); }
   };
 
   const toggle = async (item) => {
-    try { await botAdmin('PUT', `/api/respuestas/${item.id}`, { body: { nombre: item.nombre, frases: item.frases, respuesta: item.respuesta, imagen_carta: item.imagen_carta, activa: !item.activa } }); await load(); }
+    try { await botAdmin('PUT', replyPath(item.id), { body: bodyOf(item, { activa: !item.activa }) }); setReview(null); await load(); }
     catch (err) { setNotice({ type: 'error', text: err.message }); }
   };
 
   const remove = async (item) => {
     if (!window.confirm(`¿Borrar la respuesta «${item.nombre}»?`)) return;
-    try { await botAdmin('DELETE', `/api/respuestas/${item.id}`); setNotice({ text: 'Respuesta borrada.' }); await load(); }
+    try { await botAdmin('DELETE', replyPath(item.id)); setEditing(null); setReview(null); setNotice({ text: 'Respuesta borrada.' }); await load(); }
     catch (err) { setNotice({ type: 'error', text: err.message }); }
   };
 
@@ -268,57 +303,97 @@ function QuickReplies({ setNotice }) {
     catch (err) { setNotice({ type: 'error', text: err.message }); }
   };
 
+  // Asks the bot what it would answer to every phrase of every active reply, and adds the
+  // conflicts that can be seen in the list itself. Only reads: nothing is sent or changed.
+  const runReview = async () => {
+    const active = (list || []).filter(r => r.activa !== false);
+    const jobs = active.flatMap(reply => (reply.frases || []).map(phrase => ({ reply, phrase })));
+    const issues = phraseConflicts(list);
+    setReview({ running: true, done: 0, total: jobs.length, issues });
+    let done = 0;
+    const found = [];
+    const worker = async () => {
+      while (jobs.length) {
+        const { reply, phrase } = jobs.shift();
+        try {
+          const verdict = probeVerdict(reply, phrase, await botAdmin('POST', '/api/respuestas/probar', { body: { texto: phrase } }));
+          if (verdict) found.push(verdict);
+        } catch { /* one failed probe does not stop the review */ }
+        done += 1;
+        setReview(r => ({ ...r, done }));
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    setReview({ running: false, done, total: done, issues: [...found, ...issues] });
+  };
+
   if (error) return <Setup error={error} />;
   if (!list) return <p className="bot-loading" role="status">Cargando respuestas…</p>;
 
+  const q = normalizePhrase(query);
+  const shown = q ? list.filter(item => normalizePhrase(`${item.nombre} ${(item.frases || []).join(' ')} ${item.respuesta}`).includes(q)) : list;
+  const issuesFor = name => (review?.issues || []).filter(i => i.reply === name);
+  const formProps = { value: editing, busy, onChange: setEditing, onSave: save, onCancel: () => setEditing(null) };
+
   return (
     <div className="bot-replies">
-      <p className="bot-muted">Respuestas fijas para preguntas que se repiten (horario, ubicación, pagos). Se envían al instante y no gastan IA. Puedes usar {'{horario}'}, {'{carrito}'}, {'{negocio}'} y otras variables del bot.</p>
+      <p className="bot-muted">Respuestas fijas para preguntas que se repiten. Se envían al instante y no gastan IA. Variables: {'{horario}'}, {'{carrito}'}, {'{negocio}'}, {'{carta}'}.</p>
+
+      <div className="bot-replies-toolbar">
+        <button type="button" className="wa-btn wa-btn-primary" onClick={() => setEditing({ id: 'new', ...EMPTY_REPLY })}>Nueva respuesta</button>
+        <button type="button" className="wa-btn" disabled={review?.running} onClick={runReview}>
+          {review?.running ? `Revisando ${review.done}/${review.total}…` : 'Revisar respuestas'}
+        </button>
+        <label htmlFor="reply-search" className="sr-only">Buscar respuesta</label>
+        <input id="reply-search" type="search" className="form-control" value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar…" />
+      </div>
+
+      {review && !review.running && (
+        <section className={`bot-card bot-review ${review.issues.length ? 'has-issues' : 'is-clean'}`} role="status">
+          <h3>{review.issues.length ? `${review.issues.length} ${review.issues.length === 1 ? 'problema' : 'problemas'} en las respuestas` : 'Todas las frases responden lo que deben'}</h3>
+          {review.issues.length > 0 && <p className="bot-muted">Corrige la frase en la respuesta marcada. Probamos {review.total} frases con el bot.</p>}
+        </section>
+      )}
+
       <form className="bot-card bot-test" onSubmit={runTest}>
         <label htmlFor="reply-test">Prueba qué respondería</label>
         <div className="bot-inline">
-          <input id="reply-test" className="form-control" value={test} onChange={e => setTest(e.target.value)} placeholder="Ej. ¿a qué hora abren?" />
+          <input id="reply-test" className="form-control" value={test} onChange={e => setTest(e.target.value)} placeholder="Ej. ¿hacen delivery a Talavera?" />
           <button type="submit" className="wa-btn">Probar</button>
         </div>
         {testResult && <p className="bot-test-result" role="status">{testResult.encontrada ? <><b>{testResult.nombre}:</b> {testResult.texto}</> : 'Ninguna respuesta rápida coincide: contestaría la IA.'}</p>}
       </form>
 
-      {editing ? (
-        <form className="bot-card bot-form" onSubmit={save}>
-          <h3>{editing.id === 'new' ? 'Nueva respuesta' : `Editar «${editing.nombre}»`}</h3>
-          <label htmlFor="reply-name">Nombre</label>
-          <input id="reply-name" className="form-control" value={editing.nombre} maxLength={60} onChange={e => setEditing({ ...editing, nombre: e.target.value })} />
-          <label htmlFor="reply-phrases">Cuando el cliente escriba (una frase por línea)</label>
-          <textarea id="reply-phrases" className="form-control" rows={4} value={editing.frases} onChange={e => setEditing({ ...editing, frases: e.target.value })} />
-          <label htmlFor="reply-text">El bot responde</label>
-          <textarea id="reply-text" className="form-control" rows={5} value={editing.respuesta} onChange={e => setEditing({ ...editing, respuesta: e.target.value })} />
-          <label className="bot-check"><input type="checkbox" checked={editing.imagen_carta} onChange={e => setEditing({ ...editing, imagen_carta: e.target.checked })} /> Enviar también la imagen de la carta</label>
-          <label className="bot-check"><input type="checkbox" checked={editing.activa} onChange={e => setEditing({ ...editing, activa: e.target.checked })} /> Activa</label>
-          <div className="bot-actions">
-            <button type="submit" className="wa-btn wa-btn-primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</button>
-            <button type="button" className="wa-btn" onClick={() => setEditing(null)}>Cancelar</button>
-          </div>
-        </form>
-      ) : (
-        <button type="button" className="wa-btn wa-btn-primary" onClick={() => setEditing({ id: 'new', ...EMPTY_REPLY })}>Nueva respuesta</button>
-      )}
+      {editing?.id === 'new' && <ReplyForm {...formProps} />}
 
       <ul className="bot-reply-list">
-        {list.map(item => (
-          <li key={item.id} className={`bot-card ${item.activa ? '' : 'is-off'}`}>
-            <div className="bot-reply-head">
-              <b>{item.nombre}</b>
-              <span className="bot-pill">{item.activa ? 'Activa' : 'Pausada'}</span>
-            </div>
-            <p className="bot-muted">Si escriben: {item.frases.slice(0, 6).join(' · ')}{item.frases.length > 6 ? '…' : ''}</p>
-            <p className="bot-reply-text">{item.respuesta}</p>
-            <div className="bot-actions">
-              <button type="button" className="wa-btn" onClick={() => setEditing({ ...item, frases: item.frases.join('\n') })}>Editar</button>
-              <button type="button" className="wa-btn" onClick={() => toggle(item)}>{item.activa ? 'Pausar' : 'Activar'}</button>
-              <button type="button" className="wa-btn bot-danger" onClick={() => remove(item)}>Borrar</button>
-            </div>
-          </li>
-        ))}
+        {shown.map(item => {
+          if (editing && editing.id === item.id) return <li key={item.id}><ReplyForm {...formProps} onDelete={() => remove(item)} /></li>;
+          const issues = issuesFor(item.nombre);
+          return (
+            <li key={item.id} className={`bot-card bot-reply ${item.activa ? '' : 'is-off'} ${issues.length ? 'has-issues' : ''}`}>
+              <div className="bot-reply-head">
+                <button type="button" className="bot-reply-open" onClick={() => setEditing({ ...item, frases: (item.frases || []).join('\n') })} aria-label={`Editar ${item.nombre}`}>
+                  <b>{item.nombre}</b>
+                  <span className="bot-reply-phrases">{(item.frases || []).slice(0, 4).join(' · ')}{(item.frases || []).length > 4 ? ` · +${item.frases.length - 4}` : ''}</span>
+                  <span className="bot-reply-text">{item.respuesta}</span>
+                </button>
+                <button
+                  type="button" role="switch" aria-checked={Boolean(item.activa)} className={`bot-switch bot-switch-sm ${item.activa ? 'on' : ''}`}
+                  onClick={() => toggle(item)} title={item.activa ? 'Activa: toca para pausar' : 'Pausada: toca para activar'}
+                >
+                  <span className="bot-switch-knob" aria-hidden="true" />
+                  <span className="sr-only">{item.activa ? 'Activa' : 'Pausada'}: {item.nombre}</span>
+                </button>
+              </div>
+              {issues.length > 0 && <ul className="bot-reply-issues">{issues.map((i, n) => <li key={n}>{i.text}</li>)}</ul>}
+              <div className="bot-actions">
+                <button type="button" className="wa-btn" onClick={() => setEditing({ ...item, frases: (item.frases || []).join('\n') })}>Editar</button>
+              </div>
+            </li>
+          );
+        })}
+        {shown.length === 0 && <li className="bot-muted">No hay respuestas que coincidan con «{query}».</li>}
       </ul>
     </div>
   );

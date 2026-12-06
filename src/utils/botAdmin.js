@@ -48,4 +48,4 @@ export function syncBotMenuSoon() {
   }, 35000);                       // the public menu is cached ~30 s at the edge: read it after that
 }
 
-export { soles, fieldOptions, settingsChanges, splitPhrases } from './botAdminFormat.js';
+export { soles, fieldOptions, settingsChanges, splitPhrases, normalizePhrase, phraseConflicts, probeVerdict } from './botAdminFormat.js';

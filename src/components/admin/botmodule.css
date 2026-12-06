@@ -103,3 +103,30 @@
   .bot-savebar .wa-btn { padding: 8px 12px; }
 }
 .bot-groups .bot-groups-more { border-style: dashed; }
+
+/* Respuestas: compact list, tap a reply to edit it right there */
+.bot-replies-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bot-replies-toolbar .form-control { flex: 1 1 180px; }
+.bot-reply { padding: 12px 14px; }
+.bot-reply-head { align-items: flex-start; }
+.bot-reply-open { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; padding: 0; border: 0; background: none; text-align: left; color: var(--text-dark); font: inherit; cursor: pointer; }
+.bot-reply-open b { font-size: 1rem; }
+.bot-reply-phrases { font-size: .82rem; color: var(--text-light); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bot-reply-open .bot-reply-text { margin: 2px 0 0; font-size: .88rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
+.bot-reply .bot-actions { margin-top: 8px; }
+.bot-reply .bot-actions .wa-btn { min-height: 40px; padding: 6px 14px; }
+.bot-switch-sm { width: 50px; height: 30px; border-radius: 15px; }
+.bot-switch-sm .bot-switch-knob { width: 24px; height: 24px; }
+.bot-switch-sm.on .bot-switch-knob { transform: translateX(20px); }
+.bot-reply.has-issues { border-color: color-mix(in srgb, var(--danger) 55%, var(--border-color)); }
+.bot-reply-issues { margin: 8px 0 0; padding: 8px 10px 8px 26px; border-radius: 10px; background: color-mix(in srgb, var(--danger) 8%, var(--bg-secondary)); color: var(--text-dark); font-size: .85rem; display: grid; gap: 4px; }
+.bot-review.has-issues { border-color: color-mix(in srgb, var(--danger) 45%, var(--border-color)); }
+.bot-review.is-clean { border-color: color-mix(in srgb, #1d7347 45%, var(--border-color)); }
+.bot-review h3 { margin: 0; }
+.bot-reply-form { scroll-margin-top: 90px; border-color: var(--text-dark); }
+.bot-push-end { margin-left: auto; }
+@media (max-width: 560px) {
+  /* Phones: the bot's five sections fit in one row */
+  .bot-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; overflow: visible; padding: 3px; border: 1px solid var(--border-color); border-radius: 14px; background: var(--bg-secondary); }
+  .bot-tabs button { min-height: 42px; padding: 0 2px; border: 0; border-radius: 11px; background: transparent; font-size: .74rem; }
+}
