@@ -132,6 +132,7 @@ export function customerProfile(orders, phone) {
       total: money(last.grandTotal || 0),
       items: (last.items || []).slice(0, 8).map(item => `${Number(item.quantity) || 1} ${text(item.name, 60)}`),
       address: withAddress ? text(withAddress.customer.address, 200) : '',
+      zone: withAddress ? text(withAddress.customer.zone, 80) : '',
     },
   };
 }
