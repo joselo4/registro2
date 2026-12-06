@@ -119,3 +119,13 @@ test('the panel detects a newer web deploy', async () => {
   assert.equal(await newerWebBuild(fetcher, { id: '0.0.0-new' }), null);
   assert.equal(await newerWebBuild(fetcher, { id: 'dev' }), null);
 });
+
+test('the bot panel pass is signed with BOT_SECRET and readable by the bot', async () => {
+  const { signPass } = await import('../functions/api/bot-panel.js');
+  const pass = await signPass(SECRET, { u: 'Ana', r: 'cajero', exp: 123, n: 'x' });
+  const [body, signature] = pass.split('.');
+  const payload = JSON.parse(Buffer.from(body, 'base64url').toString());
+  assert.deepEqual(payload, { u: 'Ana', r: 'cajero', exp: 123, n: 'x' });
+  const { createHmac } = await import('node:crypto');
+  assert.equal(signature, createHmac('sha256', SECRET).update(body).digest('base64url'));
+});

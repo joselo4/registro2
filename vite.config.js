@@ -15,6 +15,7 @@ import { onRequestGet as handleCatalogGet } from './functions/api/catalog.js'
 import { onRequestPost as handleCouponPost } from './functions/api/coupon.js'
 import { onRequestGet as handleBotGet, onRequestPost as handleBotPost } from './functions/api/bot.js'
 import { onRequestGet as handleBotChatsGet, onRequestPost as handleBotChatsPost } from './functions/api/bot-chats.js'
+import { onRequestPost as handleBotPanelPost } from './functions/api/bot-panel.js'
 import { onRequestGet as handleAppReleaseGet, onRequestPost as handleAppReleasePost } from './functions/api/app-release.js'
 
 const apiRoutes = {
@@ -32,6 +33,7 @@ const apiRoutes = {
   '/api/coupon': { POST: handleCouponPost },
   '/api/bot': { GET: handleBotGet, POST: handleBotPost },
   '/api/bot-chats': { GET: handleBotChatsGet, POST: handleBotChatsPost },
+  '/api/bot-panel': { POST: handleBotPanelPost },
   '/api/app-release': { GET: handleAppReleaseGet, POST: handleAppReleasePost },
 }
 

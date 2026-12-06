@@ -22,6 +22,7 @@ const moduleLoaders = {
   kds: () => import('./admin/KitchenDisplaySystem'),
   locations: () => import('./CartLocationsView'),
   whatsapp: () => import('./admin/WhatsAppChats'),
+  botpanel: () => import('./admin/BotPanelModule'),
   releases: () => import('./admin/AppReleaseManager'),
 };
 const preloadedModules = new Map();
@@ -51,6 +52,7 @@ const DriverDeliveryPanel = lazyModule('driver_panel');
 const KitchenDisplaySystem = lazyModule('kds');
 const CartLocationsView = lazyModule('locations');
 const WhatsAppChats = lazyModule('whatsapp');
+const BotPanelModule = lazyModule('botpanel');
 const AppReleaseManager = lazyModule('releases');
 import './admin/AdminGrowth.css';
 import { readRememberedOperator } from '../utils/rememberedOperator';
@@ -514,7 +516,7 @@ export default function AdminPanel({
 
     const role = normalizeText(currentUser.role);
     if (role.includes('vendedor')) return ['orders', 'crm', 'ordertaker', 'inventory', 'surveys', 'table_orders', 'locations'].includes(tabId);
-    if (role.includes('cajero')) return ['orders', 'crm', 'ordertaker', 'finance', 'whatsapp'].includes(tabId);
+    if (role.includes('cajero')) return ['orders', 'crm', 'ordertaker', 'finance', 'whatsapp', 'botpanel'].includes(tabId);
     if (role.includes('cocina')) return ['orders', 'kds'].includes(tabId);
     if (role.includes('repartidor') || role.includes('delivery')) return ['driver_panel', 'orders', 'locations'].includes(tabId);
     if (role.includes('mozo') || role.includes('salon')) return ['table_orders', 'ordertaker'].includes(tabId);
@@ -919,6 +921,11 @@ export default function AdminPanel({
               <Icon name="chat" />Chats WhatsApp{waWaiting > 0 && <span className="sidebar-alert" aria-label={`${waWaiting} clientes esperan respuesta`}>{waWaiting}</span>}
             </button>
           )}
+          {isTabAllowed('botpanel') && (
+            <button aria-current={navTab === 'botpanel' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'botpanel' ? 'active' : ''}`} onClick={() => switchTab('botpanel')}>
+              <Icon name="sparkle" />Bot WhatsApp
+            </button>
+          )}
           {isTabAllowed('driver_panel') && (
             <button aria-current={navTab === 'driver_panel' ? 'page' : undefined} className={`sidebar-btn ${navTab === 'driver_panel' ? 'active' : ''}`} onClick={() => switchTab('driver_panel')}>
               <Icon name="scooter" />Mis Repartos ({orders.filter(o => {
@@ -1045,6 +1052,7 @@ export default function AdminPanel({
         )}
           <UpdateBanner />
           <Suspense fallback={<div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-light)' }}>Cargando módulo...</div>}>
+        {activeTab === 'botpanel' && isTabAllowed('botpanel') && <BotPanelModule />}
         {activeTab === 'whatsapp' && isTabAllowed('whatsapp') && (
           <WhatsAppChats initialChat={waChat} onAttention={setWaWaiting} onOpenOrder={() => switchTab('orders')} />
         )}

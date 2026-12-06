@@ -13,6 +13,7 @@ import { onRequestGet as catalogGet } from '../functions/api/catalog.js';
 import { onRequestPost as couponPost } from '../functions/api/coupon.js';
 import { onRequestGet as botGet, onRequestPost as botPost } from '../functions/api/bot.js';
 import { onRequestGet as botChatsGet, onRequestPost as botChatsPost } from '../functions/api/bot-chats.js';
+import { onRequestPost as botPanelPost } from '../functions/api/bot-panel.js';
 import { onRequestGet as appReleaseGet, onRequestPost as appReleasePost } from '../functions/api/app-release.js';
 import { json } from '../functions/api/_security.js';
 
@@ -31,6 +32,7 @@ const routes = {
   '/api/coupon': { POST: couponPost },
   '/api/bot': { GET: botGet, POST: botPost },
   '/api/bot-chats': { GET: botChatsGet, POST: botChatsPost },
+  '/api/bot-panel': { POST: botPanelPost },
   '/api/app-release': { GET: appReleaseGet, POST: appReleasePost },
 };
 
