@@ -8,9 +8,17 @@ export const CHAT_ROLES = ['admin', 'cajero'];
 const WA_RE = /^\d{6,20}$/;
 const MEDIA_RE = /^[\w.-]{1,200}$/;
 
+const TEMPLATE_RE = /^[a-z0-9_]{1,512}$/;
+function templateBody(body) {
+  const plantilla = String(body?.plantilla || '').trim();
+  if (!TEMPLATE_RE.test(plantilla)) return null;
+  const parametros = (Array.isArray(body?.parametros) ? body.parametros : []).slice(0, 10).map(p => String(p ?? '').trim().slice(0, 200));
+  return { plantilla, parametros };
+}
+
 export function botRequest(op, params, body) {
   const wa = String(params.get('wa') || '');
-  const needsChat = ['chat', 'send', 'mode', 'attended', 'suggest'].includes(op);
+  const needsChat = ['chat', 'send', 'mode', 'attended', 'suggest', 'sendTemplate'].includes(op);
   if (needsChat && !WA_RE.test(wa)) return null;
   switch (op) {
     case 'state': return { method: 'GET', path: '/api/estado' };
@@ -21,6 +29,18 @@ export function botRequest(op, params, body) {
       const texto = String(body?.texto || '').trim().slice(0, 4000);
       if (!texto) return null;
       return { method: 'POST', path: `/api/chats/${wa}/enviar`, body: { texto, id_envio: String(body?.id_envio || '').slice(0, 64) } };
+    }
+    // Meta templates: the only way to write to a number that did not write in the last 24 h (or never).
+    case 'waTemplates': return { method: 'GET', path: `/api/wa/plantillas${params.get('refresh') === '1' ? '?actualizar=true' : ''}` };
+    case 'newChat': {
+      const template = templateBody(body);
+      const numero = String(body?.numero || '').replace(/[^\d+ ]/g, '').trim().slice(0, 24);
+      if (!template || !numero) return null;
+      return { method: 'POST', path: '/api/chats/nuevo', body: { ...template, numero, atiende: body?.atiende === 'bot' ? 'bot' : 'humano' } };
+    }
+    case 'sendTemplate': {
+      const template = templateBody(body);
+      return template ? { method: 'POST', path: `/api/chats/${wa}/plantilla`, body: template } : null;
     }
     case 'mode': return ['bot', 'humano'].includes(body?.modo) ? { method: 'POST', path: `/api/chats/${wa}/modo`, body: { modo: body.modo } } : null;
     case 'attended': return { method: 'POST', path: `/api/chats/${wa}/atendido` };

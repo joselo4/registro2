@@ -71,3 +71,19 @@
 .bot-module-error p { margin: 6px 0; color: var(--text-light); }
 .bot-module-error ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
 
+
+/* Nuevo chat y plantillas de Meta */
+.wa-list-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wa-new { min-height: 40px; padding: 6px 14px; font-weight: 700; }
+.wa-new-chat { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
+.wa-template { display: grid; gap: 10px; padding: 12px 14px 14px; border-top: 1px solid var(--border-color); }
+.wa-new-chat .wa-template { border-top: 0; }
+.wa-template label { display: grid; gap: 4px; font-size: .85rem; font-weight: 700; color: var(--text-dark); }
+.wa-template input, .wa-template select { min-height: 44px; box-sizing: border-box; width: 100%; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 8px 12px; font: inherit; font-weight: 400; background: var(--bg-primary); color: var(--text-dark); }
+.wa-template-note { margin: 0; font-size: .85rem; color: var(--text-light); }
+.wa-template-preview { margin: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, #1d7347 12%, var(--bg-secondary)); white-space: pre-wrap; font-size: .9rem; }
+.wa-link { border: 0; background: none; padding: 0; color: var(--primary-color); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.wa-new-chat { flex: 1 1 auto; }
+.wa-chat > .wa-template { max-height: 62%; overflow-y: auto; }
+.wa-closed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.wa-closed span { flex: 1 1 220px; }

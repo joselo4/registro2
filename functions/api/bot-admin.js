@@ -8,7 +8,7 @@ import { CHAT_ROLES } from './bot-chats.js';
 // them again (it keeps System, its password, number registration and the link key to itself).
 // The operator's role travels as X-Rol so the bot applies the same Cajero limits as here.
 const ROUTES = [
-  ['GET', /^\/api\/(estado|inicio|estadisticas|clientes|carrito|carta|ajustes|plantillas|respuestas|pedidos|ia\/disponibles)$/],
+  ['GET', /^\/api\/(estado|inicio|estadisticas|clientes|carrito|carta|ajustes|plantillas|respuestas|pedidos|ia\/disponibles|wa\/plantillas)$/],
   ['POST', /^\/api\/(pedidos\/sincronizar-web|bot\/(encender|apagar)|horario\/rapido|carta\/sincronizar|respuestas|respuestas\/probar|plantillas|simulador|simulador\/reiniciar|whatsapp\/probar|avisos\/probar|ia\/probar|integracion\/probar|primeros-pasos\/[\w-]{1,40}\/ocultar)$/],
   ['PUT', /^\/api\/(ajustes|carrito|respuestas\/[\w-]{1,40}|plantillas\/\d{1,9})$/],
   ['DELETE', /^\/api\/(respuestas\/[\w-]{1,40}|plantillas\/\d{1,9})$/],

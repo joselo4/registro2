@@ -259,3 +259,15 @@ test('la revisión de respuestas rápidas detecta frases cruzadas', async () => 
   assert.match(probeVerdict(replies[0], 'llegan a', { encontrada: true, nombre: 'Carta' }).text, /responde «Carta» en vez de «Zonas de delivery»/);
   assert.equal(probeVerdict(replies[0], 'x', { encontrada: false }).kind, 'ninguna');
 });
+
+test('el panel puede escribir con plantillas a números nuevos y a chats con la ventana cerrada', () => {
+  const p = (o) => new URLSearchParams(o);
+  assert.equal(botRequest('waTemplates', p({}), null).path, '/api/wa/plantillas');
+  assert.equal(botRequest('waTemplates', p({ refresh: '1' }), null).path, '/api/wa/plantillas?actualizar=true');
+  const nuevo = botRequest('newChat', p({}), { numero: '987 654 321', plantilla: 'retomar_pedido', parametros: ['Ana', 'litro'], atiende: 'bot' });
+  assert.deepEqual(nuevo, { method: 'POST', path: '/api/chats/nuevo', body: { plantilla: 'retomar_pedido', parametros: ['Ana', 'litro'], numero: '987 654 321', atiende: 'bot' } });
+  assert.equal(botRequest('newChat', p({}), { numero: '987654321', plantilla: 'Mal Nombre!' }), null);
+  assert.equal(botRequest('newChat', p({}), { plantilla: 'retomar_pedido' }), null);
+  assert.equal(botRequest('sendTemplate', p({ wa: '51987654321' }), { plantilla: 'retomar_pedido', parametros: [] }).path, '/api/chats/51987654321/plantilla');
+  assert.equal(botRequest('sendTemplate', p({ wa: 'x' }), { plantilla: 'retomar_pedido' }), null);
+});

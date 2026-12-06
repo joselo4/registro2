@@ -19,7 +19,8 @@ const READ_ONLY_GROUPS = new Set(['integracion']);
 // What an owner changes week to week; everything else stays under «Todos los ajustes».
 const ESSENTIALS = ['marca', 'asistente_nombre', 'nombre_dueno', 'tono', 'trato', 'emojis', 'mensaje_bienvenida', 'sobre_negocio',
   'promociones', 'aceptar_fuera_horario', 'ultimo_pedido_min', 'nota_horario', 'vender_mas', 'recordar_clientes', 'invitar_web',
-  'seguimiento_activo', 'modo_ahorro', 'palabras_derivar', 'mensaje_pausa'];
+  'recordatorio_min', 'seguimiento_activo', 'seguimiento_a', 'seguimiento_horas', 'seguimiento_plantilla', 'modo_ahorro',
+  'palabras_derivar', 'mensaje_pausa'];
 const RANGES = [['hoy', 'Hoy'], ['7d', '7 días'], ['mes', 'Este mes'], ['mes_pasado', 'Mes pasado']];
 
 function Notice({ notice, onClose }) {
@@ -408,10 +409,14 @@ function Settings({ isAdmin, setNotice }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
+  const [waTemplates, setWaTemplates] = useState(null);   // approved Meta templates for late follow-ups
   const load = useCallback(async () => {
     try { setGroups(await botAdmin('GET', '/api/ajustes')); setDraft({}); setError(null); } catch (err) { setError(err); }
   }, []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    botAdmin('GET', '/api/wa/plantillas').then(list => setWaTemplates((list || []).filter(t => t.enviable))).catch(() => setWaTemplates([]));
+  }, []);
 
   const visible = useMemo(() => Object.entries(groups || {}).filter(([id]) => isAdmin || !CASHIER_LOCKED.has(id)), [groups, isAdmin]);
   const changes = useMemo(() => settingsChanges(groups, draft), [groups, draft]);
@@ -470,6 +475,12 @@ function Settings({ isAdmin, setNotice }) {
                   <label htmlFor={id}>{field.etiqueta}</label>
                   {field.secreto ? (
                     <p id={id} className="bot-secret">{field.configurado ? 'Configurada' : 'Sin configurar'} · se cambia en el panel del bot</p>
+                  ) : field.nombre === 'seguimiento_plantilla' && waTemplates?.length ? (
+                    <select id={id} className="form-control" disabled={disabled} value={String(valueOf(field) ?? '')} onChange={e => set(field.nombre, e.target.value)}>
+                      <option value="">Ninguna (no escribir pasadas las 21 h)</option>
+                      {waTemplates.map(t => <option key={t.nombre} value={t.nombre}>{t.nombre.replace(/_/g, ' ')} · {t.variables} dato(s)</option>)}
+                      {valueOf(field) && !waTemplates.some(t => t.nombre === valueOf(field)) && <option value={valueOf(field)}>{valueOf(field)} (no aprobada)</option>}
+                    </select>
                   ) : options.length ? (
                     <select id={id} className="form-control" disabled={disabled} value={String(valueOf(field) ?? '')} onChange={e => set(field.nombre, e.target.value)}>
                       {options.map(o => <option key={o} value={o}>{o === 'true' ? 'sí' : o === 'false' ? 'no' : o}</option>)}

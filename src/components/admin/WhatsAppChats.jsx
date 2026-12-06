@@ -58,6 +58,100 @@ function Bubble({ message }) {
   );
 }
 
+// Writing first (a new number, or a chat whose 24 h window closed) needs a template approved by Meta.
+const fillTemplate = (text, values) => String(text || '').replace(/\{\{(\d+)\}\}/g, (m, n) => values[Number(n) - 1]?.trim() || m);
+
+function TemplateComposer({ fixedNumber = '', onSent, onCancel }) {
+  const [templates, setTemplates] = useState(null);
+  const [error, setError] = useState('');
+  const [number, setNumber] = useState('');
+  const [name, setName] = useState('');
+  const [values, setValues] = useState([]);
+  const [handler, setHandler] = useState('humano');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async (refresh = false) => {
+    try {
+      const data = await botChats('waTemplates', { params: refresh ? { refresh: '1' } : {} });
+      const usable = (Array.isArray(data) ? data : []).filter(t => t.enviable);
+      setTemplates(usable);
+      setError('');
+      setName(current => current || usable[0]?.nombre || '');
+    } catch (err) { setError(err.message); setTemplates([]); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const template = (templates || []).find(t => t.nombre === name);
+  useEffect(() => { setValues(Array.from({ length: template?.variables || 0 }, () => '')); }, [template?.nombre, template?.variables]);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!template || busy) return;
+    if (!fixedNumber && String(number).replace(/\D/g, '').length < 9) { setError('Escribe el número: 9 dígitos del celular o con código de país.'); return; }
+    if (values.some(v => !v.trim())) { setError('Completa todos los datos del mensaje.'); return; }
+    setBusy(true);
+    try {
+      const body = { plantilla: template.nombre, parametros: values };
+      const data = fixedNumber
+        ? await botChats('sendTemplate', { params: { wa: fixedNumber }, body })
+        : await botChats('newChat', { body: { ...body, numero: number, atiende: handler } });
+      setError('');
+      onSent?.(fixedNumber || data?.wa_id);
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
+  };
+
+  return (
+    <form className="wa-template" onSubmit={submit}>
+      <p className="wa-template-note">
+        {fixedNumber
+          ? 'Pasaron más de 24 h desde su último mensaje: WhatsApp solo deja escribirle con una plantilla aprobada por Meta.'
+          : 'Para escribir primero a un número, WhatsApp exige una plantilla aprobada por Meta.'}
+        {' '}Cada plantilla enviada tiene costo en Meta. Cuando el cliente responda, el chat sigue normal.
+      </p>
+      {!fixedNumber && (
+        <label>Número
+          <input type="tel" inputMode="tel" autoComplete="off" value={number} onChange={e => setNumber(e.target.value)} placeholder="987 654 321" />
+        </label>
+      )}
+      {templates === null && <p className="wa-template-note">Cargando plantillas…</p>}
+      {templates?.length === 0 && !error && (
+        <p className="wa-template-note">
+          No tienes plantillas aprobadas. Créalas en Meta → WhatsApp Manager → Plantillas de mensajes (tipo Marketing o Utilidad, solo texto).
+          Suelen aprobarse en minutos. <button type="button" className="wa-link" onClick={() => load(true)}>Volver a buscar</button>
+        </p>
+      )}
+      {templates?.length > 0 && (
+        <>
+          <label>Plantilla
+            <select value={name} onChange={e => setName(e.target.value)}>
+              {templates.map(t => <option key={t.nombre} value={t.nombre}>{t.nombre.replace(/_/g, ' ')}</option>)}
+            </select>
+          </label>
+          {values.map((value, i) => (
+            <label key={i}>Dato {i + 1}
+              <input value={value} maxLength={200} onChange={e => setValues(v => v.map((x, j) => (j === i ? e.target.value : x)))} placeholder={i === 0 ? 'Ej. nombre del cliente' : ''} />
+            </label>
+          ))}
+          {template && <p className="wa-template-preview">{template.encabezado ? <b>{template.encabezado}<br /></b> : null}{fillTemplate(template.texto, values)}</p>}
+          {!fixedNumber && (
+            <label>Cuando responda
+              <select value={handler} onChange={e => setHandler(e.target.value)}>
+                <option value="humano">Lo atiendo yo</option>
+                <option value="bot">Lo atiende el bot</option>
+              </select>
+            </label>
+          )}
+        </>
+      )}
+      {error && <p className="wa-error" role="alert">{error}</p>}
+      <div className="wa-compose-actions">
+        {onCancel && <button type="button" className="wa-btn" onClick={onCancel}>Cancelar</button>}
+        <button type="submit" className="wa-send" disabled={!template || busy}>{busy ? 'Enviando…' : 'Enviar plantilla'}</button>
+      </div>
+    </form>
+  );
+}
+
 export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrder }) {
   const [chats, setChats] = useState([]);
   const [listError, setListError] = useState('');
@@ -69,6 +163,8 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState('');
+  const [composing, setComposing] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
   const endRef = useRef(null);
   const lastCount = useRef(0);
 
@@ -91,7 +187,7 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
   }, [openId]);
 
   useEffect(() => { const t = setTimeout(loadList, search ? 300 : 0); return () => clearTimeout(t); }, [loadList, search]);
-  useEffect(() => { setChat(null); setDraft(''); if (openId) loadChat(openId); }, [openId, loadChat]);
+  useEffect(() => { setChat(null); setDraft(''); setTemplateOpen(false); if (openId) loadChat(openId); }, [openId, loadChat]);
   useVisiblePolling(loadList, 8000, [loadList]);
   useVisiblePolling(() => loadChat(), 5000, [loadChat]);
   useEffect(() => { if (initialChat) setOpenId(initialChat); }, [initialChat]);
@@ -140,10 +236,13 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
   const windowClosed = chat && !chat.ventana_abierta;
 
   return (
-    <section className={`wa-panel${openId ? ' wa-has-chat' : ''}`} aria-label="Chats de WhatsApp">
+    <section className={`wa-panel${openId || composing ? ' wa-has-chat' : ''}`} aria-label="Chats de WhatsApp">
       <aside className="wa-list">
         <header className="wa-list-head">
-          <h2><Icon name="chat" /> WhatsApp {waiting > 0 && <span className="wa-count" aria-label={`${waiting} esperan respuesta`}>{waiting}</span>}</h2>
+          <div className="wa-list-title">
+            <h2><Icon name="chat" /> WhatsApp {waiting > 0 && <span className="wa-count" aria-label={`${waiting} esperan respuesta`}>{waiting}</span>}</h2>
+            <button type="button" className="wa-btn wa-new" onClick={() => { setComposing(true); setOpenId(''); }}>Nuevo chat</button>
+          </div>
           <label className="wa-search">
             <Icon name="search" size={16} />
             <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar nombre, número o texto" aria-label="Buscar chats" />
@@ -160,7 +259,7 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
         <ul className="wa-items">
           {visible.map(c => (
             <li key={c.wa_id}>
-              <button type="button" className={`wa-item${c.wa_id === openId ? ' active' : ''}`} onClick={() => setOpenId(c.wa_id)}>
+              <button type="button" className={`wa-item${c.wa_id === openId ? ' active' : ''}`} onClick={() => { setComposing(false); setOpenId(c.wa_id); }}>
                 <span className="wa-avatar" aria-hidden="true">{(c.nombre || '?').trim().charAt(0).toUpperCase() || '?'}</span>
                 <span className="wa-item-body">
                   <span className="wa-item-top">
@@ -183,7 +282,16 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
       </aside>
 
       <div className="wa-chat">
-        {!openId && <div className="wa-placeholder"><Icon name="chat" size={36} /><p>Elige un chat para leerlo y responder.</p></div>}
+        {!openId && composing && (
+          <div className="wa-new-chat">
+            <header className="wa-chat-head">
+              <button type="button" className="wa-back" onClick={() => setComposing(false)} aria-label="Volver a la lista">←</button>
+              <div className="wa-who"><b>Nuevo chat</b><small>Escribir a un número que no te ha escrito</small></div>
+            </header>
+            <TemplateComposer onCancel={() => setComposing(false)} onSent={(wa) => { setComposing(false); loadList(); if (wa) setOpenId(wa); }} />
+          </div>
+        )}
+        {!openId && !composing && <div className="wa-placeholder"><Icon name="chat" size={36} /><p>Elige un chat para leerlo y responder, o toca «Nuevo chat» para escribir a un número.</p></div>}
         {openId && (
           <>
             <header className="wa-chat-head">
@@ -221,7 +329,14 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
             )}
             {notice && <p className="wa-error" role="alert">{notice}</p>}
             {windowClosed
-              ? <p className="wa-closed">Pasaron más de 24 h desde su último mensaje: WhatsApp solo permite escribirle cuando él vuelva a escribir. Puedes llamarlo.</p>
+              ? (templateOpen
+                ? <TemplateComposer fixedNumber={openId} onCancel={() => setTemplateOpen(false)} onSent={() => { setTemplateOpen(false); loadChat(); loadList(); }} />
+                : (
+                  <div className="wa-closed">
+                    <span>Pasaron más de 24 h desde su último mensaje: solo puedes escribirle con una plantilla aprobada por Meta, o llamarlo.</span>
+                    <button type="button" className="wa-btn" onClick={() => setTemplateOpen(true)}>Escribir con plantilla</button>
+                  </div>
+                ))
               : (
                 <form className="wa-compose" onSubmit={send}>
                   <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={2} placeholder="Escribe tu respuesta…" aria-label="Mensaje para el cliente"
