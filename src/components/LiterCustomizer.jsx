@@ -7,6 +7,7 @@ import { SauceDrizzle, ToppingScatter } from './ToppingArt';
 import './customizer.css';
 
 const MAX_TOPPINGS = 3;
+const isFruity = flavor => /fresa|mango|maracu|lim[oó]n|frut|coco|pi[ñn]a|aguaymanto/.test(`${flavor.name} ${flavor.id}`.toLowerCase());
 
 // A family tub that fills with one stripe per chosen flavour.
 function LiterTub({ flavors = [], toppings = [], syrup = null }) {
@@ -72,10 +73,34 @@ export default function LiterCustomizer({ flavors, toppings = [], literConfig, o
     : []);
   const [selectedSyrup, setSelectedSyrup] = useState(() => (isEditing && syrups.find(option => option.id === editingItem.syrup?.id)) || null);
   const [step, setStep] = useState(0);
+  const [query, setQuery] = useState('');
+  const [family, setFamily] = useState('Todos');
   const [notice, setNotice] = useState('');
   const [pulse, setPulse] = useState(0);
   const [isAdding, setIsAdding] = useState(false);
   const panelRef = useRef(null);
+
+  const search = query.trim().toLocaleLowerCase('es');
+  const visibleFlavors = activeFlavors.filter(f => f.name.toLocaleLowerCase('es').includes(search) && (family === 'Todos' || (family === 'Frutales' ? isFruity(f) : !isFruity(f))));
+  const literPresets = (() => {
+    if (isEditing || !activeFlavors.length) return [];
+    const popularPool = activeFlavors.filter(f => f.isPopular);
+    const house = [...popularPool, ...activeFlavors.filter(f => !popularPool.includes(f))].slice(0, maxFlavors);
+    const creamy = activeFlavors.filter(f => !isFruity(f)).slice(0, maxFlavors);
+    const fruity = activeFlavors.filter(isFruity).slice(0, maxFlavors);
+    const raw = [
+      { id: 'favoritos', title: '⭐ Favoritos de la casa', list: house },
+      creamy.length ? { id: 'cremosos', title: '🍫 Cremosos clásicos', list: creamy } : null,
+      fruity.length ? { id: 'frutales', title: '🍓 Mix frutal', list: fruity } : null,
+    ].filter(Boolean);
+    const seen = new Set();
+    return raw.filter(preset => {
+      const sig = preset.list.map(f => f.id).join(',');
+      if (!sig || seen.has(sig)) return false;
+      seen.add(sig);
+      return true;
+    });
+  })();
 
   const toppingsPrice = selectedToppings.reduce((sum, t) => sum + (parseFloat(t.price) || 0), 0);
   const syrupPrice = selectedSyrup ? (parseFloat(selectedSyrup.price) || 0) : 0;
@@ -150,6 +175,30 @@ export default function LiterCustomizer({ flavors, toppings = [], literConfig, o
         <div><h1>{isEditing ? 'Editando tu litro' : 'Tu litro'}, <em>a tu gusto.</em></h1></div>
       </header>
       {isEditing && <p className="atelier-editing-note" role="status">Cambia sabores o extras y toca <strong>Guardar cambios</strong>. La cantidad en tu pedido se mantiene.</p>}
+      {!isEditing && literPresets.length > 0 && (
+        <div className="atelier-quickstart">
+          <p><strong>¿Sin ideas?</strong> Elige tu litro en 1 toque</p>
+          <div className="atelier-preset-row">
+            {literPresets.map(preset => (
+              <button
+                type="button"
+                key={preset.id}
+                onClick={() => {
+                  setSelectedFlavors(preset.list);
+                  changed(`Elegiste ${preset.title}. Ya puedes añadirlo o ajustar tus sabores.`);
+                  goToStep(0);
+                }}
+              >
+                <span className="atelier-preset-copy">
+                  <strong>{preset.title}</strong>
+                  <small>{preset.list.map(f => f.name).join(' + ')}</small>
+                  <b>{money(basePrice)}</b>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="atelier-layout">
         <aside className="atelier-stage" aria-label="Tu pote de 1 litro">
@@ -181,8 +230,12 @@ export default function LiterCustomizer({ flavors, toppings = [], literConfig, o
           <div className="atelier-panel" role="tabpanel">
             {step === 0 ? <>
               <div className="atelier-panel-heading"><h2>Elige hasta {maxFlavors} sabores</h2><p>Toca para sumar; puedes repetir tu favorito.</p></div>
+              <div className="atelier-flavor-tools">
+                <div className="atelier-families">{['Todos', 'Cremosos', 'Frutales'].map(label => <button type="button" key={label} aria-pressed={family === label} className={family === label ? 'selected' : ''} onClick={() => setFamily(label)}>{label}</button>)}</div>
+                <input type="search" aria-label="Buscar sabores para el litro" placeholder="Buscar sabor…" value={query} onChange={e => setQuery(e.target.value)} />
+              </div>
               <div className="atelier-flavors">
-                {activeFlavors.map(flavor => {
+                {visibleFlavors.map(flavor => {
                   const quantity = selectedFlavors.filter(f => f.id === flavor.id).length;
                   return (
                     <article className={`atelier-flavor ${quantity ? 'selected' : ''}`} key={flavor.id}>
@@ -202,6 +255,7 @@ export default function LiterCustomizer({ flavors, toppings = [], literConfig, o
                 })}
               </div>
               {!activeFlavors.length && <p className="atelier-empty-small">No hay sabores disponibles por el momento.</p>}
+              {activeFlavors.length > 0 && !visibleFlavors.length && <p className="atelier-empty-small">No encontramos ese sabor. Prueba otra búsqueda.</p>}
             </> : <>
               <div className="atelier-panel-heading"><h2>Dale el toque final</h2><p>Opcional: hasta {MAX_TOPPINGS} toppings y una salsa.</p></div>
               {solidToppings.length > 0 && <><h3 className="atelier-extras-heading">Toppings <span>{selectedToppings.length}/{MAX_TOPPINGS}</span></h3>

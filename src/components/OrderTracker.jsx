@@ -10,7 +10,7 @@ import './tracker.css';
 
 
 
-export default function OrderTracker({ orderId, orders, setView, storePhone, onClearActiveOrder, onOrderCorrected }) {
+export default function OrderTracker({ orderId, orders, setView, storePhone, onClearActiveOrder, onOrderCorrected, onRepeatOrder }) {
   const [inputVal, setInputVal] = useState(orderId || '');
   const [activeSearchId, setActiveSearchId] = useState(orderId || '');
   const [searchNonce, setSearchNonce] = useState(0);
@@ -295,6 +295,17 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
       return (
         <span style={{ fontSize: '0.8rem', color: 'var(--text-light)', display: 'block', marginTop: '2px' }}>
           Base: {item.base.name} | Sabores: {scoopsText}
+          {toppingsText && ` | Toppings: ${toppingsText}`}
+          {syrupText && ` | Salsa: ${syrupText}`}
+        </span>
+      );
+    } else if (item.type === 'liter') {
+      const scoopsText = (item.scoops || item.flavors || []).map(s => typeof s === 'string' ? s : s?.name).filter(Boolean).join(', ');
+      const toppingsText = (item.toppings || []).map(t => typeof t === 'string' ? t : t?.name).filter(Boolean).join(', ');
+      const syrupText = item.syrup?.name || '';
+      return (
+        <span style={{ fontSize: '0.8rem', color: 'var(--text-light)', display: 'block', marginTop: '2px' }}>
+          {scoopsText ? `Sabores: ${scoopsText}` : 'Pote familiar 1 L'}
           {toppingsText && ` | Toppings: ${toppingsText}`}
           {syrupText && ` | Salsa: ${syrupText}`}
         </span>
@@ -673,6 +684,11 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
       )}
 
       <div className="tracker-actions">
+        {!currentOrder.limited && currentOrder.items?.length > 0 && typeof onRepeatOrder === 'function' && (
+          <button type="button" className="btn btn-primary" onClick={() => onRepeatOrder(currentOrder.items)}>
+            🍦 Volver a pedir esto
+          </button>
+        )}
         {storePhone && (
         <a
           href={buildWhatsAppHref(storePhone || '', `¡Hola! Quisiera consultar mi pedido #${currentOrder.id} a nombre de ${currentOrder.customer?.name || 'Cliente'} 🍦`)}

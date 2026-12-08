@@ -15,6 +15,7 @@ import { DEFAULT_SMS_TEMPLATES } from './utils/orderMessaging';
 import { createOrder, createOperatorOrder, currentSession, fetchOperatorOrders, updateOrder } from './utils/apiClient';
 import { mergeOrders } from './utils/orderLifecycle';
 import { addCartItem, cartItemKey, checkoutStorage, readCartDraft, subtractOrderedItems } from './utils/checkout';
+import { suggestFreeDeliveryCloser } from './utils/cartSuggestions';
 import { isGoogleMeasurementId, toGa4Event, toMetaPayload } from './utils/commerceAnalytics';
 import { configureWebVitalsMonitoring } from './utils/performanceMonitoring';
 import { readRememberedOperator } from './utils/rememberedOperator';
@@ -1507,6 +1508,10 @@ export default function App() {
 
   // --- Editar un producto del carrito en su armador ---
   const [cartEdit, setCartEdit] = useState(null); // { key, index, item, view }
+  const [customizerSeed, setCustomizerSeed] = useState(null);
+  useEffect(() => {
+    if (customizerSeed && view !== 'customizer') setCustomizerSeed(null);
+  }, [view, customizerSeed]);
   const handleEditCartItem = (index) => {
     const item = cart[index];
     if (!item || !['custom', 'liter'].includes(item.type)) return;
@@ -1759,6 +1764,16 @@ export default function App() {
     ? Math.max(0, Number(freeDeliveryThreshold) || 0)
     : 0;
   const missingForFreeDelivery = Math.max(0, freeDeliveryGoal - cartSubtotal);
+  const floatingCloser = showFloatingCart && freeDeliveryGoal > 0 && missingForFreeDelivery > 0 && effectiveShopOpen
+    ? suggestFreeDeliveryCloser({ flavors, bases, popsicles, missingForFreeDelivery })
+    : null;
+  const activeCustomerOrder = (() => {
+    const targetId = activeOrderId || safeStorage.getItem('helados_active_order_id');
+    if (!targetId) return null;
+    const found = orders.find(o => String(o?.id || '').toUpperCase() === String(targetId).toUpperCase());
+    if (!found || ['Entregado', 'Cancelado'].includes(found.status)) return null;
+    return found;
+  })();
 
   const toggleTheme = () => {
     setTheme(prev => prev === 'light' ? 'dark' : 'light');
@@ -1968,14 +1983,27 @@ export default function App() {
             storeHeroImage={storeHeroImage}
             trackEvent={trackEvent}
             catalogReady={isSyncLoaded}
+            activeOrder={activeCustomerOrder}
+            onStartCustomWithFlavor={(flavor, preset) => {
+              setCustomizerSeed(preset
+                ? {
+                    key: Date.now(),
+                    baseId: preset.base?.id,
+                    scoopIds: (preset.scoops || []).map(s => s?.id || s).filter(Boolean),
+                    toppingIds: (preset.toppings || []).map(t => t?.id || t).filter(Boolean),
+                  }
+                : { key: Date.now(), scoopIds: flavor?.id ? [flavor.id] : [] });
+              setView('customizer');
+            }}
           />
           </div>
         )}
 
         {view === 'customizer' && (
           <IceCreamCustomizer 
-            key={cartEdit?.view === 'customizer' ? cartEdit.key : 'new'}
+            key={cartEdit?.view === 'customizer' ? cartEdit.key : (customizerSeed?.key || 'new')}
             editingItem={cartEdit?.view === 'customizer' ? cartEdit.item : null}
+            seed={cartEdit?.view === 'customizer' ? null : customizerSeed}
             onSaveEdit={handleSaveCartEdit}
             onCancelEdit={handleCancelCartEdit}
             bases={bases}
@@ -2061,6 +2089,11 @@ export default function App() {
                 safeStorage.removeItem('helados_active_order_id');
                 setView('cart');
                 showAlert('Corrige tu pedido', `Anulamos el pedido ${cancelledOrder.id} y sus productos volvieron a tu carrito. Cambia lo que necesites y confirma de nuevo.`, 'info');
+              }}
+              onRepeatOrder={(items) => {
+                setCart(current => (items || []).reduce((next, item) => addCartItem(next, { ...item, quantity: Number(item.quantity) || 1 }), current));
+                setSuccessToast({ title: 'Productos agregados', message: 'Revisa tu pedido con los precios de hoy.' });
+                setView('cart');
               }}
           />
         )}
@@ -2325,6 +2358,15 @@ export default function App() {
                   : <><b>¡Delivery gratis!</b> Tu pedido ya califica</>}
               </span>
               <progress value={Math.min(cartSubtotal, freeDeliveryGoal)} max={freeDeliveryGoal} aria-label="Avance hacia el delivery gratis" />
+              {floatingCloser && (
+                <button
+                  type="button"
+                  className="floating-cart-upsell-btn"
+                  onClick={() => handleAddToCart(floatingCloser.item)}
+                >
+                  + Sumar {floatingCloser.label} (S/ {floatingCloser.item.price.toFixed(2)}) → ¡Envío gratis!
+                </button>
+              )}
             </div>
           )}
         </div>

@@ -114,9 +114,15 @@
 .atelier-cartbar-copy { display: flex; flex-direction: column; min-width: 0; }
 .atelier-cartbar-copy small { font-size: .72rem; color: #f4d2da; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .atelier-cartbar-copy strong { font-family: var(--font-title); font-size: 1.45rem; letter-spacing: -.03em; line-height: 1.1; }
-.atelier-cartbar > button { flex-shrink: 0; display: inline-flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 20px; border: none; border-radius: 100px; background: #e8335f; color: #fff; font-size: .95rem; font-weight: 800; cursor: pointer; box-shadow: 0 6px 16px rgba(232, 51, 95, .4); }
-.atelier-cartbar > button:hover { background: #f03f6a; }
-.atelier-cartbar > button:disabled { background: #6d4a52; box-shadow: none; cursor: not-allowed; }
+.atelier-cartbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.atelier-cartbar-keep { min-height: 44px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, .28); border-radius: 100px; background: rgba(255, 255, 255, .1); color: #fff; font-size: .82rem; font-weight: 700; cursor: pointer; }
+.atelier-cartbar-keep:hover:not(:disabled) { background: rgba(255, 255, 255, .18); }
+.atelier-cartbar > button,
+.atelier-cartbar-actions > button:not(.atelier-cartbar-keep) { flex-shrink: 0; display: inline-flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 20px; border: none; border-radius: 100px; background: #e8335f; color: #fff; font-size: .95rem; font-weight: 800; cursor: pointer; box-shadow: 0 6px 16px rgba(232, 51, 95, .4); }
+.atelier-cartbar > button:hover,
+.atelier-cartbar-actions > button:not(.atelier-cartbar-keep):hover { background: #f03f6a; }
+.atelier-cartbar > button:disabled,
+.atelier-cartbar-actions > button:not(.atelier-cartbar-keep):disabled { background: #6d4a52; box-shadow: none; cursor: not-allowed; }
 
 @media (min-width: 760px) {
   .atelier { padding-top: 16px; }

@@ -60,7 +60,9 @@ export default function CustomerShop({
   testimonials = [],
   storeHeroImage = '',
   trackEvent,
-  catalogReady = true
+  catalogReady = true,
+  onStartCustomWithFlavor,
+  activeOrder = null
 }) {
   const tableCategories = useMemo(() => {
     return shopConfig.tableCatalogCategories || ['popsicles', 'classic', 'liter', 'packs'];
@@ -79,10 +81,12 @@ export default function CustomerShop({
   });
   const [catalogSearch, setCatalogSearch] = useState('');
   const [quickView, setQuickView] = useState(null);
+  const [quickQty, setQuickQty] = useState(1);
   const quickDialogRef = useRef(null);
   useDialogFocus(Boolean(quickView), quickDialogRef);
   const openQuickView = useCallback((kind, item) => {
     const product = kind === 'liter' ? { ...item, id: 'liter', name: 'Helado familiar de 1 litro', type: 'liter' } : { ...item, type: kind };
+    setQuickQty(1);
     setQuickView({ kind, product });
     trackEvent?.('ViewProduct', { value: Number(product.price) || 0, items: [product] });
   }, [trackEvent]);
@@ -651,7 +655,7 @@ export default function CustomerShop({
                     <span className="product-badge popsicle-badge">
                       {popsicle.badge || '100% natural'}
                     </span>
-                    <div className="product-illustration popsicle-illustration">
+                    <div className="product-illustration popsicle-illustration is-clickable" onClick={() => openQuickView('popsicle', popsicle)}>
                       {popsicle.image ? (
                         <img
                           src={preferWebp(popsicle.image)}
@@ -686,7 +690,7 @@ export default function CustomerShop({
                 {(filter === 'all' || filter === 'liter') && literConfig?.active !== false && literMatches && (
                   <div className="glass-card product-card">
                     <span className="product-badge badge-familiar">Familiar 1 L</span>
-                    <div className="product-illustration" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '120px' }}>
+                    <div className="product-illustration is-clickable" onClick={() => setView('liter-customizer')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '120px' }}>
                       {literConfig?.image ? (
                         <img 
                           src={preferWebp(literConfig.image)} 
@@ -733,7 +737,7 @@ export default function CustomerShop({
                         <span className="product-badge badge-premium">Premium</span>
                       ) : null}
                       
-                      <div className="product-illustration" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '120px', ...(/^#[0-9a-f]{3,8}$/i.test(String(flavor.color || '')) ? { '--tone': flavor.color } : {}) }}>
+                      <div className="product-illustration is-clickable" onClick={() => openQuickView('classic', flavor)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '120px', ...(/^#[0-9a-f]{3,8}$/i.test(String(flavor.color || '')) ? { '--tone': flavor.color } : {}) }}>
                         {flavor.image ? (
                           <img 
                             src={preferWebp(flavor.image)} 
@@ -753,7 +757,12 @@ export default function CustomerShop({
                         <div>
                           <h3>{flavor.name}</h3>
                           <p className="product-desc">{houseMoney(flavor.description)}</p>
-                          <button type="button" className="product-quick-link" onClick={() => openQuickView('classic', flavor)}>Ver detalles →</button>
+                          <div className="product-card-links">
+                            <button type="button" className="product-quick-link" onClick={() => openQuickView('classic', flavor)}>Ver detalles →</button>
+                            {typeof onStartCustomWithFlavor === 'function' && (
+                              <button type="button" className="product-custom-link" onClick={() => onStartCustomWithFlavor(flavor)}>✨ Armar de 2+ bolas</button>
+                            )}
+                          </div>
                         </div>
                         <div className="product-price-action">
                           <div className="price-tag">
@@ -781,7 +790,7 @@ export default function CustomerShop({
                         {pack.badge || 'Pack ahorro'}
                       </span>
                       
-                      <div className="product-illustration pack-illustration" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '120px' }}>
+                      <div className="product-illustration pack-illustration is-clickable" onClick={() => openQuickView('pack', pack)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '120px' }}>
                         {pack.image ? (
                           <img 
                             src={preferWebp(pack.image)} 
@@ -833,7 +842,7 @@ export default function CustomerShop({
         ))}
       </div>
     );
-  }, [tableNumber, catalogOrder, filter, literConfig, literMatches, catalogFlavors, catalogPacks, catalogPopsicles, setView, handleAddClassicToCart, handleAddPackToCart, handleAddPopsicleToCart, openQuickView, shopConfig, bases, renderAddControl]);
+  }, [tableNumber, catalogOrder, filter, literConfig, literMatches, catalogFlavors, catalogPacks, catalogPopsicles, setView, handleAddClassicToCart, handleAddPackToCart, handleAddPopsicleToCart, openQuickView, shopConfig, bases, renderAddControl, onStartCustomWithFlavor]);
 
   const resolvedHeroImage = storeHeroImage || '/hero-friozo-v2.webp';
   // The four guarantees: right under the hero on wide screens, after the favourites on phones.
@@ -906,6 +915,12 @@ export default function CustomerShop({
           {/* Banner Fijo en la Tienda Web (Solo si está activado) */}
           {webPromotion.enabled && webPromotion.position === 'above-hero' && (
             <PromotionBanner promotion={webPromotion} tableNumber={tableNumber} onAction={handlePromotionAction} />
+          )}
+          {activeOrder && !tableNumber && (
+            <button type="button" className="active-order-pill" onClick={() => setView('tracker')}>
+              <span>🛵 Pedido <strong>{activeOrder.id}</strong> en curso</span>
+              <span>Ver estado en vivo →</span>
+            </button>
           )}
           <section className="hero">
         <div className="hero-text">
@@ -1035,19 +1050,76 @@ export default function CustomerShop({
 
       {renderValueStrip('value-strip--wide')}
 
-      {quickView && <div className="product-quick-backdrop" onClick={() => setQuickView(null)}>
+      {quickView && (() => {
+        const unitPrice = quickView.kind === 'classic' ? quickScoopItem(quickView.product, bases).price : Number(quickView.product.price || 0);
+        const canAdjustQty = quickView.kind !== 'liter';
+        const linePrice = unitPrice * (canAdjustQty ? quickQty : 1);
+        return <div className="product-quick-backdrop" onClick={() => setQuickView(null)}>
         <div ref={quickDialogRef} tabIndex={-1} className="product-quick-dialog" role="dialog" aria-modal="true" aria-label={`Detalles de ${quickView.product.name}`} onClick={event => event.stopPropagation()}>
           <button type="button" className="product-quick-close" aria-label="Cerrar detalles" onClick={() => setQuickView(null)}>×</button>
           <div className="product-quick-art">{quickView.product.image ? <img src={preferWebp(quickView.product.image)} alt={quickView.product.name} /> : quickView.kind === 'classic' ? <DessertPreview compact base={{ id: 'cono', name: 'Cono' }} scoops={[quickView.product]} /> : quickView.kind === 'pack' ? <PackPhoto pack={quickView.product} /> : quickView.kind === 'liter' ? <LiterPhoto /> : <Icon name="popsicle" size={72} />}</div>
-          <div className="product-quick-copy"><h2>{quickView.product.name}</h2><p>{houseMoney(quickView.product.description) || (quickView.kind === 'liter' ? 'Combina tus sabores favoritos en un pote para compartir.' : 'Preparado con el sabor de nuestra carta artesanal.')}</p>{quickView.kind === 'pack' && quickView.product.items && <p><strong>Incluye:</strong> {houseMoney(quickView.product.items)}</p>}<strong className="product-quick-price">S/ {(quickView.kind === 'classic' ? quickScoopItem(quickView.product, bases).price : Number(quickView.product.price || 0)).toFixed(2)}</strong><button type="button" className="btn btn-primary" onClick={() => {
-            if (quickView.kind === 'liter') setView('liter-customizer');
-            else if (quickView.kind === 'pack') handleAddPackToCart(quickView.product);
-            else if (quickView.kind === 'popsicle') handleAddPopsicleToCart(quickView.product);
-            else handleAddClassicToCart(quickView.product);
-            setQuickView(null);
-          }}>{quickView.kind === 'liter' ? 'Personalizar mi litro' : 'Agregar al carrito'} →</button></div>
+          <div className="product-quick-copy">
+            <h2>{quickView.product.name}</h2>
+            <p>{houseMoney(quickView.product.description) || (quickView.kind === 'liter' ? 'Combina tus sabores favoritos en un pote para compartir.' : 'Preparado con el sabor de nuestra carta artesanal.')}</p>
+            {quickView.kind === 'pack' && quickView.product.items && <p><strong>Incluye:</strong> {houseMoney(quickView.product.items)}</p>}
+            <strong className="product-quick-price">S/ {unitPrice.toFixed(2)}</strong>
+            {canAdjustQty && (
+              <div className="product-quick-qty" role="group" aria-label={`Cantidad de ${quickView.product.name}`}>
+                <button type="button" aria-label="Quitar uno" disabled={quickQty <= 1} onClick={() => setQuickQty(q => Math.max(1, q - 1))}>−</button>
+                <output aria-live="polite">{quickQty}</output>
+                <button type="button" aria-label="Agregar otro" disabled={quickQty >= 20} onClick={() => setQuickQty(q => Math.min(20, q + 1))}>+</button>
+              </div>
+            )}
+            <button type="button" className="btn btn-primary" onClick={() => {
+              if (quickView.kind === 'liter') {
+                setView('liter-customizer');
+              } else if (quickView.kind === 'pack') {
+                handleAddToCartWrapped({
+                  type: 'pack',
+                  id: quickView.product.id,
+                  name: quickView.product.name,
+                  price: quickView.product.price,
+                  items: quickView.product.items,
+                  image: quickView.product.image || '',
+                  quantity: quickQty
+                });
+              } else if (quickView.kind === 'popsicle') {
+                handleAddToCartWrapped({
+                  type: 'popsicle',
+                  id: quickView.product.id,
+                  name: quickView.product.name,
+                  price: Number(quickView.product.price) || 0,
+                  image: quickView.product.image || '',
+                  quantity: quickQty
+                });
+              } else {
+                handleAddToCartWrapped({ ...quickScoopItem(quickView.product, bases), quantity: quickQty });
+              }
+              setQuickView(null);
+            }}>
+              {quickView.kind === 'liter'
+                ? 'Personalizar mi litro →'
+                : quickQty > 1
+                  ? `Agregar ${quickQty} al pedido · S/ ${linePrice.toFixed(2)} →`
+                  : `Agregar al carrito · S/ ${linePrice.toFixed(2)} →`}
+            </button>
+            {quickView.kind === 'classic' && typeof onStartCustomWithFlavor === 'function' && (
+              <button
+                type="button"
+                className="btn btn-secondary product-quick-custom"
+                onClick={() => {
+                  const chosen = quickView.product;
+                  setQuickView(null);
+                  onStartCustomWithFlavor(chosen);
+                }}
+              >
+                ✨ Armar con más bolas o toppings
+              </button>
+            )}
+          </div>
         </div>
-      </div>}
+      </div>;
+      })()}
 
       {lastOrder && !tableNumber && typeof onRepeatLastOrder === 'function' && (
         <section className="repeat-order" aria-labelledby="repeat-order-title">
@@ -1147,6 +1219,41 @@ export default function CustomerShop({
           <span role="status">{visibleCount} {visibleCount === 1 ? 'opción' : 'opciones'}</span>
         </div>
 
+        {(activeFlavors.length > 0 || activePacks.length > 0 || !tableNumber) && (
+          <div className="catalog-quick-chips" role="group" aria-label="Búsquedas rápidas">
+            {(activeFlavors.filter(f => f.isPopular).length > 0 ? activeFlavors.filter(f => f.isPopular) : activeFlavors).slice(0, 3).map(flavor => (
+              <button
+                key={flavor.id}
+                type="button"
+                className={`quick-chip ${normalizeSearchValue(catalogSearch) === normalizeSearchValue(flavor.name) ? 'is-active' : ''}`}
+                onClick={() => {
+                  setFilter('all');
+                  setCatalogSearch(current => normalizeSearchValue(current) === normalizeSearchValue(flavor.name) ? '' : flavor.name);
+                }}
+              >
+                🔥 {flavor.name}
+              </button>
+            ))}
+            {visibleCategories.includes('packs') && activePacks.length > 0 && (
+              <button
+                type="button"
+                className={`quick-chip ${filter === 'packs' ? 'is-active' : ''}`}
+                onClick={() => {
+                  setCatalogSearch('');
+                  setFilter(current => current === 'packs' ? 'all' : 'packs');
+                }}
+              >
+                🎁 Packs ahorro
+              </button>
+            )}
+            {!tableNumber && (
+              <button type="button" className="quick-chip is-builder" onClick={() => setView('customizer')}>
+                ✨ Armar de 2+ bolas
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Filtros */}
         {(!tableNumber || tableCategories.length > 1) && (
           <div className="catalog-filters">
@@ -1165,7 +1272,7 @@ export default function CustomerShop({
                 onClick={() => setFilter('classic')}
                 aria-pressed={filter === 'classic'}
               >
-                <Icon name="icecream" size={17} /> Helados
+                <Icon name="icecream" size={17} /> Helados{categoryCounts.classic > 0 ? ` (${categoryCounts.classic})` : ''}
               </button>
             )}
             {visibleCategories.includes('popsicles') && (
@@ -1174,7 +1281,7 @@ export default function CustomerShop({
                 onClick={() => setFilter('popsicles')}
                 aria-pressed={filter === 'popsicles'}
               >
-                <Icon name="popsicle" size={17} /> Paletas
+                <Icon name="popsicle" size={17} /> Paletas{categoryCounts.popsicles > 0 ? ` (${categoryCounts.popsicles})` : ''}
               </button>
             )}
             {visibleCategories.includes('liter') && (
@@ -1183,7 +1290,7 @@ export default function CustomerShop({
                 onClick={() => setFilter('liter')}
                 aria-pressed={filter === 'liter'}
               >
-                <Icon name="pot" size={17} /> Litros
+                <Icon name="pot" size={17} /> Litros{categoryCounts.liter > 0 ? ` (${categoryCounts.liter})` : ''}
               </button>
             )}
             {visibleCategories.includes('packs') && (
@@ -1192,7 +1299,12 @@ export default function CustomerShop({
                 onClick={() => setFilter('packs')}
                 aria-pressed={filter === 'packs'}
               >
-                <Icon name="gift" size={17} /> Packs
+                <Icon name="gift" size={17} /> Packs{categoryCounts.packs > 0 ? ` (${categoryCounts.packs})` : ''}
+              </button>
+            )}
+            {!tableNumber && (
+              <button type="button" className="filter-btn filter-btn-builder" onClick={() => setView('customizer')}>
+                <Icon name="sparkle" size={17} /> Armar helado
               </button>
             )}
           </div>
@@ -1408,6 +1520,9 @@ export default function CustomerShop({
                       <div className="sabor-omatic-result">
                         <div className="sabor-omatic-result-card">
                           <div className="sabor-omatic-result-title">¡Combinación perfecta lista!</div>
+                          <div className="sabor-omatic-preview">
+                            <DessertPreview compact base={wizardResult.base} scoops={wizardResult.scoops} toppings={wizardResult.toppings} />
+                          </div>
                           <div className="sabor-omatic-result-details">
                             <p><strong>Base:</strong> {wizardResult.base.name}</p>
                             <p><strong>Sabores:</strong> {wizardResult.scoops.map(s => s.name).join(' y ')}</p>
@@ -1435,11 +1550,27 @@ export default function CustomerShop({
                                 quantity: 1,
                                 name: `Guía de sabores: ${wizardResult.scoops.map(s => s.name).join(' + ')}`
                               };
-                              if (handleAddToCartWrapped(customItem)) setShowWizard(false);
+                              if (handleAddToCartWrapped(customItem)) {
+                                setShowWizard(false);
+                                setView('cart');
+                              }
                             }}
                           >
                             <Icon name="bag" size={18} /> Comprar helado
                           </button>
+                          {typeof onStartCustomWithFlavor === 'function' && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              onClick={() => {
+                                const preset = wizardResult;
+                                setShowWizard(false);
+                                onStartCustomWithFlavor(null, preset);
+                              }}
+                            >
+                              Personalizar más
+                            </button>
+                          )}
                           <button 
                             className="btn btn-secondary" 
                             onClick={() => {

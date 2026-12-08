@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import CustomerShop from '../src/components/CustomerShop.jsx';
 import Cart from '../src/components/Cart.jsx';
+import IceCreamCustomizer from '../src/components/IceCreamCustomizer.jsx';
+import LiterCustomizer from '../src/components/LiterCustomizer.jsx';
+import OrderTracker from '../src/components/OrderTracker.jsx';
 
 const shop = { onAddToCart() {}, setView() {}, shopConfig: { popupPromotion: { enabled: false } } };
 test('storefront uses the requested pink hero, ice cream image and purchase actions', () => {
@@ -43,4 +46,80 @@ test('old custom items tolerate missing optional details and quantities have acc
   assert.ok(html.includes('Eliminar Helado'));
   assert.match(html, /aria-label="Agregar una unidad de Helado"[^>]*disabled/);
   assert.ok(html.includes('Confirmar pedido · S/ 297.00'));
+});
+
+test('IceCreamCustomizer pre-selects seeded flavor and starts at step 1', () => {
+  const bases = [{ id: 'cono', name: 'Cono', price: 0, active: true }];
+  const flavors = [
+    { id: 'fresa', name: 'Fresa', price: 2.5, active: true },
+    { id: 'lucuma', name: 'Lúcuma', price: 3.0, active: true },
+  ];
+  const html = renderToStaticMarkup(
+    <IceCreamCustomizer bases={bases} flavors={flavors} seed={{ scoopIds: ['fresa'] }} onAddToCart={() => {}} setView={() => {}} />
+  );
+  assert.ok(html.includes('1/5 bolas'));
+  assert.ok(html.includes('Quitar bola 1 de Fresa'));
+  assert.ok(html.includes('Añadir al pedido'));
+  assert.ok(html.includes('+ Seguir viendo carta'));
+});
+
+test('LiterCustomizer renders 1-tap quick combinations and flavor filter', () => {
+  const flavors = [
+    { id: 'lucuma', name: 'Lúcuma', price: 3, active: true, isPopular: true },
+    { id: 'fresa', name: 'Fresa', price: 3, active: true },
+    { id: 'chocolate', name: 'Chocolate', price: 3, active: true },
+  ];
+  const html = renderToStaticMarkup(
+    <LiterCustomizer flavors={flavors} literConfig={{ price: 22, maxFlavors: 3 }} onAddToCart={() => {}} setView={() => {}} />
+  );
+  assert.ok(html.includes('Favoritos de la casa'));
+  assert.ok(html.includes('Cremosos clásicos'));
+  assert.ok(html.includes('Mix frutal'));
+  assert.ok(html.includes('Buscar sabores para el litro'));
+});
+
+test('Cart renders delivery reference, cash change pills, and empty-cart favorites without form', () => {
+  const cashOnly = { Yape: false, Plin: false, Efectivo: true, Tarjeta: false, Transferencia: false };
+  const html = renderToStaticMarkup(
+    <Cart
+      cart={[{ type: 'pack', id: 'p1', name: 'Pack Dúo', price: 14, quantity: 1 }]}
+      shopConfig={{ paymentMethods: cashOnly }}
+    />
+  );
+  assert.ok(html.includes('Referencia o nota para el repartidor (opcional)'));
+  assert.ok(html.includes('¿Con cuánto pagarás?'));
+  assert.ok(html.includes('Monto exacto'));
+  assert.ok(html.includes('S/ 20'));
+  assert.ok(html.includes('Recibirás tu código y seguimiento en vivo al instante'));
+
+  const emptyWithFavorites = renderToStaticMarkup(
+    <Cart
+      cart={[]}
+      onAddToCart={() => {}}
+      packs={[{ id: 'p1', name: 'Pack Familiar', price: 25, items: '1 Litro + 2 Conos', active: true }]}
+    />
+  );
+  assert.ok(emptyWithFavorites.includes('Ver la carta'));
+  assert.ok(emptyWithFavorites.includes('O empieza con uno de los favoritos:'));
+  assert.ok(emptyWithFavorites.includes('Pack Familiar'));
+  assert.ok(!emptyWithFavorites.includes('<form'));
+});
+
+test('OrderTracker displays liter flavors and repeat-order action', () => {
+  const activeOrder = {
+    id: 'PED-TEST-1',
+    status: 'Preparando',
+    date: new Date().toISOString(),
+    grandTotal: 22,
+    total: 22,
+    deliveryFee: 0,
+    customer: { name: 'Ana', phone: '999888777', orderType: 'Delivery', address: 'Av. Perú 100', paymentMethod: 'Efectivo' },
+    items: [{ type: 'liter', name: 'Helado de 1 Litro', quantity: 1, price: 22, scoops: [{ name: 'Lúcuma' }, { name: 'Fresa' }] }],
+    statusHistory: [{ status: 'Preparando', timestamp: new Date().toISOString() }],
+  };
+  const html = renderToStaticMarkup(
+    <OrderTracker orderId="PED-TEST-1" orders={[activeOrder]} setView={() => {}} onRepeatOrder={() => {}} />
+  );
+  assert.ok(html.includes('Sabores: Lúcuma, Fresa'));
+  assert.ok(html.includes('Volver a pedir esto'));
 });

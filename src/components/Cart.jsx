@@ -1,10 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import Icon from './Icon';
-import useDialogFocus from '../utils/useDialogFocus';
 import { findZone, normalizeZones, zoneDeliveryFee } from '../utils/deliveryZones';
 import CartItemPreview from './CartItemPreview';
 import './checkout.css';
-import DessertPreview from './DessertPreview';
 import { generateOrderId } from '../utils/orderId';
 import { getEnabledPaymentMethods, selectPaymentMethod } from '../utils/paymentMethods';
 import { buildWhatsAppHref } from '../utils/orderMessaging';
@@ -14,6 +12,7 @@ import { enabledOrderChannels, isOrderTypeEnabled, preferredOrderType } from '..
 import { validateOrderInput } from '../utils/orderValidation';
 import { checkCoupon } from '../utils/apiClient';
 import { suggestFreeDeliveryCloser, suggestPack } from '../utils/cartSuggestions';
+import { quickScoopItem } from '../utils/dessert';
 
 const FIELD_IDS = { name: 'checkout-name', phone: 'checkout-phone', zone: 'checkout-zone', address: 'checkout-address', table: 'checkout-table' };
 
@@ -27,7 +26,7 @@ export default function Cart({
   deliveryFee = 0, 
   setView, 
   onAddToCart, 
-  flavors, 
+  flavors = [], 
   bases = [],
   packs = [],
   popsicles = [],
@@ -65,6 +64,10 @@ export default function Cart({
   const [name, setName] = useState(() => safeStorage.getItem('last_customer_name', ''));
   const [phone, setPhone] = useState(() => safeStorage.getItem('last_customer_phone', ''));
   const [address, setAddress] = useState(() => safeStorage.getItem('last_customer_address', ''));
+  const [reference, setReference] = useState(() => safeStorage.getItem('last_customer_reference', ''));
+  const [gps, setGps] = useState(null);
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [cashBill, setCashBill] = useState('');
   const [selectedPaymentMethod, setPaymentMethod] = useState('Yape'); // Yape, Plin, Efectivo, Transferencia, Tarjeta
   const [paymentTiming, setPaymentTiming] = useState('Al llegar');
   const [morePayments, setMorePayments] = useState(false);
@@ -83,9 +86,6 @@ export default function Cart({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [sendToWhatsApp, setSendToWhatsApp] = useState(shopConfig?.defaultWhatsAppEnabled ?? false);
-  const [showValidationModal, setShowValidationModal] = useState(false);
-  const validationDialogRef = useRef(null);
-  useDialogFocus(showValidationModal, validationDialogRef);
   const [fieldErrors, setFieldErrors] = useState({});
   const clearFieldError = field => setFieldErrors(current => (current[field] ? { ...current, [field]: undefined } : current));
 
@@ -228,7 +228,24 @@ export default function Cart({
     safeStorage.setItem('last_customer_name', name);
     safeStorage.setItem('last_customer_phone', phone);
     safeStorage.setItem('last_customer_address', address);
-  }, [name, phone, address]);
+    safeStorage.setItem('last_customer_reference', reference);
+  }, [name, phone, address, reference]);
+
+  const handleLocateCustomer = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation || locatingGps) return;
+    setLocatingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGps({ lat: Number(pos.coords.latitude.toFixed(6)), lng: Number(pos.coords.longitude.toFixed(6)) });
+        setLocatingGps(false);
+      },
+      () => {
+        setLocatingGps(false);
+        alert('No pudimos leer tu GPS. Puedes indicar tu referencia escrita para el repartidor.');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  };
 
   // InitiateCheckout tracking
   const initiatedRef = useRef(false);
@@ -328,17 +345,23 @@ export default function Cart({
       submittingRef.current = true;
       setIsSubmitting(true);
       const sanitizedOpCode = sanitizeText(operationCode, 50);
+      const cleanReference = orderType === 'Delivery' ? sanitizeText(reference, 200) : '';
+      const cashNote = paymentMethod === 'Efectivo' && !needsTable && Number(cashBill) > total
+        ? `Paga en efectivo con S/ ${Number(cashBill).toFixed(2)} (llevar vuelto de S/ ${(Number(cashBill) - total).toFixed(2)})`
+        : '';
       const effectivePaymentTiming = (paymentMethod === 'Efectivo' || paymentMethod === 'Tarjeta') ? 'Al llegar' : paymentTiming;
       const submissionFingerprint = JSON.stringify({
         cart,
         name: finalName,
         phone: finalPhone,
         address: finalAddress,
+        reference: cleanReference,
         orderType,
         tableNumber: activeMesaNumber,
         paymentMethod,
         paymentTiming: effectivePaymentTiming,
         operationCode: sanitizedOpCode,
+        cashNote,
         total,
       });
       if (!pendingSubmissionRef.current || pendingSubmissionRef.current.fingerprint !== submissionFingerprint || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pendingSubmissionRef.current.key)) {
@@ -357,6 +380,9 @@ export default function Cart({
           name: finalName, 
           phone: finalPhone, 
           address: finalAddress, 
+          ...(cleanReference ? { reference: cleanReference } : {}),
+          ...(orderType === 'Delivery' && gps ? { gps } : {}),
+          ...(cashNote ? { notes: cashNote } : {}),
           paymentMethod,
           paymentTiming: effectivePaymentTiming,
           operationCode: sanitizedOpCode || undefined,
@@ -393,7 +419,7 @@ export default function Cart({
       }).join('\n');
 
       const couponLine = appliedCoupon ? `\n*Cupón:* ${appliedCoupon.code} (-S/ ${discount.toFixed(2)})` : '';
-      let destLine = `*Dirección:* ${finalAddress}`;
+      let destLine = `*Dirección:* ${finalAddress}${cleanReference ? ` (${cleanReference})` : ''}`;
       if (orderType === 'Mesa') {
         destLine = `*Mesa:* ${activeMesaNumber} (Consumo Local)`;
       } else if (orderType === 'Mesa_Llevar') {
@@ -404,8 +430,9 @@ export default function Cart({
         destLine = `*Pedido:* Recojo en Tienda / Llevar`;
       }
       const opCodeLine = sanitizedOpCode ? `\n*N° Operación (${paymentMethod}):* ${sanitizedOpCode}` : '';
+      const cashNoteLine = cashNote ? `\n*Nota:* ${cashNote}` : '';
       const trackerLink = `\n\n*Sigue tu pedido en vivo aquí:*\n${window.location.origin}${window.location.pathname}?track=${encodeURIComponent(orderId)}&token=${encodeURIComponent(newOrder.submissionKey)}`;
-      let whatsappMessage = `${whatsappGreeting}\n\n*Código:* ${orderId}\n*Cliente:* ${finalName}\n${destLine}\n*WhatsApp:* ${finalPhone}\n*Pago:* ${paymentMethod} · ${effectivePaymentTiming}${opCodeLine}\n\n*Pedido:*\n${itemsText}\n\n*Subtotal:* S/ ${cartSubtotal.toFixed(2)}${couponLine}\n*Delivery:* S/ ${activeDeliveryFee.toFixed(2)}\n*Total:* S/ ${total.toFixed(2)}${trackerLink}\n\n${whatsappFooter}`;
+      let whatsappMessage = `${whatsappGreeting}\n\n*Código:* ${orderId}\n*Cliente:* ${finalName}\n${destLine}\n*WhatsApp:* ${finalPhone}\n*Pago:* ${paymentMethod} · ${effectivePaymentTiming}${opCodeLine}${cashNoteLine}\n\n*Pedido:*\n${itemsText}\n\n*Subtotal:* S/ ${cartSubtotal.toFixed(2)}${couponLine}\n*Delivery:* S/ ${activeDeliveryFee.toFixed(2)}\n*Total:* S/ ${total.toFixed(2)}${trackerLink}\n\n${whatsappFooter}`;
       
       let whatsappUrl = buildWhatsAppHref(storePhone, whatsappMessage);
       // If the web can't save the order, the customer can still send it by WhatsApp (without the tracking link).
@@ -482,12 +509,6 @@ export default function Cart({
   const handleProceedToSubmit = (e) => {
     e.preventDefault();
     if (isSubmitting || !shopOpen) return;
-    const hasCustomItems = cart.some(item => item.type === 'custom');
-    if (hasCustomItems && !showValidationModal) {
-      if (!prepareCheckout()) return;
-      setShowValidationModal(true);
-      return;
-    }
     handleSubmit(e);
   };
 
@@ -551,6 +572,38 @@ export default function Cart({
   };
 
   if (!cart || cart.length === 0) {
+    const emptyStarters = (() => {
+      if (typeof onAddToCart !== 'function') return [];
+      const activeItem = entry => entry && entry.active !== false && Number.isFinite(Number(entry.price)) && Number(entry.price) > 0;
+      const list = [
+        ...(Array.isArray(packs) ? packs.filter(activeItem).slice(0, 1).map(pack => ({
+          key: `pack-${pack.id}`,
+          title: pack.name,
+          subtitle: pack.items || pack.description || 'Pack para compartir',
+          price: Number(pack.price),
+          item: { type: 'pack', id: pack.id, name: pack.name, price: Number(pack.price), items: pack.items || '', image: pack.image || '', quantity: 1 },
+        })) : []),
+        ...(Array.isArray(popsicles) ? popsicles.filter(activeItem).slice(0, 1).map(pop => ({
+          key: `pop-${pop.id}`,
+          title: `Paleta ${pop.name}`,
+          subtitle: pop.description || 'Paleta artesanal fresca',
+          price: Number(pop.price),
+          item: { type: 'popsicle', id: pop.id, name: pop.name, price: Number(pop.price), image: pop.image || '', quantity: 1 },
+        })) : []),
+        ...(Array.isArray(flavors) ? flavors.filter(activeItem).slice(0, 2).map(flavor => {
+          const item = quickScoopItem(flavor, bases);
+          return {
+            key: `classic-${flavor.id}`,
+            title: item.name,
+            subtitle: flavor.description || 'Helado artesanal de 1 bola',
+            price: Number(item.price),
+            item,
+          };
+        }) : []),
+      ];
+      return list.slice(0, 3);
+    })();
+
     return (
       <div className="cart-container">
         <div style={{ marginBottom: '15px', display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -574,6 +627,29 @@ export default function Cart({
           >
             Ver la carta
           </button>
+          {emptyStarters.length > 0 && (
+            <div className="cart-empty-starters">
+              <h4>O empieza con uno de los favoritos:</h4>
+              <div className="cart-empty-starters-grid">
+                {emptyStarters.map(starter => (
+                  <div key={starter.key} className="cart-empty-starter-card">
+                    <div>
+                      <strong>{starter.title}</strong>
+                      <small style={{ display: 'block', marginTop: '3px' }}>{starter.subtitle}</small>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={!shopOpen}
+                      onClick={() => shopOpen && onAddToCart(starter.item)}
+                    >
+                      + Agregar · S/ {starter.price.toFixed(2)}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -697,7 +773,7 @@ export default function Cart({
             </div>
           )}
 
-          {!deliveryUpsellActive && !recommendedPack && extraItems.length > 0 && (
+          {!deliveryUpsellActive && extraItems.length > 0 && (
           <div className="impulse-cross-sells" style={{
             padding: '12px',
             marginTop: '10px',
@@ -948,27 +1024,56 @@ export default function Cart({
             )}
 
             {orderType === 'Delivery' && (
-              <div className="form-group">
-                <label htmlFor={FIELD_IDS.address} style={{ fontSize: '0.8rem' }}>Dirección de entrega</label>
-                <input
-                  id={FIELD_IDS.address}
-                  name="street-address"
-                  type="text"
-                  className="form-control"
-                  placeholder="Ej. Av. Perú 345, frente al mercado"
-                  autoComplete="street-address"
-                  enterKeyHint="done"
-                  maxLength={300}
-                  value={address}
-                  onChange={(e) => { setAddress(e.target.value); clearFieldError('address'); }}
-                  aria-invalid={fieldErrors.address ? 'true' : undefined}
-                  aria-describedby={fieldErrors.address ? `${FIELD_IDS.address}-error` : undefined}
-                  style={{ padding: '8px 10px', fontSize: '0.85rem' }}
-                  required
-                  disabled={!shopOpen}
-                />
-                {fieldErrors.address && <small id={`${FIELD_IDS.address}-error`} className="checkout-field-error" role="alert">{fieldErrors.address}</small>}
-              </div>
+              <>
+                <div className="form-group">
+                  <label htmlFor={FIELD_IDS.address} style={{ fontSize: '0.8rem' }}>Dirección de entrega</label>
+                  <input
+                    id={FIELD_IDS.address}
+                    name="street-address"
+                    type="text"
+                    className="form-control"
+                    placeholder="Ej. Av. Perú 345, frente al mercado"
+                    autoComplete="street-address"
+                    enterKeyHint="next"
+                    maxLength={300}
+                    value={address}
+                    onChange={(e) => { setAddress(e.target.value); clearFieldError('address'); }}
+                    aria-invalid={fieldErrors.address ? 'true' : undefined}
+                    aria-describedby={fieldErrors.address ? `${FIELD_IDS.address}-error` : undefined}
+                    style={{ padding: '8px 10px', fontSize: '0.85rem' }}
+                    required
+                    disabled={!shopOpen}
+                  />
+                  {fieldErrors.address && <small id={`${FIELD_IDS.address}-error`} className="checkout-field-error" role="alert">{fieldErrors.address}</small>}
+                  {typeof navigator !== 'undefined' && 'geolocation' in navigator && (
+                    <button
+                      type="button"
+                      className={`checkout-gps-btn ${gps ? 'is-ready' : ''}`}
+                      onClick={handleLocateCustomer}
+                      disabled={!shopOpen || locatingGps}
+                    >
+                      {locatingGps ? 'Obteniendo ubicación…' : gps ? '✓ Ubicación GPS lista para el repartidor' : '📍 Adjuntar mi ubicación GPS (opcional)'}
+                    </button>
+                  )}
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="checkout-reference" style={{ fontSize: '0.8rem' }}>Referencia o nota para el repartidor (opcional)</label>
+                  <input
+                    id="checkout-reference"
+                    name="address-reference"
+                    type="text"
+                    className="form-control"
+                    placeholder="Ej. Portón verde, 2do piso, tocar timbre"
+                    enterKeyHint="done"
+                    maxLength={200}
+                    value={reference}
+                    onChange={(e) => setReference(e.target.value)}
+                    style={{ padding: '8px 10px', fontSize: '0.85rem' }}
+                    disabled={!shopOpen}
+                  />
+                </div>
+              </>
             )}
 
             {(orderType === 'Barra' || orderType === 'Llevar') && (
@@ -1010,6 +1115,37 @@ export default function Cart({
               )}
               {!enabledPaymentMethods.length && <p role="alert" style={{ fontSize: '0.875rem', margin: '8px 0', color: 'var(--danger)' }}>No hay métodos de pago disponibles. Intenta más tarde.</p>}
               {paymentMethod === 'Tarjeta' && <p style={{ fontSize: '0.875rem', margin: '8px 0', color: 'var(--text-light)' }}>Pago con tarjeta al recibir el pedido, mediante POS.</p>}
+              {paymentMethod === 'Efectivo' && !needsTable && (() => {
+                const bills = [20, 50, 100].filter(b => b > total);
+                return (
+                  <div style={{ marginTop: '10px' }}>
+                    <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-dark)', display: 'block' }}>¿Con cuánto pagarás? (para llevarte vuelto)</span>
+                    <div className="checkout-cash-pills" role="group" aria-label="Billete para pago en efectivo">
+                      <button
+                        type="button"
+                        className={`checkout-cash-pill ${cashBill === 'exacto' ? 'selected' : ''}`}
+                        aria-pressed={cashBill === 'exacto'}
+                        onClick={() => setCashBill(current => current === 'exacto' ? '' : 'exacto')}
+                        disabled={!shopOpen}
+                      >
+                        Monto exacto
+                      </button>
+                      {bills.map(bill => (
+                        <button
+                          key={bill}
+                          type="button"
+                          className={`checkout-cash-pill ${String(cashBill) === String(bill) ? 'selected' : ''}`}
+                          aria-pressed={String(cashBill) === String(bill)}
+                          onClick={() => setCashBill(current => String(current) === String(bill) ? '' : String(bill))}
+                          disabled={!shopOpen}
+                        >
+                          S/ {bill}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
               {isDigitalPayment && (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', marginTop: '10px' }}>
                   <button type="button" className={`payment-btn ${paymentTiming === 'Al llegar' ? 'selected' : ''}`} aria-pressed={paymentTiming === 'Al llegar'} onClick={() => setPaymentTiming('Al llegar')}>
@@ -1239,109 +1375,14 @@ export default function Cart({
                 `Confirmar pedido · S/ ${total.toFixed(2)}`
               )}
             </button>
+            <p className="checkout-assurance">
+              ✓ Recibirás tu código y seguimiento en vivo al instante{(paymentMethod === 'Efectivo' || paymentMethod === 'Tarjeta' || paymentTiming === 'Al llegar') ? ' · Pagas recién al recibir' : ''}.
+            </p>
             </div>
           </form>
         </div>
 
       </div>
-
-      {showValidationModal && (
-        <div onClick={() => setShowValidationModal(false)} style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.87)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 100000, padding: '20px', backdropFilter: 'blur(8px)',
-          WebkitBackdropFilter: 'blur(8px)'
-        }}>
-          <div ref={validationDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="validation-title" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') setShowValidationModal(false); }} style={{
-            background: 'var(--bg-primary, #ffffff)',
-            color: 'var(--text-dark, #1e293b)',
-            borderRadius: '24px', 
-            padding: '28px', 
-            width: '100%', 
-            maxWidth: '460px',
-            maxHeight: '90vh', 
-            overflowY: 'auto', 
-            textAlign: 'center',
-            boxShadow: '0 30px 80px -10px rgba(0, 0, 0, 0.75)',
-            border: '1.5px solid var(--border-color)'
-          }}>
-            <div className="view-hero-icon" aria-hidden="true"><Icon name="search" size={30} /></div>
-            <h2 id="validation-title" style={{ fontSize: '1.4rem', color: 'var(--text-dark)', margin: '0 0 8px 0' }}>
-              Revisa tu helado
-            </h2>
-            <p style={{ fontSize: '0.88rem', color: 'var(--text-dark)', opacity: 0.85, margin: '0 0 16px 0', lineHeight: 1.45 }}>
-              Asegúrate de haber elegido todos los sabores y toppings que deseas antes de confirmarlo.
-            </p>
-            
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>
-              {cart.filter(item => item.type === 'custom').map((item, idx) => (
-                <div key={idx} style={{ 
-                  background: 'var(--bg-secondary, #f8fafc)',
-                  border: '1px solid var(--border-color)', 
-                  borderRadius: '16px', 
-                  padding: '16px',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.05)'
-                }}>
-                  <strong style={{ fontSize: '0.95rem', display: 'block', marginBottom: '10px', color: 'var(--text-dark)' }}>{item.name}</strong>
-                  <div style={{ width: '130px', height: '170px', margin: '0 auto' }}>
-                    <DessertPreview 
-                      base={item.base}
-                      scoops={item.scoops}
-                      toppings={item.toppings}
-                      syrup={item.syrup}
-                    />
-                  </div>
-                  <div style={{ fontSize: '0.88rem', color: 'var(--text-dark)', marginTop: '12px', textAlign: 'left', lineHeight: 1.5 }}>
-                    <div><strong>Sabores:</strong> {item.scoops.map(s => typeof s === 'string' ? s : s.name).join(', ')}</div>
-                    {item.toppings.length > 0 && <div style={{ marginTop: '3px' }}><strong>Toppings:</strong> {item.toppings.map(t => typeof t === 'string' ? t : t.name).join(', ')}</div>}
-                    {item.syrup && <div style={{ marginTop: '3px' }}><strong>Salsa:</strong> {item.syrup.name}</div>}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div style={{ display: 'flex', gap: '10px', flexDirection: 'column' }}>
-              <button 
-                type="button"
-                className="btn btn-primary"
-                onClick={(e) => {
-                  setShowValidationModal(false);
-                  handleSubmit(e);
-                }}
-                style={{ 
-                  padding: '14px', 
-                  fontSize: '1rem', 
-                  fontWeight: 700, 
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px'
-                }}
-                disabled={isSubmitting}
-              >
-                <span>Sí, confirmar · S/ {total.toFixed(2)}</span>
-              </button>
-              <button 
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setShowValidationModal(false)}
-                style={{ 
-                  padding: '11px', 
-                  fontSize: '0.9rem', 
-                  width: '100%', 
-                  background: 'var(--bg-secondary, #f1f5f9)', 
-                  color: 'var(--text-dark, #334155)',
-                  border: '1px solid var(--border-color)' 
-                }}
-              >
-                <Icon name="pencil" size={16} /> Volver y cambiar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -13,7 +13,7 @@ const steps = [
 ];
 const isFruity = flavor => /fresa|mango|maracu|lim[oó]n|frut|coco|pi[ñn]a|aguaymanto/.test(`${flavor.name} ${flavor.id}`.toLowerCase());
 
-export default function IceCreamCustomizer({bases = [], flavors = [], toppings = [], recommendations = [], onAddToCart, setView, showAlert, shopConfig, editingItem = null, onSaveEdit, onCancelEdit}) {
+export default function IceCreamCustomizer({bases = [], flavors = [], toppings = [], recommendations = [], onAddToCart, setView, showAlert, shopConfig, editingItem = null, seed = null, onSaveEdit, onCancelEdit}) {
   const isEditing = Boolean(editingItem && onSaveEdit);
   const defaults = shopConfig?.defaultCustomizer || {};
   const activeBases = bases.filter(available);
@@ -22,16 +22,19 @@ export default function IceCreamCustomizer({bases = [], flavors = [], toppings =
   const activeSyrups = toppings.filter(t => available(t) && t.category === 'liquido');
   // When editing a cart item, start from exactly what the customer built.
   const editedIds = list => (Array.isArray(list) ? list : []).map(entry => (typeof entry === 'string' ? entry : entry?.id)).filter(Boolean);
-  const [baseId, setBaseId] = useState(() => (isEditing && activeBases.find(b => b.id === editingItem.base?.id)?.id) || activeBases.find(b => b.id === defaults.baseId)?.id || activeBases[0]?.id);
+  const [baseId, setBaseId] = useState(() => (isEditing && activeBases.find(b => b.id === editingItem.base?.id)?.id) || (!isEditing && seed?.baseId && activeBases.find(b => b.id === seed.baseId)?.id) || activeBases.find(b => b.id === defaults.baseId)?.id || activeBases[0]?.id);
   const [scoopIds, setScoopIds] = useState(() => {
     if (isEditing) return editedIds(editingItem.scoops).filter(id => activeFlavors.some(f => f.id === id)).slice(0, MAX_SCOOPS);
+    if (seed?.scoopIds?.length) return editedIds(seed.scoopIds).filter(id => activeFlavors.some(f => f.id === id)).slice(0, MAX_SCOOPS);
     // Only a flavour the owner chose as default starts selected; otherwise the customer picks (price starts at the base).
     const f = activeFlavors.find(f => f.id === defaults.flavorId);
     return f ? [f.id] : [];
   });
   const [toppingIds, setToppingIds] = useState(() => isEditing
     ? editedIds(editingItem.toppings).filter(id => activeToppings.some(t => t.id === id))
-    : activeToppings.some(t => t.id === defaults.toppingId) ? [defaults.toppingId] : []);
+    : seed?.toppingIds?.length
+      ? editedIds(seed.toppingIds).filter(id => activeToppings.some(t => t.id === id))
+      : activeToppings.some(t => t.id === defaults.toppingId) ? [defaults.toppingId] : []);
   const [syrupId, setSyrupId] = useState(() => {
     if (isEditing) {
       const candidates = [editingItem.syrup?.id, ...editedIds(editingItem.toppings)];
@@ -39,7 +42,7 @@ export default function IceCreamCustomizer({bases = [], flavors = [], toppings =
     }
     return activeSyrups.find(t => t.id === defaults.syrupId)?.id || null;
   });
-  const [step, setStep] = useState(isEditing ? 1 : 0);
+  const [step, setStep] = useState(isEditing || seed?.scoopIds?.length || seed?.baseId ? 1 : 0);
   const [query, setQuery] = useState('');
   const [family, setFamily] = useState('Todos');
   const [notice, setNotice] = useState('');
@@ -95,7 +98,7 @@ export default function IceCreamCustomizer({bases = [], flavors = [], toppings =
     changed(`Elegiste ${cleanName(rec.name)}. Añádelo o dale tu toque.`);
     goToStep(1);
   }
-  async function addToCart() {
+  async function addToCart({ stayInShop = false } = {}) {
     if (addingRef.current) return;
     if (!base || !scoops.length) { setNotice('Elige un envase y al menos un sabor para continuar.'); goToStep(base ? 1 : 0); return; }
     addingRef.current = true; setAdding(true);
@@ -103,7 +106,7 @@ export default function IceCreamCustomizer({bases = [], flavors = [], toppings =
       const item = {type:'custom', base, scoops, toppings:extras, syrup, price:total, quantity:1, name:`Helado en ${base.name} · ${scoops.length} bola${scoops.length === 1 ? '' : 's'}`};
       const result = isEditing ? await onSaveEdit(item) : await onAddToCart(item);
       if (result === false) { addingRef.current = false; setAdding(false); return; }
-      if (!isEditing) setView('cart');
+      if (!isEditing) setView(stayInShop ? 'shop' : 'cart');
     } catch { addingRef.current = false; setAdding(false); if (showAlert) showAlert('No se pudo añadir', 'Intenta de nuevo. Tu combinación sigue aquí.', 'error'); else setNotice('No se pudo añadir. Intenta de nuevo.'); }
   }
   const tip = scoops.length === 1 && step === 1 && Number.isFinite(cheapestScoop)
@@ -202,8 +205,20 @@ export default function IceCreamCustomizer({bases = [], flavors = [], toppings =
     </div>
 
     <div className="atelier-cartbar">
-      <div className="atelier-cartbar-copy"><small>{summary || 'Tu creación'}</small><strong>{money(total)}</strong></div>
-      <button type="button" disabled={!base || !scoops.length || adding} onClick={addToCart}>{adding ? (isEditing ? 'Guardando…' : 'Añadiendo…') : (isEditing ? 'Guardar cambios' : 'Añadir al pedido')} <span aria-hidden="true">→</span></button>
+      <div className="atelier-cartbar-copy">
+        <small>{!isEditing && !scoops.length && activeBases.length > 0 ? 'Falta elegir al menos 1 sabor' : (summary || 'Tu creación')}</small>
+        <strong>{money(total)}</strong>
+      </div>
+      <div className="atelier-cartbar-actions">
+        {!isEditing && base && scoops.length > 0 && (
+          <button type="button" className="atelier-cartbar-keep" disabled={adding} onClick={() => addToCart({ stayInShop: true })}>
+            + Seguir viendo carta
+          </button>
+        )}
+        <button type="button" disabled={!base || !scoops.length || adding} onClick={() => addToCart()}>
+          {adding ? (isEditing ? 'Guardando…' : 'Añadiendo…') : isEditing ? 'Guardar cambios' : (!scoops.length && activeBases.length > 0 ? 'Elige 1 sabor para pedir' : 'Añadir al pedido')} <span aria-hidden="true">→</span>
+        </button>
+      </div>
     </div>
   </section>;
 }

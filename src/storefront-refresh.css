@@ -348,4 +348,103 @@ body { background: #fffaf7; }
 
 /* La guía de sabores es un diálogo: debe tapar el aviso del carrito y la
    burbuja de chat, igual que la vista rápida del producto. */
-.sabor-omatic-overlay { z-index: 10020; }
+.sabor-omatic-overlay { z-index: 10020 !important; }
+.sabor-omatic-preview { width: 118px; height: 148px; margin: 0 auto 10px; display: grid; place-items: center; }
+.sabor-omatic-preview .dessert-preview { width: 100%; height: 100%; }
+
+/* Conversión y facilidad de uso en toda la tienda */
+.active-order-pill {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 11px 16px;
+  border-radius: 14px;
+  border: 1.5px solid color-mix(in srgb, var(--success) 45%, var(--border-color));
+  background: color-mix(in srgb, var(--success) 10%, var(--bg-secondary));
+  color: var(--text-dark);
+  font-size: .88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.active-order-pill strong { color: var(--success); }
+.product-illustration.is-clickable { cursor: pointer; }
+.product-card-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.product-custom-link {
+  border: 0;
+  background: transparent;
+  color: var(--secondary-color, var(--primary-color));
+  font-size: .76rem;
+  font-weight: 800;
+  padding: 3px 0 8px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.product-custom-link:hover { opacity: .8; }
+
+.catalog-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.quick-chip {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-dark);
+  font-size: .8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.quick-chip:hover { border-color: var(--primary-color); }
+.quick-chip.is-active { background: var(--primary-color); border-color: var(--primary-color); color: #fff; }
+.quick-chip.is-builder { border-color: color-mix(in srgb, var(--primary-color) 45%, var(--border-color)); color: var(--primary-color); }
+.filter-btn-builder { border-style: dashed !important; border-color: var(--primary-color) !important; color: var(--primary-color) !important; }
+
+.floating-cart-upsell-btn {
+  width: 100%;
+  min-height: 38px;
+  margin-top: 2px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--success);
+  background: color-mix(in srgb, var(--success) 10%, var(--bg-secondary));
+  color: var(--success);
+  font-size: .78rem;
+  font-weight: 800;
+  text-align: center;
+  cursor: pointer;
+}
+.floating-cart-upsell-btn:hover { background: color-mix(in srgb, var(--success) 18%, var(--bg-secondary)); }
+
+.checkout-gps-btn {
+  margin-top: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px dashed color-mix(in srgb, var(--primary-color) 45%, var(--border-color));
+  background: color-mix(in srgb, var(--primary-color) 6%, var(--bg-secondary));
+  color: var(--primary-color);
+  font-size: .82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.checkout-gps-btn.is-ready { border-color: var(--success); background: color-mix(in srgb, var(--success) 10%, var(--bg-secondary)); color: var(--success); }
+.checkout-cash-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.checkout-cash-pill { min-height: 38px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-secondary); color: var(--text-dark); font-size: .82rem; font-weight: 700; cursor: pointer; }
+.checkout-cash-pill.selected { background: var(--primary-color); border-color: var(--primary-color); color: #fff; }
+.cart-empty-starters { margin-top: 24px; text-align: left; }
+.cart-empty-starters h4 { font-size: .92rem; margin: 0 0 10px; color: var(--text-dark); text-align: center; }
+.cart-empty-starters-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.cart-empty-starter-card { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid var(--border-color); background: var(--bg-primary); }
+.cart-empty-starter-card strong { font-size: .88rem; color: var(--text-dark); }
+.cart-empty-starter-card small { font-size: .76rem; color: var(--text-light); }
