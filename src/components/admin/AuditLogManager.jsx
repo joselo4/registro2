@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 
-export default function AuditLogManager({ logs = [], storeName = 'Friozo', showAlert }) {
+export default function AuditLogManager({ logs = [], storeName = 'Friozo', showAlert, onRefresh }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState('all'); // 'all' | 'orders' | 'cash' | 'staff' | 'settings'
 
@@ -37,8 +37,10 @@ export default function AuditLogManager({ logs = [], storeName = 'Friozo', showA
     }
 
     const content = filteredLogs.map((log, i) => {
-      const text = typeof log === 'string' ? log : `${log.timestamp || ''} - ${log.text || ''}`;
-      return `${i + 1}. ${text}`;
+      if (typeof log === 'string') return `${i + 1}. ${log}`;
+      const stamp = log.timestamp ? new Date(log.timestamp).toLocaleString('es-PE') : (log.time || '');
+      const actor = log.actorEmail ? ` [${log.actorEmail}${log.actorRole ? ` · ${log.actorRole}` : ''}]` : '';
+      return `${i + 1}. ${stamp}${actor} - ${log.text || ''}`;
     }).join('\n');
 
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
@@ -64,14 +66,26 @@ export default function AuditLogManager({ logs = [], storeName = 'Friozo', showA
           </div>
         </div>
 
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={handleExportLogs}
-          style={{ padding: '6px 14px', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-        >
-          📥 Exportar Registro
-        </button>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          {typeof onRefresh === 'function' && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={onRefresh}
+              style={{ padding: '6px 14px', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              🔄 Actualizar
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={handleExportLogs}
+            style={{ padding: '6px 14px', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          >
+            📥 Exportar Registro
+          </button>
+        </div>
       </div>
 
       {/* Filtros y Buscador */}
@@ -136,9 +150,15 @@ export default function AuditLogManager({ logs = [], storeName = 'Friozo', showA
                 >
                   <span style={{ color: isDanger ? '#c0392b' : 'var(--text-dark)' }}>
                     {text}
+                    {typeof log === 'object' && log?.actorEmail && (
+                      <small style={{ display: 'block', color: 'var(--text-light)', marginTop: '2px', fontSize: '0.7rem' }}>
+                        {log.actorEmail}{log.actorRole ? ` · ${log.actorRole}` : ''}
+                      </small>
+                    )}
                   </span>
-                  <span style={{ fontSize: '0.68rem', color: 'var(--text-light)', whiteSpace: 'nowrap' }}>
-                    #{filteredLogs.length - idx}
+                  <span style={{ fontSize: '0.68rem', color: 'var(--text-light)', whiteSpace: 'nowrap', textAlign: 'right' }}>
+                    {typeof log === 'object' && (log?.time || (log?.timestamp ? new Date(log.timestamp).toLocaleTimeString('es-PE') : ''))}
+                    <br />#{filteredLogs.length - idx}
                   </span>
                 </div>
               );

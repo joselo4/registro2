@@ -4,14 +4,14 @@ import { PUBLIC_STORE_KEYS } from '../../src/utils/publicCatalogCache.js';
 // Public storefront data served from Cloudflare's cache: with a thousand visitors
 // at once the database sees about one read per edge location every few seconds,
 // instead of one per visitor.
-const EDGE_SECONDS = 20;
-const MEMORY_MS = 10000;
+const EDGE_SECONDS = 60;
+const MEMORY_MS = 20000;
 const memory = { body: null, at: 0, pending: null };
 
 const respond = (body) => new Response(body, {
   headers: {
     'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': `public, max-age=10, s-maxage=${EDGE_SECONDS}`,
+    'Cache-Control': `public, max-age=30, s-maxage=${EDGE_SECONDS}, stale-while-revalidate=300`,
   },
 });
 

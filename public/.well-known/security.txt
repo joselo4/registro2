@@ -1,4 +1,5 @@
 Contact: mailto:security@pideanda.com
-Contact: https://pideanda.com/contact
-Preferred-Languages: en, es
-Canonical: https://pideanda.com/.well-known/security.txt
+Contact: https://www.pideanda.com/
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: es, en
+Canonical: https://www.pideanda.com/.well-known/security.txt

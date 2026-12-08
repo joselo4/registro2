@@ -46,7 +46,8 @@ export async function onRequest(context) {
       '/api/bot-chats',
       '/api/bot-panel',
       '/api/bot-admin',
-      '/api/app-release'
+      '/api/app-release',
+      '/api/audit-log'
     ];
 
     if (!validApiRoutes.includes(path)) {

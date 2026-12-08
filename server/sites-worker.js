@@ -16,6 +16,7 @@ import { onRequestGet as botChatsGet, onRequestPost as botChatsPost } from '../f
 import { onRequestPost as botPanelPost } from '../functions/api/bot-panel.js';
 import { onRequestPost as botAdminPost } from '../functions/api/bot-admin.js';
 import { onRequestGet as appReleaseGet, onRequestPost as appReleasePost } from '../functions/api/app-release.js';
+import { onRequestGet as auditLogGet, onRequestPost as auditLogPost } from '../functions/api/audit-log.js';
 import { json } from '../functions/api/_security.js';
 
 const routes = {
@@ -36,6 +37,7 @@ const routes = {
   '/api/bot-panel': { POST: botPanelPost },
   '/api/bot-admin': { POST: botAdminPost },
   '/api/app-release': { GET: appReleaseGet, POST: appReleasePost },
+  '/api/audit-log': { GET: auditLogGet, POST: auditLogPost },
 };
 
 export default {

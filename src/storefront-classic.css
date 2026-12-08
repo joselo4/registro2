@@ -688,3 +688,41 @@ body:has(.site-protected) { background: var(--fz-ground, #fff); }
 .site-protected .impulse-chip { min-height: 44px !important; padding: 8px 14px !important; font-size: .84rem !important; }
 .site-protected .testimonial-badge, .site-protected .add-btn .ui-icon, .site-protected .tracker-dot .ui-icon { vertical-align: -2px; }
 .site-protected .testimonial-badge { display: inline-flex; align-items: center; gap: 4px; color: var(--fz-green); }
+
+/* Sticky category filter rail & crisp accessibility polish */
+.catalog-filters {
+  position: sticky;
+  top: 66px;
+  z-index: 18;
+  padding: 8px 4px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--bg-primary, #fff7fa) 86%, transparent);
+  border-radius: 14px;
+  scrollbar-width: none;
+}
+.catalog-filters::-webkit-scrollbar {
+  display: none;
+}
+.catalog-filters .filter-btn {
+  scroll-snap-align: start;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+.catalog-filters .filter-btn:active {
+  transform: scale(0.97);
+}
+.filter-btn:focus-visible,
+.floating-cart-cta:focus-visible,
+.payment-drawer-card button:focus-visible {
+  outline: 2.5px solid var(--primary-color, #ae1641);
+  outline-offset: 2px;
+}
+@media (max-width: 768px) {
+  .catalog-filters {
+    top: 58px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+}

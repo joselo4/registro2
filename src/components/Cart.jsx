@@ -1023,7 +1023,7 @@ export default function Cart({
             </div>
 
             {/* Cajón Interactivo para Pago Digital (Yape / Plin) */}
-            {(paymentMethod === 'Yape' || paymentMethod === 'Plin') && paymentTiming === 'Anticipado' && (
+            {(paymentMethod === 'Yape' || paymentMethod === 'Plin') && (
               <div className="payment-drawer-card" style={{
                 marginTop: '10px',
                 padding: '12px 14px',
@@ -1033,11 +1033,11 @@ export default function Cart({
                   : 'linear-gradient(135deg, rgba(0, 168, 150, 0.08) 0%, rgba(0, 168, 150, 0.02) 100%)',
                 border: `1.5px solid ${paymentMethod === 'Yape' ? '#742284' : '#00a896'}`,
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Icon name="phone" size={20} />
                     <strong style={{ fontSize: '0.85rem', color: paymentMethod === 'Yape' ? '#742284' : '#00a896' }}>
-                      Paga con {paymentMethod} a:
+                      {paymentTiming === 'Anticipado' ? `Paga con ${paymentMethod} a:` : `Número oficial ${paymentMethod} (al recibir):`}
                     </strong>
                   </div>
                   <span style={{
@@ -1048,7 +1048,7 @@ export default function Cart({
                     background: paymentMethod === 'Yape' ? '#742284' : '#00a896',
                     color: '#fff'
                   }}>
-                    {storeName || 'Friozo Helados'}
+                    {storeName || 'Friozo Helados'} · S/ {total.toFixed(2)}
                   </span>
                 </div>
 
@@ -1061,7 +1061,7 @@ export default function Cart({
                   padding: '8px 12px',
                   borderRadius: '8px',
                   border: '1px dashed var(--border-color)',
-                  marginBottom: '10px'
+                  marginBottom: paymentTiming === 'Anticipado' && showOpCodeField ? '10px' : '0'
                 }}>
                   <div>
                     <span style={{ fontSize: '0.8rem', color: 'var(--text-light)', display: 'block' }}>Número oficial:</span>
@@ -1075,21 +1075,21 @@ export default function Cart({
                     onClick={handleCopyStorePhone}
                     style={{
                       fontSize: '0.8rem',
-                      padding: '5px 10px',
-                      borderRadius: '6px',
+                      padding: '6px 12px',
+                      borderRadius: '8px',
                       borderColor: paymentMethod === 'Yape' ? '#742284' : '#00a896',
                       color: paymentMethod === 'Yape' ? '#742284' : '#00a896',
                       cursor: 'pointer'
                     }}
                   >
-                    {copiedPhone ? '¡Copiado!' : 'Copiar'}
+                    {copiedPhone ? '✓ ¡Copiado!' : 'Copiar número'}
                   </button>
                 </div>
                 ) : (
                   <p style={{ fontSize: '0.88rem', margin: '0 0 10px' }}>Te enviaremos el número para pagar apenas confirmes.</p>
                 )}
 
-                {showOpCodeField && (
+                {paymentTiming === 'Anticipado' && showOpCodeField && (
                   <div>
                     <label htmlFor="operation-code" style={{ fontSize: '0.85rem', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
                       N° de operación {paymentMethod}{requireOpCode ? ' (obligatorio)' : ' (opcional, acelera tu pedido)'}

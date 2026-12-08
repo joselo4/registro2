@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense, useTransition } from 'react';
 import { supabase } from '../utils/supabaseClient';
 import { updateSyncedData } from '../utils/supabaseSync';
+import { apiUrl } from '../utils/apiClient';
 
 // Each module keeps its own chunk, but the loader is shared so the panel can fetch
 // them ahead of time; a module that is already downloaded renders without a fallback.
@@ -24,6 +25,7 @@ const moduleLoaders = {
   whatsapp: () => import('./admin/WhatsAppChats'),
   botpanel: () => import('./admin/BotModule'),
   releases: () => import('./admin/AppReleaseManager'),
+  audit: () => import('./admin/AuditLogManager'),
 };
 const preloadedModules = new Map();
 const preloadModule = (key) => {
@@ -54,6 +56,7 @@ const CartLocationsView = lazyModule('locations');
 const WhatsAppChats = lazyModule('whatsapp');
 const BotModule = lazyModule('botpanel');
 const AppReleaseManager = lazyModule('releases');
+const AuditLogManager = lazyModule('audit');
 import './admin/AdminGrowth.css';
 import './admin/operations.css';
 import { readRememberedOperator } from '../utils/rememberedOperator';
@@ -281,25 +284,73 @@ export default function AdminPanel({
     localStorage.setItem('helados_lockout_until', lockoutUntil.toString());
   }, [lockoutUntil]);
 
-  // --- Bitácora de Auditoría (Simulada) ---
+  // --- Bitácora de Auditoría (Persistida en servidor + caché local) ---
   const [logs, setLogs] = useState(() => {
-    const saved = localStorage.getItem('helados_admin_logs');
-    return saved ? JSON.parse(saved) : [
-      { time: new Date().toLocaleTimeString('es-PE'), text: 'Inicio de sesión administrativa habilitado.' }
-    ];
+    try {
+      const saved = localStorage.getItem('helados_admin_logs');
+      return saved ? JSON.parse(saved) : [
+        { time: new Date().toLocaleTimeString('es-PE'), timestamp: new Date().toISOString(), text: 'Inicio de sesión administrativa habilitado.' }
+      ];
+    } catch {
+      return [];
+    }
   });
 
   useEffect(() => {
-    localStorage.setItem('helados_admin_logs', JSON.stringify(logs));
+    try {
+      localStorage.setItem('helados_admin_logs', JSON.stringify(logs));
+    } catch { /* sin almacenamiento */ }
   }, [logs]);
 
-  const addLog = (text) => {
+  const fetchServerAuditLogs = useCallback(async () => {
+    if (!supabase || !isLoggedIn || !isAdminUser(currentUser)) return;
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      if (!token) return;
+      const response = await fetch(apiUrl('/api/audit-log'), {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      const payload = await response.json().catch(() => null);
+      if (response.ok && payload?.ok && Array.isArray(payload.logs) && payload.logs.length > 0) {
+        setLogs(payload.logs);
+      }
+    } catch {
+      // Mantiene los registros locales si no hay conexión.
+    }
+  }, [isLoggedIn, currentUser]);
+
+  useEffect(() => {
+    if (isLoggedIn && isAdminUser(currentUser)) {
+      fetchServerAuditLogs();
+    }
+  }, [isLoggedIn, currentUser, fetchServerAuditLogs]);
+
+  const addLog = useCallback((text, category = 'general') => {
+    const now = new Date();
     const newLog = {
-      time: new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-      text
+      id: globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}`,
+      timestamp: now.toISOString(),
+      time: now.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      category,
+      actorEmail: currentUser?.email || '',
+      actorRole: currentUser?.role || '',
+      text,
     };
-    setLogs(prev => [newLog, ...prev.slice(0, 499)]); // Mantener últimas 500 operaciones
-  };
+    setLogs(prev => [newLog, ...prev.slice(0, 499)]);
+    if (supabase) {
+      supabase.auth.getSession().then(({ data }) => {
+        const token = data?.session?.access_token;
+        if (!token) return;
+        fetch(apiUrl('/api/audit-log'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ text, category }),
+        }).catch(() => {});
+      }).catch(() => {});
+    }
+  }, [currentUser]);
 
    // --- Detector de Nuevos Pedidos (Alerta Sonora) ---
 
@@ -569,7 +620,10 @@ export default function AdminPanel({
       setPasswordInput('');
       setIsLoggedIn(true);
       setCurrentUser(userObj);
-      addLog(`Inicio de sesión ${isSupabase ? 'multidispositivo' : 'exitoso'} por ${userObj.name} (${userObj.role}).`);
+      addLog(
+        `Inicio de sesión ${isSupabase ? 'multidispositivo' : 'exitoso'} por ${userObj.name} (${userObj.role}).`,
+        isAdminUser(userObj) ? 'admin_login' : 'staff'
+      );
     };
 
     const handleLoginFailure = (customMsg) => {
@@ -1311,7 +1365,19 @@ export default function AdminPanel({
             onOpenAnalytics={() => switchTab('analytics')}
           />
         )}
-        {activeTab === 'settings' && isAdminUser(currentUser) && <AppReleaseManager />}
+        {activeTab === 'settings' && isAdminUser(currentUser) && (
+          <>
+            <AppReleaseManager />
+            <div style={{ marginTop: '20px' }}>
+              <AuditLogManager
+                logs={logs}
+                storeName={storeName}
+                showAlert={showAlert}
+                onRefresh={fetchServerAuditLogs}
+              />
+            </div>
+          </>
+        )}
 
         {activeTab === 'stats' && (
           <DashboardView

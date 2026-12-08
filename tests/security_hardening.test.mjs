@@ -164,3 +164,60 @@ test('thermal ticket ignores forged customer.paymentProof when payment is unveri
     globalThis.window = previousWindow;
   }
 });
+
+test('audit-log API persists staff events, restricts GET to admins, and alerts Telegram on admin login', async t => {
+  const { onRequestGet, onRequestPost } = await import('../functions/api/audit-log.js');
+  const state = { value: [], updated_at: null };
+  const db = {
+    from() {
+      let op = null; let payload = null;
+      const q = {
+        select: () => q, eq: () => q, is: () => q,
+        insert: row => { op = 'insert'; payload = row; return q; },
+        update: row => { op = 'update'; payload = row; return q; },
+        async maybeSingle() {
+          if (op) { state.value = payload.value; state.updated_at = payload.updated_at; return { data: { key: 'audit_logs' }, error: null }; }
+          return { data: state.updated_at ? { value: state.value, updated_at: state.updated_at } : null, error: null };
+        },
+      };
+      return q;
+    },
+  };
+  const tgCalls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    tgCalls.push({ url, body: JSON.parse(init.body) });
+    return Response.json({ ok: true });
+  });
+  const sellerAuth = async () => ({ user: { email: 'vendedor@friozo.pe', app_metadata: { role: 'Vendedor' } }, adminClient: db });
+  const adminAuth = async () => ({ user: { email: 'admin@friozo.pe', app_metadata: { role: 'Administrador' } }, adminClient: db });
+
+  const deniedGet = await onRequestGet({ request: new Request('https://www.pideanda.com/api/audit-log'), env: {} }, sellerAuth, async () => db);
+  assert.equal(deniedGet.status, 403);
+
+  const postRes = await onRequestPost({
+    request: new Request('https://www.pideanda.com/api/audit-log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Inicio de sesión admin', category: 'admin_login' }),
+    }),
+    env: { TELEGRAM_BOT_TOKEN: 'tok', TELEGRAM_CHAT_ID: 'chat' },
+  }, adminAuth, async () => db);
+  assert.equal(postRes.status, 200);
+  assert.equal(tgCalls.length, 1);
+  assert.match(tgCalls[0].body.text, /admin@friozo\.pe/);
+
+  const okGet = await onRequestGet({ request: new Request('https://www.pideanda.com/api/audit-log'), env: {} }, adminAuth, async () => db);
+  assert.equal(okGet.status, 200);
+  const body = await okGet.json();
+  assert.equal(body.logs.length, 1);
+  assert.equal(body.logs[0].actorEmail, 'admin@friozo.pe');
+});
+
+test('security.txt has valid RFC 9116 Expires and canonical www URL, and index.html includes CSP meta', async () => {
+  const { readFileSync } = await import('node:fs');
+  const secTxt = readFileSync(new URL('../public/.well-known/security.txt', import.meta.url), 'utf8');
+  assert.match(secTxt, /^Expires:\s*\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/m);
+  assert.match(secTxt, /^Canonical:\s*https:\/\/www\.pideanda\.com\/\.well-known\/security\.txt$/m);
+  const indexHtml = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(indexHtml, /http-equiv="Content-Security-Policy"/);
+});

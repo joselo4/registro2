@@ -33,6 +33,20 @@ export async function onRequestPost({ request, env }) {
       return json({ error: 'Solo se permiten imágenes JPG, PNG, WebP, GIF o AVIF.' }, 400);
     }
 
+    const cleanName = String(file.name || 'imagen')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '_')
+      .substring(0, 20) || 'imagen';
+    const extension = contentType === 'image/jpeg' ? 'jpg' : contentType.split('/')[1];
+    const key = `${prefix}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}_${cleanName}.${extension}`;
+
+    // Prefer native Cloudflare R2 binding when available (faster and avoids S3 signing overhead).
+    if (env.HELADERIA_BUCKET && typeof env.HELADERIA_BUCKET.put === 'function') {
+      await env.HELADERIA_BUCKET.put(key, body, { httpMetadata: { contentType } });
+      const baseUrl = String(env.R2_PUBLIC_URL || env.CLOUDFLARE_PUBLIC_URL || 'https://imagenes.pideanda.com').replace(/\/+$/, '');
+      return json({ ok: true, url: `${baseUrl}/${key}` });
+    }
+
     const accountId = env.R2_ACCOUNT_ID;
     const accessKeyId = env.R2_ACCESS_KEY_ID;
     const secretAccessKey = env.R2_SECRET_ACCESS_KEY;
@@ -42,13 +56,6 @@ export async function onRequestPost({ request, env }) {
     if (!accountId || !accessKeyId || !secretAccessKey || !bucketName || !publicUrl) {
       return json({ error: 'R2 no está configurado en el servidor.' }, 503);
     }
-
-    const cleanName = String(file.name || 'imagen')
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '_')
-      .substring(0, 20) || 'imagen';
-    const extension = contentType === 'image/jpeg' ? 'jpg' : contentType.split('/')[1];
-    const key = `${prefix}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}_${cleanName}.${extension}`;
 
     const s3Client = new S3Client({
       region: 'auto',

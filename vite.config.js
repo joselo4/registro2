@@ -18,6 +18,7 @@ import { onRequestGet as handleBotChatsGet, onRequestPost as handleBotChatsPost 
 import { onRequestPost as handleBotPanelPost } from './functions/api/bot-panel.js'
 import { onRequestPost as handleBotAdminPost } from './functions/api/bot-admin.js'
 import { onRequestGet as handleAppReleaseGet, onRequestPost as handleAppReleasePost } from './functions/api/app-release.js'
+import { onRequestGet as handleAuditLogGet, onRequestPost as handleAuditLogPost } from './functions/api/audit-log.js'
 
 const apiRoutes = {
   '/api/admin-auth-user': { POST: handleAdminAuthUser },
@@ -37,6 +38,7 @@ const apiRoutes = {
   '/api/bot-panel': { POST: handleBotPanelPost },
   '/api/bot-admin': { POST: handleBotAdminPost },
   '/api/app-release': { GET: handleAppReleaseGet, POST: handleAppReleasePost },
+  '/api/audit-log': { GET: handleAuditLogGet, POST: handleAuditLogPost },
 }
 
 function localPagesApiPlugin(env) {
