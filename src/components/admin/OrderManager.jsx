@@ -1,6 +1,45 @@
 import { useState, useEffect } from 'react';
 import './orders.css';
-import { botMediaInfo } from '../../utils/botChats';
+import { botChats, botMediaInfo, newSendId } from '../../utils/botChats';
+
+function SendTrackingButton({ order, storeName, onNotify }) {
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  if (!order?.id || ['Entregado', 'Cancelado'].includes(order.status)) return null;
+  const message = formatTrackingShareMessage({ order, storeName });
+  const handleSend = async () => {
+    if (order.waId) {
+      setSending(true);
+      try {
+        await botChats('send', { params: { wa: order.waId }, body: { texto: message, id_envio: newSendId() } });
+        setSent(true);
+        setTimeout(() => setSent(false), 3000);
+      } catch (err) {
+        onNotify?.(err.message || 'No se pudo enviar el enlace por WhatsApp.');
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
+    const href = buildWhatsAppHref(order.customer?.phone, message);
+    if (href) {
+      const win = window.open(href, '_blank', 'noopener,noreferrer');
+      if (win) win.opener = null;
+    }
+  };
+  if (!order.waId && !order.customer?.phone) return null;
+  return (
+    <button
+      type="button"
+      className="wa-source-open"
+      disabled={sending}
+      onClick={handleSend}
+      title="Enviar enlace de seguimiento en tiempo real al cliente"
+    >
+      {sending ? 'Enviando…' : sent ? '✓ Seguimiento enviado' : '📍 Enviar seguimiento'}
+    </button>
+  );
+}
 
 // The customer sent the payment photo on WhatsApp: open it next to the amount before validating.
 function PaymentProofButton({ order }) {
@@ -35,7 +74,7 @@ function PaymentProofButton({ order }) {
     </button>
   );
 }
-import { buildSmsHref, formatOrderStatusMessage, normalizeSmsTemplates, formatDriverDispatchMessage, buildWhatsAppHref } from '../../utils/orderMessaging';
+import { buildSmsHref, formatOrderStatusMessage, normalizeSmsTemplates, formatDriverDispatchMessage, buildWhatsAppHref, formatTrackingShareMessage } from '../../utils/orderMessaging';
 import { getCollectionPaymentMethods } from '../../utils/paymentMethods';
 import { isPaymentOnArrival, orderPaymentTiming, requiresAdvancePayment, isRecognizedSale, orderRecognizedAt } from '../../utils/orderLifecycle';
 import { getOrderStageInfo } from '../../utils/orderValidation';
@@ -1181,6 +1220,12 @@ export default function OrderManager({
                             {onOpenWhatsApp && order.waId && (
                               <button type="button" className="wa-source-open" onClick={() => onOpenWhatsApp(order.waId)}>Abrir chat</button>
                             )}
+                            <SendTrackingButton order={order} storeName={storeName} onNotify={alert} />
+                          </div>
+                        )}
+                        {order.source !== 'whatsapp' && !['Entregado', 'Cancelado'].includes(order.status) && order.customer?.phone && (
+                          <div className="wa-order-source">
+                            <SendTrackingButton order={order} storeName={storeName} onNotify={alert} />
                           </div>
                         )}
                       </td>

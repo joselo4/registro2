@@ -706,6 +706,10 @@ export default function App() {
     const trackId = params.get('track') || params.get('orderId');
     if (trackId && trackId.trim()) {
       const cleanTrackId = normalizeOrderCode(trackId);
+      const urlToken = String(params.get('token') || '').trim();
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(urlToken)) {
+        checkoutStorage.setItem(`helados_order_token_${cleanTrackId}`, urlToken);
+      }
       setActiveOrderId(cleanTrackId);
       safeStorage.setItem('helados_active_order_id', cleanTrackId);
       setView('tracker');

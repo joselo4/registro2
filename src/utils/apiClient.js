@@ -5,9 +5,13 @@ export function apiUrl(path) {
   return `${base.replace(/\/$/, '')}${path}`;
 }
 
-export function trackingUrl(id) {
-  const base = Capacitor.isNativePlatform() ? (import.meta.env.VITE_API_BASE_URL || 'https://www.pideanda.com') : window.location.origin;
-  return `${base}/?track=${encodeURIComponent(id)}`;
+export function trackingUrl(id, token = '') {
+  const base = Capacitor.isNativePlatform()
+    ? (import.meta.env.VITE_API_BASE_URL || 'https://www.pideanda.com')
+    : (typeof window !== 'undefined' ? window.location.origin : 'https://www.pideanda.com');
+  const cleanBase = String(base).replace(/\/+$/, '');
+  const baseLink = `${cleanBase}/?track=${encodeURIComponent(id)}`;
+  return token ? `${baseLink}&token=${encodeURIComponent(token)}` : baseLink;
 }
 
 export async function requestOrder(path, options = {}) {

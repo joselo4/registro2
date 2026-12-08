@@ -260,6 +260,18 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
     } catch (error) { setNotice(error.message); } finally { setBusy(''); }
   };
 
+  const sendTracking = async (webId) => {
+    if (!webId || !openId || busy) return;
+    setBusy(`track-${webId}`);
+    try {
+      const url = `https://www.pideanda.com/?track=${encodeURIComponent(webId)}`;
+      const texto = `¡Hola! 🍦 Aquí puedes ver el estado de tu pedido *${webId}* en tiempo real:\n${url}`;
+      await botChats('send', { params: { wa: openId }, body: { texto, id_envio: newSendId() } });
+      setNotice('');
+      await loadChat();
+    } catch (error) { setNotice(error.message); } finally { setBusy(''); }
+  };
+
   const windowClosed = chat && !chat.ventana_abierta;
 
   return (
@@ -370,9 +382,22 @@ export default function WhatsAppChats({ initialChat = '', onAttention, onOpenOrd
             {chat?.pedidos?.length > 0 && (
               <div className="wa-orders">
                 {chat.pedidos.slice(0, 3).map(p => (
-                  <button key={p.id} type="button" className="wa-order" onClick={() => p.web_id && onOpenOrder?.(p.web_id)} disabled={!p.web_id}>
-                    #{p.id}{p.web_id ? ` · ${p.web_id}` : ''} · S/ {Number(p.total).toFixed(2)} · {ORDER_STATE[p.estado] || p.estado}
-                  </button>
+                  <span key={p.id} style={{ display: 'inline-flex', gap: '4px', alignItems: 'center' }}>
+                    <button type="button" className="wa-order" onClick={() => p.web_id && onOpenOrder?.(p.web_id)} disabled={!p.web_id}>
+                      #{p.id}{p.web_id ? ` · ${p.web_id}` : ''} · S/ {Number(p.total).toFixed(2)} · {ORDER_STATE[p.estado] || p.estado}
+                    </button>
+                    {p.web_id && !windowClosed && (
+                      <button
+                        type="button"
+                        className="wa-order"
+                        disabled={!!busy}
+                        title="Enviar enlace de seguimiento en vivo al cliente"
+                        onClick={() => sendTracking(p.web_id)}
+                      >
+                        {busy === `track-${p.web_id}` ? 'Enviando…' : '📍 Seguimiento'}
+                      </button>
+                    )}
+                  </span>
                 ))}
               </div>
             )}

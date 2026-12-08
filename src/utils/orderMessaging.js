@@ -10,12 +10,29 @@ export const ORDER_STATUSES = [
   'Cancelado',
 ];
 
+export const PUBLIC_TRACKING_ORIGIN = 'https://www.pideanda.com';
+
+export const buildOrderTrackingUrl = (order, origin = PUBLIC_TRACKING_ORIGIN) => {
+  const id = String(order?.id || '').trim();
+  if (!id) return '';
+  const base = String(origin || PUBLIC_TRACKING_ORIGIN).replace(/\/+$/, '');
+  const token = String(order?.submissionKey || '').trim();
+  return `${base}/?track=${encodeURIComponent(id)}${token ? `&token=${encodeURIComponent(token)}` : ''}`;
+};
+
+export const formatTrackingShareMessage = ({ order, storeName = 'Friozo', origin = PUBLIC_TRACKING_ORIGIN }) => {
+  const id = String(order?.id || '').trim();
+  const url = buildOrderTrackingUrl(order, origin);
+  const name = order?.customer?.name ? ` ${order.customer.name}` : '';
+  return `¡Hola${name}! 🍦 Aquí puedes seguir tu pedido *${id}* de *${storeName}* en tiempo real:\n${url}`;
+};
+
 export const DEFAULT_SMS_TEMPLATES = {
-  'Por Corroborar': 'Hola {cliente}, recibimos tu pedido {pedido}. Estamos corroborando los datos para enviarlo a preparacion. {tienda}',
-  Pendiente: 'Hola {cliente}, tu pedido {pedido} fue confirmado. En breve iniciaremos la preparacion. {tienda}',
-  Preparando: 'Hola {cliente}, tu pedido {pedido} ya esta en preparacion. Total: S/. {total}. {tienda}',
-  Listo: 'Hola {cliente}, tu pedido {pedido} está listo para entregar. {tienda}',
-  'En camino': 'Hola {cliente}, tu pedido {pedido} ya va en camino a {direccion}. {tienda}',
+  'Por Corroborar': 'Hola {cliente}, recibimos tu pedido {pedido}. Estamos corroborando los datos para enviarlo a preparacion. Sigue tu pedido aqui: {seguimiento} {tienda}',
+  Pendiente: 'Hola {cliente}, tu pedido {pedido} fue confirmado. En breve iniciaremos la preparacion. Sigue el estado en vivo: {seguimiento} {tienda}',
+  Preparando: 'Hola {cliente}, tu pedido {pedido} ya esta en preparacion. Total: S/. {total}. Siguelo en vivo: {seguimiento} {tienda}',
+  Listo: 'Hola {cliente}, tu pedido {pedido} está listo para entregar. {seguimiento} {tienda}',
+  'En camino': 'Hola {cliente}, tu pedido {pedido} ya va en camino a {direccion}. Siguelo aqui: {seguimiento} {tienda}',
   Entregado: 'Hola {cliente}, tu pedido {pedido} figura como entregado. Gracias por comprar en {tienda}.',
   Cancelado: 'Hola {cliente}, tu pedido {pedido} fue cancelado. Comunicate con {tienda} si necesitas ayuda.',
 };
@@ -36,6 +53,7 @@ export const formatOrderStatusMessage = ({ template, order, status, storeName })
     total: Number(order?.grandTotal || 0).toFixed(2),
     direccion: customer.address || customer.tableNumber || 'tu direccion',
     telefono: customer.phone || '',
+    seguimiento: buildOrderTrackingUrl(order),
   };
 
   return String(template || '')
@@ -45,7 +63,8 @@ export const formatOrderStatusMessage = ({ template, order, status, storeName })
     .replace(/\{tienda\}/g, values.tienda)
     .replace(/\{total\}/g, values.total)
     .replace(/\{direccion\}/g, values.direccion)
-    .replace(/\{telefono\}/g, values.telefono);
+    .replace(/\{telefono\}/g, values.telefono)
+    .replace(/\{seguimiento\}/g, values.seguimiento);
 };
 
 export const buildSmsHref = (phone, message) => {

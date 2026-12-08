@@ -89,13 +89,19 @@ test('the bot creates orders idempotently and reads changes', async () => {
   const create = () => botPost({ request: new Request('https://shop.test/api/bot', { method: 'POST', headers: { ...auth(), 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', order: botOrder() }) }), env }, make);
   const first = await create();
   assert.equal(first.status, 200);
-  assert.equal((await first.json()).order.id, 'PED-WA-AB12-7');
+  const firstPayload = await first.json();
+  assert.equal(firstPayload.order.id, 'PED-WA-AB12-7');
+  assert.match(firstPayload.order.submissionKey, /^[0-9a-f-]{36}$/i);
+  assert.equal(firstPayload.trackingCode, 'PED-WA-AB12-7');
+  assert.equal(firstPayload.publicTrackingUrl, 'https://www.pideanda.com/?track=PED-WA-AB12-7');
+  assert.equal(firstPayload.trackingUrl, `https://www.pideanda.com/?track=PED-WA-AB12-7&token=${firstPayload.order.submissionKey}`);
   const again = await (await create()).json();
   assert.equal(again.repeated, true);
+  assert.equal(again.trackingUrl, firstPayload.trackingUrl);
   assert.equal(db.rows.size, 1);
   const list = await botGet({ request: new Request('https://shop.test/api/bot?action=orders&since=2026-12-01T00:00:00Z', { headers: auth() }), env }, make);
   const payload = await list.json();
-  assert.deepEqual(payload.orders.map(o => [o.id, o.status, o.paymentVerified]), [['PED-WA-AB12-7', 'Por Corroborar', false]]);
+  assert.deepEqual(payload.orders.map(o => [o.id, o.status, o.paymentVerified, o.trackingUrl]), [['PED-WA-AB12-7', 'Por Corroborar', false, firstPayload.trackingUrl]]);
 });
 
 test('without the right secret the bot API refuses everything', async () => {

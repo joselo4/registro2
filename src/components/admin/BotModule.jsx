@@ -35,7 +35,7 @@ const SALES_COPY_PRESETS = {
   promociones: 'Destaca nuestros packs ahorro, litros familiares de hasta 3 sabores y el envío gratis al superar el monto mínimo. Invita a probar el sabor de temporada.',
   mensaje_confirmar: '¡Qué buena elección! 😋 ¿Confirmas tu pedido así para empezar a prepararlo al instante? ✅',
   pregunta_confirmar: '¡Qué buena elección! 😋 ¿Confirmas tu pedido así para empezar a prepararlo al instante? ✅',
-  mensaje_pedido_registrado: '¡Gracias, {cliente}! 🎉 Tu pedido *#{numero}* ya está en marcha:\n\n{resumen}\n\n{dueno} lo valida en minutos ({pagos}). ¡Prepárate para disfrutar tu {negocio}! 🍦',
+  mensaje_pedido_registrado: '¡Gracias, {cliente}! 🎉 Tu pedido *#{numero}* ya está en marcha:\n\n{resumen}\n\n{dueno} lo valida en minutos ({pagos}).\n📍 Sigue tu pedido en vivo aquí: https://www.pideanda.com/#rastrear 🍦',
   mensaje_seguimiento: '¡Hola {cliente}! 👋 Soy {asistente} de *{negocio}* 🍦\nVi que estuviste mirando nuestros helados artesanales. Si aún te provoca algo rico hoy, dime qué sabor quieres y te lo preparamos en minutos 😋✨',
   mensaje_recordatorio: '¡Hola {cliente}! Tu pedido de *{negocio}* quedó a un paso 🍦 ¿Te ayudo a completarlo o prefieres cambiar algún sabor? Responde y lo alistamos al instante.',
   mensaje_pausa: '¡Hola! Ahora mismo estamos descansando 🌙, pero puedes dejarme tu pedido listo y serás de los primeros en recibirlo apenas abramos ({horario}) 🍦✨',

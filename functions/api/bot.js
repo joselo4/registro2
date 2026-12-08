@@ -13,8 +13,19 @@ import { money } from '../../src/utils/checkout.js';
 // Staff validate and dispatch WhatsApp orders here; the bot tells the customer each change.
 
 export const BOT_ORDER_ID_RE = /^PED-WA-[A-F0-9]{4}-\d{1,9}$/;
+export const PUBLIC_SITE_ORIGIN = 'https://www.pideanda.com';
 const text = (value, max = 160) => String(value ?? '').trim().slice(0, max);
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+export function botOrderTracking(order, origin = PUBLIC_SITE_ORIGIN) {
+  const id = String(order?.id || '').trim();
+  if (!id) return { trackingCode: '', trackingUrl: '', publicTrackingUrl: '' };
+  const base = String(origin || PUBLIC_SITE_ORIGIN).replace(/\/+$/, '');
+  const publicTrackingUrl = `${base}/?track=${encodeURIComponent(id)}`;
+  const token = String(order?.submissionKey || '').trim();
+  const trackingUrl = token ? `${publicTrackingUrl}&token=${encodeURIComponent(token)}` : publicTrackingUrl;
+  return { trackingCode: id, trackingUrl, publicTrackingUrl };
+}
 
 // The phone the customer gave; if they gave none (or not a real number), the WhatsApp
 // number they wrote from. WhatsApp ids are full numbers with country code (51 9xx xxx xxx).
@@ -81,6 +92,7 @@ export function buildBotOrder(order, now = new Date().toISOString()) {
     id: order.id,
     revision: 1,
     source: 'whatsapp',
+    submissionKey: globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : null,
     contactKey: onlyDigits(phone).slice(-9) || null,
     waId,
     botId: Number(order.botId) || null,
@@ -167,11 +179,13 @@ export function customerProfile(orders, phone) {
     name: text(last.customer?.name, 60),
     favorites,
     lastOrder: {
+      id: last.id || '',
       date: last.date || '',
       total: money(last.grandTotal || 0),
       items: (last.items || []).slice(0, 8).map(item => `${Number(item.quantity) || 1} ${text(item.name, 60)}`),
       address: withAddress ? text(withAddress.customer.address, 200) : '',
       zone: withAddress ? text(withAddress.customer.zone, 80) : '',
+      ...botOrderTracking(last),
     },
   };
 }
@@ -256,13 +270,16 @@ export async function onRequestGet({ request, env }, makeClient = createAdminCli
       .order('updated_at', { ascending: true })
       .limit(200);
     if (error) return fail(502, 'read', 'No se pudieron leer los pedidos.');
+    const siteOrigin = String(env.PUBLIC_SITE_URL || PUBLIC_SITE_ORIGIN).trim().replace(/\/+$/, '');
     const orders = (data || []).filter(row => row.value?.id).map(row => ({
       id: row.value.id,
       botId: row.value.botId ?? null,
       status: row.value.status,
       paymentVerified: row.value.paymentVerified === true,
       paymentMethod: row.value.customer?.paymentMethod || '',
+      driverName: text(row.value.assignedDriver?.name, 60),
       updatedAt: row.updated_at,
+      ...botOrderTracking(row.value, siteOrigin),
     }));
     return json({ ok: true, orders });
   } catch (err) {
@@ -285,7 +302,8 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
     const key = `order_${body.order.id}`;
     const { data: existing, error: readError } = await client.from('helados_sync').select('value').eq('key', key).maybeSingle();
     if (readError) return fail(502, 'read', 'No se pudo validar el pedido.');
-    if (existing?.value) return json({ ok: true, order: existing.value, repeated: true });   // the bot retried
+    const siteOrigin = String(env.PUBLIC_SITE_URL || PUBLIC_SITE_ORIGIN).trim().replace(/\/+$/, '');
+    if (existing?.value) return json({ ok: true, order: existing.value, repeated: true, ...botOrderTracking(existing.value, siteOrigin) });   // the bot retried
     const order = buildBotOrder(body.order);
     const { data: saved, error } = await client.from('helados_sync')
       .insert({ key, value: order, updated_at: order.updatedAt })
@@ -293,11 +311,11 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
       .maybeSingle();
     if (error?.code === '23505') {
       const { data: again } = await client.from('helados_sync').select('value').eq('key', key).maybeSingle();
-      if (again?.value) return json({ ok: true, order: again.value, repeated: true });
+      if (again?.value) return json({ ok: true, order: again.value, repeated: true, ...botOrderTracking(again.value, siteOrigin) });
     }
     if (error || !saved?.value) return fail(502, 'write', 'No se pudo guardar el pedido de WhatsApp.');
     await announceNewOrder(env, saved.value, waitUntil, client);
-    return json({ ok: true, order: saved.value });
+    return json({ ok: true, order: saved.value, ...botOrderTracking(saved.value, siteOrigin) });
   } catch (err) {
     return json({ ok: false, error: err.message || 'Error inesperado.' }, 500);
   }

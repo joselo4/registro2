@@ -31,8 +31,8 @@ La clave nunca llega al navegador: el panel habla con `/api/bot-chats` (chats) y
 | Llamada | Qué hace |
 |---|---|
 | `GET ?action=ping` | Prueba la conexión. |
-| `POST {action:'create', order}` | Crea el pedido `PED-WA-…` en estado «Por Corroborar». Si el bot reintenta, devuelve el mismo pedido. |
-| `GET ?action=orders&since=ISO` | Pedidos de WhatsApp que cambiaron desde esa fecha (el bot pregunta cada 20 s). |
+| `POST {action:'create', order}` | Crea el pedido `PED-WA-…` en estado «Por Corroborar» con `submissionKey` único y devuelve `trackingCode`, `trackingUrl` (enlace privado con `?track=...&token=...`) y `publicTrackingUrl`. Si el bot reintenta, devuelve el mismo pedido y enlaces. |
+| `GET ?action=orders&since=ISO` | Pedidos de WhatsApp que cambiaron desde esa fecha (el bot pregunta cada 20 s). Incluye `trackingCode`, `trackingUrl`, `publicTrackingUrl` y `driverName`. |
 | `POST {action:'proof', id, mediaId}` | Adjunta al pedido la foto del pago que mandó el cliente. |
 | `GET ?action=customer&phone=987654321` | Lo que la tienda sabe del cliente: cuántos pedidos, lo que más pide, el último pedido y su dirección (sin cancelados). El bot lo guarda 6 h. |
 
