@@ -1,10 +1,8 @@
-import { paymentDescription } from './orderLifecycle.js';
+import { customerGpsInfo, normalizeOrderStatus, orderStatusLabel, paymentDescription } from './orderLifecycle.js';
 
 export const ORDER_STATUSES = [
   'Por Corroborar',
-  'Pendiente',
   'Preparando',
-  'Listo',
   'En camino',
   'Entregado',
   'Cancelado',
@@ -28,31 +26,34 @@ export const formatTrackingShareMessage = ({ order, storeName = 'Friozo', origin
 };
 
 export const DEFAULT_SMS_TEMPLATES = {
-  'Por Corroborar': 'Hola {cliente}, recibimos tu pedido {pedido}. Estamos corroborando los datos para enviarlo a preparacion. Sigue tu pedido aqui: {seguimiento} {tienda}',
-  Pendiente: 'Hola {cliente}, tu pedido {pedido} fue confirmado. En breve iniciaremos la preparacion. Sigue el estado en vivo: {seguimiento} {tienda}',
-  Preparando: 'Hola {cliente}, tu pedido {pedido} ya esta en preparacion. Total: S/. {total}. Siguelo en vivo: {seguimiento} {tienda}',
-  Listo: 'Hola {cliente}, tu pedido {pedido} está listo para entregar. {seguimiento} {tienda}',
-  'En camino': 'Hola {cliente}, tu pedido {pedido} ya va en camino a {direccion}. Siguelo aqui: {seguimiento} {tienda}',
-  Entregado: 'Hola {cliente}, tu pedido {pedido} figura como entregado. Gracias por comprar en {tienda}.',
+  'Por Corroborar': 'Hola {cliente}, recibimos tu pedido {pedido} y lo estamos validando. Sigue tu pedido aqui: {seguimiento} {tienda}',
+  Preparando: 'Hola {cliente}, tu pedido {pedido} ya esta en preparacion (Total: S/. {total}). Siguelo en vivo: {seguimiento} {tienda}',
+  'En camino': 'Hola {cliente}, tu pedido {pedido} ya va en camino con {repartidor}{telefono_repartidor} hacia {direccion}. Siguelo aqui: {seguimiento} {tienda}',
+  Entregado: 'Hola {cliente}, tu pedido {pedido} fue entregado. Gracias por comprar en {tienda}.',
   Cancelado: 'Hola {cliente}, tu pedido {pedido} fue cancelado. Comunicate con {tienda} si necesitas ayuda.',
 };
 
 export const normalizeSmsTemplates = (templates = {}) =>
   ORDER_STATUSES.reduce((acc, status) => {
-    acc[status] = templates?.[status] || DEFAULT_SMS_TEMPLATES[status];
+    acc[status] = templates?.[status] || (status === 'Preparando' ? templates?.Pendiente : undefined) || DEFAULT_SMS_TEMPLATES[status];
     return acc;
   }, {});
 
 export const formatOrderStatusMessage = ({ template, order, status, storeName }) => {
   const customer = order?.customer || {};
+  const normalizedStatus = normalizeOrderStatus(status || order?.status || '');
+  const driverName = String(order?.assignedDriver?.name || '').trim() || 'nuestro repartidor';
+  const driverPhone = String(order?.assignedDriver?.phone || '').trim();
   const values = {
     cliente: customer.name || 'cliente',
     pedido: order?.id || '',
-    estado: status || order?.status || '',
+    estado: orderStatusLabel(normalizedStatus),
     tienda: storeName || 'la tienda',
     total: Number(order?.grandTotal || 0).toFixed(2),
     direccion: customer.address || customer.tableNumber || 'tu direccion',
     telefono: customer.phone || '',
+    repartidor: driverName,
+    telefono_repartidor: driverPhone ? ` (${driverPhone})` : '',
     seguimiento: buildOrderTrackingUrl(order),
   };
 
@@ -64,6 +65,8 @@ export const formatOrderStatusMessage = ({ template, order, status, storeName })
     .replace(/\{total\}/g, values.total)
     .replace(/\{direccion\}/g, values.direccion)
     .replace(/\{telefono\}/g, values.telefono)
+    .replace(/\{repartidor\}/g, values.repartidor)
+    .replace(/\{telefono_repartidor\}/g, values.telefono_repartidor)
     .replace(/\{seguimiento\}/g, values.seguimiento);
 };
 
@@ -77,6 +80,7 @@ export const formatDriverDispatchMessage = ({ order, storeName, driverName }) =>
   const customer = order?.customer || {};
   const address = customer.address || customer.tableNumber || 'No especificada';
   const reference = customer.reference ? ` (Ref: ${customer.reference})` : '';
+  const gps = customerGpsInfo(customer);
   const opCodeText = customer.operationCode ? ` · Op: ${customer.operationCode}` : '';
   const paymentText = order?.paymentVerified
     ? `✅ YA PAGADO (${customer.paymentMethod || 'Digital'}${opCodeText})`
@@ -87,7 +91,8 @@ export const formatDriverDispatchMessage = ({ order, storeName, driverName }) =>
     .join('\n');
 
   const mapsQuery = encodeURIComponent(`${address}, Andahuaylas, Peru`);
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
+  const mapsUrl = gps ? gps.mapsUrl : `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
+  const gpsLine = gps ? `\n🛰️ *GPS Exacto (${gps.label}):* ${gps.directionsUrl}` : '';
 
   return `🛵 *HOJA DE RUTA / DESPACHO DE REPARTO - ${(storeName || 'FRIOZO').toUpperCase()}*
 ━━━━━━━━━━━━━━━━━━━
@@ -96,7 +101,7 @@ export const formatDriverDispatchMessage = ({ order, storeName, driverName }) =>
 👤 *Cliente:* ${customer.name || 'Cliente'}
 📞 *Teléfono Cliente:* ${customer.phone || 'No especificado'}
 📍 *Dirección:* ${address}${reference}
-🗺️ *Ver en Mapa:* ${mapsUrl}
+🗺️ *Ver en Mapa:* ${mapsUrl}${gpsLine}
 💰 *Pago:* ${paymentText}
 📋 *Detalle del Pedido:*
 ${itemsText || '  • Ver comanda completa'}

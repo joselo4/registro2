@@ -54,7 +54,7 @@ test('secret comparison is exact', async () => {
   assert.equal(await sameSecret(SECRET, `${SECRET}x`), false);
 });
 
-test('WhatsApp orders are validated and enter as Por Corroborar', () => {
+test('WhatsApp orders are validated and enter as Por Corroborar, including GPS-only delivery pins', () => {
   assert.equal(validateBotOrder(botOrder()), null);
   assert.match(validateBotOrder(botOrder({ grandTotal: 99 })), /total/);
   assert.match(validateBotOrder(botOrder({ id: 'PED-123' })), /inválido/);
@@ -63,6 +63,12 @@ test('WhatsApp orders are validated and enter as Por Corroborar', () => {
   assert.equal(order.source, 'whatsapp');
   assert.equal(order.customer.paymentTiming, 'Al llegar');
   assert.equal(order.grandTotal, 26);
+
+  const gpsOnly = botOrder({ customer: { ...botOrder().customer, address: '', gps: { lat: -13.65542, lng: -73.38721 } } });
+  assert.equal(validateBotOrder(gpsOnly), null);
+  const builtGps = buildBotOrder(gpsOnly);
+  assert.deepEqual(builtGps.customer.gps, { lat: -13.65542, lng: -73.38721 });
+  assert.equal(builtGps.customer.address, 'Ubicación GPS enviada');
 });
 
 test('sin teléfono, el pedido toma el número de WhatsApp desde el que escribió', () => {

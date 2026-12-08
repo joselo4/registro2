@@ -1,11 +1,9 @@
-import { orderStatusTimestamp, orderStatusLabel } from './orderLifecycle.js';
+import { normalizeOrderStatus, orderStatusTimestamp, orderStatusLabel } from './orderLifecycle.js';
 
 // Minutes an order may stay in each open status before the panel calls it late.
 export const STATUS_LIMIT_MINUTES = {
   'Por Corroborar': 5,
-  Pendiente: 10,
   Preparando: 20,
-  Listo: 15,
   'En camino': 45,
 };
 
@@ -22,7 +20,8 @@ const minutesSince = (timestamp, now) => {
 export function attentionLimits(custom) {
   const limits = { ...STATUS_LIMIT_MINUTES };
   for (const status of Object.keys(limits)) {
-    const value = Math.round(Number(custom?.[status]));
+    const raw = custom?.[status] ?? (status === 'Preparando' ? custom?.Pendiente : undefined);
+    const value = Math.round(Number(raw));
     if (Number.isFinite(value) && value >= 1 && value <= 240) limits[status] = value;
   }
   return limits;
@@ -30,11 +29,12 @@ export function attentionLimits(custom) {
 
 export function orderAttention(orders, now = Date.now(), customLimits = null) {
   const limits = attentionLimits(customLimits);
-  const open = (Array.isArray(orders) ? orders : []).filter(order => order && limits[order.status] !== undefined);
+  const open = (Array.isArray(orders) ? orders : []).filter(order => order?.id && limits[normalizeOrderStatus(order.status)] !== undefined);
   const timed = open.map(order => {
-    const minutes = minutesSince(orderStatusTimestamp(order, order.status) || order.date, now);
-    const limit = limits[order.status];
-    return { order, status: order.status, label: orderStatusLabel(order.status), minutes, limit, late: minutes >= limit };
+    const status = normalizeOrderStatus(order.status);
+    const minutes = minutesSince(orderStatusTimestamp(order, order.status) || orderStatusTimestamp(order, status) || order.date, now);
+    const limit = limits[status];
+    return { order, status, label: orderStatusLabel(status), minutes, limit, late: minutes >= limit };
   });
   const toValidate = timed.filter(entry => entry.status === 'Por Corroborar').sort((a, b) => b.minutes - a.minutes);
   // Orders waiting for validation already have their own line with their wait time.

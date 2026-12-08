@@ -14,7 +14,7 @@ test('orders waiting for validation are listed oldest first', () => {
 
 test('an order is late once it passes the limit for its current status', () => {
   const result = orderAttention([
-    order('PED-1', 'Pendiente', STATUS_LIMIT_MINUTES.Pendiente),
+    order('PED-1', 'Preparando', STATUS_LIMIT_MINUTES.Preparando),
     order('PED-2', 'Preparando', 5),
     order('PED-3', 'En camino', 50),
     order('PED-4', 'Entregado', 300),
@@ -61,13 +61,13 @@ test('Telegram notice flags orders that wait for validation', async () => {
   assert.ok(queued.includes('2x Paleta') && queued.includes('S/. 12.00'));
 });
 
-test('shop limits override defaults within a safe range', async () => {
+test('shop limits override defaults within a safe range and migrate legacy Pendiente limits', async () => {
   const { attentionLimits } = await import('../src/utils/orderAttention.js');
-  const limits = attentionLimits({ Pendiente: 3, Preparando: 0, Listo: 999, 'En camino': '30' });
-  assert.equal(limits.Pendiente, 3);
+  const limits = attentionLimits({ Pendiente: 12, Preparando: 0, 'En camino': '30' });
   assert.equal(limits.Preparando, STATUS_LIMIT_MINUTES.Preparando);
-  assert.equal(limits.Listo, STATUS_LIMIT_MINUTES.Listo);
   assert.equal(limits['En camino'], 30);
-  const result = orderAttention([order('PED-Q', 'Pendiente', 4)], NOW, { Pendiente: 3 });
+  const migrated = attentionLimits({ Pendiente: 12 });
+  assert.equal(migrated.Preparando, 12);
+  const result = orderAttention([order('PED-Q', 'Preparando', 14)], NOW, { Preparando: 12 });
   assert.equal(result.overdue.length, 1);
 });

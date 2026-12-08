@@ -362,6 +362,7 @@ export default function Cart({
         paymentTiming: effectivePaymentTiming,
         operationCode: sanitizedOpCode,
         cashNote,
+        gps: orderType === 'Delivery' ? gps : null,
         total,
       });
       if (!pendingSubmissionRef.current || pendingSubmissionRef.current.fingerprint !== submissionFingerprint || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pendingSubmissionRef.current.key)) {
@@ -429,10 +430,11 @@ export default function Cart({
       } else if (orderType === 'Llevar') {
         destLine = `*Pedido:* Recojo en Tienda / Llevar`;
       }
+      const gpsLine = orderType === 'Delivery' && gps ? `\n*Ubicación GPS:* https://www.google.com/maps?q=${gps.lat},${gps.lng}` : '';
       const opCodeLine = sanitizedOpCode ? `\n*N° Operación (${paymentMethod}):* ${sanitizedOpCode}` : '';
       const cashNoteLine = cashNote ? `\n*Nota:* ${cashNote}` : '';
       const trackerLink = `\n\n*Sigue tu pedido en vivo aquí:*\n${window.location.origin}${window.location.pathname}?track=${encodeURIComponent(orderId)}&token=${encodeURIComponent(newOrder.submissionKey)}`;
-      let whatsappMessage = `${whatsappGreeting}\n\n*Código:* ${orderId}\n*Cliente:* ${finalName}\n${destLine}\n*WhatsApp:* ${finalPhone}\n*Pago:* ${paymentMethod} · ${effectivePaymentTiming}${opCodeLine}${cashNoteLine}\n\n*Pedido:*\n${itemsText}\n\n*Subtotal:* S/ ${cartSubtotal.toFixed(2)}${couponLine}\n*Delivery:* S/ ${activeDeliveryFee.toFixed(2)}\n*Total:* S/ ${total.toFixed(2)}${trackerLink}\n\n${whatsappFooter}`;
+      let whatsappMessage = `${whatsappGreeting}\n\n*Código:* ${orderId}\n*Cliente:* ${finalName}\n${destLine}${gpsLine}\n*WhatsApp:* ${finalPhone}\n*Pago:* ${paymentMethod} · ${effectivePaymentTiming}${opCodeLine}${cashNoteLine}\n\n*Pedido:*\n${itemsText}\n\n*Subtotal:* S/ ${cartSubtotal.toFixed(2)}${couponLine}\n*Delivery:* S/ ${activeDeliveryFee.toFixed(2)}\n*Total:* S/ ${total.toFixed(2)}${trackerLink}\n\n${whatsappFooter}`;
       
       let whatsappUrl = buildWhatsAppHref(storePhone, whatsappMessage);
       // If the web can't save the order, the customer can still send it by WhatsApp (without the tracking link).

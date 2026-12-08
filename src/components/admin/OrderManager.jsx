@@ -122,7 +122,7 @@ function PaymentProofButton({ order }) {
 }
 import { buildSmsHref, formatOrderStatusMessage, normalizeSmsTemplates, formatDriverDispatchMessage, buildWhatsAppHref, formatTrackingShareMessage } from '../../utils/orderMessaging';
 import { getCollectionPaymentMethods } from '../../utils/paymentMethods';
-import { isPaymentOnArrival, orderPaymentTiming, requiresAdvancePayment, isRecognizedSale, orderRecognizedAt } from '../../utils/orderLifecycle';
+import { customerGpsInfo, isPaymentOnArrival, normalizeOrderStatus, orderPaymentTiming, requiresAdvancePayment, isRecognizedSale, orderRecognizedAt } from '../../utils/orderLifecycle';
 import { getOrderStageInfo } from '../../utils/orderValidation';
 import { printThermalTicket } from '../../utils/escposTicket';
 import {
@@ -260,24 +260,21 @@ export default function OrderManager({
       const updated = {
         ...order,
         paymentVerified: true,
-        status: 'Pendiente',
+        status: 'Preparando',
         updatedAt: new Date().toISOString()
       };
       if (!await onUpdateOrders(orders.map(o => o.id === order.id ? updated : o))) return;
       playPaymentVerifiedSound();
-      if (addLog) addLog(`Pedido ${order.id} aceptado con abono verificado de S/ ${totalStr} por ${currentUser?.name}`);
-      openStatusSms(order, 'Pendiente');
+      triggerDeviceVibration([150, 80, 150]);
+      if (addLog) addLog(`Pedido ${order.id} validado con abono verificado de S/ ${totalStr} y pasado a preparación por ${currentUser?.name}`);
+      openStatusSms(updated, 'Preparando');
       return;
     }
 
-    handleStatusChange(order, 'Pendiente', `Pedido ${order.id} aceptado y confirmado por ${currentUser?.name}`);
-  };
-
-  const handleSendToKitchen = async (order) => {
-    if (!await handleStatusChange(order, 'Preparando', `Pedido ${order.id} enviado a preparación por ${currentUser?.name}`)) return;
-    playKitchenSound();
-    triggerDeviceVibration([200, 100, 200]);
-
+    if (await handleStatusChange(order, 'Preparando', `Pedido ${order.id} validado y enviado a preparación por ${currentUser?.name}`)) {
+      playKitchenSound();
+      triggerDeviceVibration([200, 100, 200]);
+    }
   };
 
   const handleCompleteOrder = async order => {
@@ -297,9 +294,9 @@ export default function OrderManager({
     );
   };
 
-  const handleAssignDriver = async (order, driverIdentifier) => {
+  const handleAssignDriver = async (order, driverIdentifier, { autoDispatch = false } = {}) => {
     if (driverIdentifier === '__NEW_DRIVER__') {
-      setQuickDriverModal({ order });
+      setQuickDriverModal({ order, autoDispatch });
       return;
     }
     let assignedDriver = null;
@@ -313,6 +310,16 @@ export default function OrderManager({
       };
     } else if (order.assignedDriver && String(order.assignedDriver.id || order.assignedDriver.email) === String(driverIdentifier)) {
       assignedDriver = order.assignedDriver;
+    }
+
+    if (autoDispatch && assignedDriver) {
+      await handleStatusChange(
+        { ...order, assignedDriver },
+        'En camino',
+        `Pedido ${order.id} asignado a ${assignedDriver.name} y enviado en camino por ${currentUser?.name}`,
+        { assignedDriver }
+      );
+      return;
     }
 
     const updated = {
@@ -360,23 +367,29 @@ export default function OrderManager({
     };
 
     const targetOrder = quickDriverModal.order;
-    const updated = {
-      ...targetOrder,
-      assignedDriver,
-      updatedAt: new Date().toISOString()
-    };
-
-    const saved = await onUpdateOrders(orders.map(o => o.id === targetOrder.id ? updated : o));
-    if (!saved) return;
+    const shouldDispatch = quickDriverModal.autoDispatch === true;
+    if (shouldDispatch) {
+      const dispatched = await onUpdateOrderStatus(targetOrder.id, 'En camino', { assignedDriver });
+      if (!dispatched) return;
+      openStatusSms({ ...targetOrder, assignedDriver }, 'En camino');
+    } else {
+      const updated = {
+        ...targetOrder,
+        assignedDriver,
+        updatedAt: new Date().toISOString()
+      };
+      const saved = await onUpdateOrders(orders.map(o => o.id === targetOrder.id ? updated : o));
+      if (!saved) return;
+    }
     setQuickDriverModal(null);
     setQuickDriverName('');
     setQuickDriverPhone('');
     const nextStaff = [...(staffUsers || []), newDriverUser];
     if (onUpdateStaffUsers) onUpdateStaffUsers(nextStaff);
     if (addLog) {
-      addLog(`Repartidor ${assignedDriver.name} registrado y asignado al pedido ${targetOrder.id}`);
+      addLog(`Repartidor ${assignedDriver.name} registrado y asignado al pedido ${targetOrder.id}${shouldDispatch ? ' (En camino)' : ''}`);
     }
-    alert(`¡Repartidor ${assignedDriver.name} registrado y asignado con éxito!`);
+    alert(shouldDispatch ? `¡Repartidor ${assignedDriver.name} asignado y pedido en camino!` : `¡Repartidor ${assignedDriver.name} registrado y asignado con éxito!`);
   };
 
   const handleDispatchToDriverWhatsApp = (order) => {
@@ -610,6 +623,16 @@ export default function OrderManager({
                   customer: { ...editingOrder.customer, address: e.target.value }
                 })}
               />
+              {customerGpsInfo(editingOrder.customer) && (
+                <a
+                  href={customerGpsInfo(editingOrder.customer).mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ display: 'inline-block', marginTop: '4px', fontSize: '0.75rem', fontWeight: 700, color: 'var(--info)' }}
+                >
+                  📍 Ver ubicación GPS del cliente ({customerGpsInfo(editingOrder.customer).label})
+                </a>
+              )}
             </div>
             <div className="form-group">
               <label style={{ fontSize: '0.75rem' }}>Método de Pago</label>
@@ -786,7 +809,10 @@ export default function OrderManager({
   }
 
   // --- FILTRAR PEDIDOS ---
-  let filtered = orderFilter === 'all' ? orders : orders.filter(o => o.status === orderFilter);
+  const normalizedFilter = orderFilter === 'all' || orderFilter === 'Cancelado' ? orderFilter : normalizeOrderStatus(orderFilter);
+  let filtered = normalizedFilter === 'all'
+    ? orders
+    : orders.filter(o => (o.status === 'Cancelado' ? 'Cancelado' : normalizeOrderStatus(o.status)) === normalizedFilter);
   if (searchQuery.trim() !== '') {
     const q = searchQuery.toLowerCase().trim();
     filtered = filtered.filter(o => 
@@ -849,9 +875,11 @@ export default function OrderManager({
   }
 
   // Work queue order: what blocks the customer first (payment to validate), then oldest open orders; closed ones last, newest first.
-  const STAGE_RANK = { 'Por Corroborar': 0, Pendiente: 1, Preparando: 2, Listo: 3, 'En camino': 4 };
+  const STAGE_RANK = { 'Por Corroborar': 0, Preparando: 1, 'En camino': 2 };
   filtered = [...filtered].sort((a, b) => {
-    const ra = STAGE_RANK[a.status] ?? 9, rb = STAGE_RANK[b.status] ?? 9;
+    const sa = a.status === 'Cancelado' ? 'Cancelado' : normalizeOrderStatus(a.status);
+    const sb = b.status === 'Cancelado' ? 'Cancelado' : normalizeOrderStatus(b.status);
+    const ra = STAGE_RANK[sa] ?? 9, rb = STAGE_RANK[sb] ?? 9;
     if (ra !== rb) return ra - rb;
     const ta = Date.parse(a.date) || 0, tb = Date.parse(b.date) || 0;
     return ra === 9 ? tb - ta : ta - tb;
@@ -860,9 +888,7 @@ export default function OrderManager({
   const todayStr = new Date().toDateString();
   const kpis = {
     toCorroborate: orders.filter(o => o.status === 'Por Corroborar').length,
-    pending: orders.filter(o => o.status === 'Pendiente').length,
-    preparing: orders.filter(o => o.status === 'Preparando').length,
-    ready: orders.filter(o => o.status === 'Listo').length,
+    preparing: orders.filter(o => o.status !== 'Cancelado' && normalizeOrderStatus(o.status) === 'Preparando').length,
     delivery: orders.filter(o => o.status === 'En camino').length,
     delivered: orders.filter(o => o.status === 'Entregado').length,
     todaySales: orders
@@ -1038,18 +1064,16 @@ export default function OrderManager({
           <div className="order-stage-bar">
             {[
               { id: 'all', label: 'Todos', count: orders.length },
-              { id: 'Por Corroborar', label: 'Por validar', count: kpis.toCorroborate, highlight: kpis.toCorroborate > 0 },
-              { id: 'Pendiente', label: 'Confirmados', count: kpis.pending },
-              { id: 'Preparando', label: 'Preparando', count: kpis.preparing },
-              { id: 'Listo', label: 'Listos', count: kpis.ready },
+              { id: 'Por Corroborar', label: 'Validando', count: kpis.toCorroborate, highlight: kpis.toCorroborate > 0 },
+              { id: 'Preparando', label: 'En preparación', count: kpis.preparing },
               { id: 'En camino', label: 'En camino', count: kpis.delivery },
-              { id: 'Entregado', label: 'Entregados', count: kpis.delivered },
+              { id: 'Entregado', label: 'Entregado', count: kpis.delivered },
               { id: 'Cancelado', label: 'Cancelados', count: orders.filter(o => o.status === 'Cancelado').length }
             ].map(f => (
               <button
                 key={f.id}
-                className={`filter-btn order-stage ${orderFilter === f.id ? 'active' : ''} ${f.highlight ? 'is-urgent' : ''}`}
-                aria-pressed={orderFilter === f.id}
+                className={`filter-btn order-stage ${normalizedFilter === f.id ? 'active' : ''} ${f.highlight ? 'is-urgent' : ''}`}
+                aria-pressed={normalizedFilter === f.id}
                 onClick={() => setOrderFilter(f.id)}
               >
                 {f.label} ({f.count})
@@ -1247,7 +1271,7 @@ export default function OrderManager({
                                     : `En ruta con ${order.assignedDriver?.name || 'repartidor'}`}
                               </span>
                             )}
-                            {order.assignedDriver && order.status === 'Listo' && (
+                            {order.assignedDriver && !['Entregado', 'Cancelado'].includes(order.status) && order.status !== 'Por Corroborar' && (
                               <button
                                 type="button"
                                 onClick={() => handleDispatchToDriverWhatsApp(order)}
@@ -1366,43 +1390,32 @@ export default function OrderManager({
                       </td>
                       <td data-label="Acciones" className="order-actions-cell">
                         <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', alignItems: 'center' }}>
-                          {/* Acciones principales secuenciales adaptadas al canal */}
+                          {/* Acciones principales secuenciales en 4 etapas */}
                           {order.status === 'Por Corroborar' && (
                             <button
                               className="admin-action-btn order-primary"
                               onClick={() => handleValidateAndAcceptOrder(order)}
-                              title={requiresAdvancePayment(order) ? 'Validar el abono y aceptar el pedido' : 'Aceptar el pedido sin validar pago; cobrará el repartidor al entregar'}
+                              title={requiresAdvancePayment(order) ? 'Validar el abono y pasar a preparación' : 'Aceptar el pedido y pasar a preparación'}
                             >
-                              {requiresAdvancePayment(order) && !order.paymentVerified ? `Validar ${order.customer?.paymentMethod || 'pago'} · S/ ${Number(order.grandTotal || 0).toFixed(2)}` : 'Aceptar pedido'}
+                              {requiresAdvancePayment(order) && !order.paymentVerified ? `Validar ${order.customer?.paymentMethod || 'pago'} · S/ ${Number(order.grandTotal || 0).toFixed(2)}` : 'Pasar a preparación'}
                             </button>
                           )}
-                          {order.status === 'Pendiente' && (
-                            <button
-                              className="admin-action-btn order-primary"
-                              onClick={() => handleSendToKitchen(order)}
-                              title="Pasar el pedido a Preparación"
-                            >
-                              Enviar a preparación
-                            </button>
-                          )}
-                          {order.status === 'Preparando' && <button className="admin-action-btn order-primary" onClick={() => handleStatusChange(order, 'Listo', `Pedido ${order.id} listo para entregar`)}>Marcar listo</button>}
-                          {order.status === 'Listo' && isDelivery && (
+                          {order.status !== 'Cancelado' && normalizeOrderStatus(order.status) === 'Preparando' && isDelivery && (
                             <button
                               className="admin-action-btn order-primary"
                               onClick={() => {
                                 if (!order.assignedDriver) {
-                                  alert("⚠️ Para despachar a ruta, primero debes asignar un repartidor al pedido.");
-                                  setQuickDriverModal({ order });
+                                  setQuickDriverModal({ order, autoDispatch: true });
                                   return;
                                 }
-                                handleStatusChange(order, 'En camino', `Pedido ${order.id} despachado a ruta por ${currentUser?.name}`);
+                                handleStatusChange(order, 'En camino', `Pedido ${order.id} enviado en camino por ${currentUser?.name}`);
                               }}
-                              title="Despachar con repartidor a domicilio"
+                              title="Asignar repartidor si falta y marcar pedido en camino"
                             >
-                              Despachar
+                              Enviar en camino
                             </button>
                           )}
-                          {order.status === 'Listo' && isMesa && (
+                          {order.status !== 'Cancelado' && normalizeOrderStatus(order.status) === 'Preparando' && isMesa && (
                             <button
                               className="admin-action-btn order-primary"
                               onClick={() => handleStatusChange(order, 'Entregado', `Pedido ${order.id} servido en mesa por ${currentUser?.name}`)}
@@ -1411,13 +1424,13 @@ export default function OrderManager({
                               Servido en mesa
                             </button>
                           )}
-                          {order.status === 'Listo' && !isDelivery && !isMesa && (
+                          {order.status !== 'Cancelado' && normalizeOrderStatus(order.status) === 'Preparando' && !isDelivery && !isMesa && (
                             <button
                               className="admin-action-btn order-primary"
                               onClick={() => handleCompleteOrder(order)}
                               title="Marcar como entregado al cliente"
                             >
-                              Entregar al cliente
+                              Marcar entregado
                             </button>
                           )}
                           {order.status === 'En camino' && (
@@ -1713,14 +1726,14 @@ export default function OrderManager({
                     onClick={() => {
                       const sel = document.getElementById('quick-select-existing-driver');
                       if (sel && sel.value) {
-                        handleAssignDriver(quickDriverModal.order, sel.value);
+                        handleAssignDriver(quickDriverModal.order, sel.value, { autoDispatch: quickDriverModal.autoDispatch === true });
                         setQuickDriverModal(null);
                       } else {
                         alert("Selecciona un colaborador de la lista.");
                       }
                     }}
                   >
-                    Asignar
+                    {quickDriverModal.autoDispatch ? 'Asignar y enviar' : 'Asignar'}
                   </button>
                 </div>
               </div>
@@ -1791,6 +1804,7 @@ const digits = (value) => String(value || '').replace(/\D/g, '');
 const samePhone = (a, b) => Boolean(a && b) && digits(a).slice(-9) === digits(b).slice(-9);
 export function OrderContact({ order, storeName = '' }) {
   const c = order?.customer || {};
+  const gps = customerGpsInfo(c);
   const phone = digits(c.phone).length >= 7 ? c.phone : '';
   const waRaw = String(c.whatsapp || order?.waId || '');
   const waNumber = /^\+?\d+$/.test(waRaw) ? digits(waRaw) : '';   // a BSUID is not a phone
@@ -1814,6 +1828,31 @@ export function OrderContact({ order, storeName = '' }) {
       )}
       {c.address && <div style={line}>{c.address}{c.zone ? ` · ${c.zone}` : ''}</div>}
       {c.reference && <div style={line}>Ref.: {c.reference}</div>}
+      {gps && (
+        <div className="order-contact-gps" style={{ marginTop: '4px' }}>
+          <a
+            href={gps.mapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              padding: '3px 8px',
+              borderRadius: '6px',
+              background: 'rgba(26, 86, 196, 0.1)',
+              border: '1px solid rgba(26, 86, 196, 0.35)',
+              color: 'var(--info)',
+              fontSize: '0.74rem',
+              fontWeight: 700,
+              textDecoration: 'none',
+            }}
+            title={`Abrir coordenadas exactas en Google Maps (${gps.label})`}
+          >
+            📍 Ver ubicación GPS ({gps.label})
+          </a>
+        </div>
+      )}
       {c.notes && <div style={line}>Nota: {c.notes}</div>}
     </div>
   );

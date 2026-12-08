@@ -1,7 +1,7 @@
 import { createAdminClient, fail, hasActiveStaffRecord, json, sameOriginRequest } from './_security.js';
 import { saveOrderChange, fetchAllSyncRows } from '../../src/utils/orderRepository.js';
-import { mergeOrders, orderPaymentTiming, trackingExpired } from '../../src/utils/orderLifecycle.js';
-import { orderStaffRole, driverOwnsOrder, allowedOrderChange } from './_orderAccess.js';
+import { mergeOrders, normalizeOrderStatus, orderPaymentTiming, trackingExpired } from '../../src/utils/orderLifecycle.js';
+import { orderStaffRole, driverOwnsOrder, allowedOrderChange, readStaffPermissions, staffCanOpen, hasFullOrderScope } from './_orderAccess.js';
 import { getEnabledPaymentMethods } from '../../src/utils/paymentMethods.js';
 import { money } from '../../src/utils/checkout.js';
 import { isShopOpenCurrently } from '../../src/utils/storeHours.js';
@@ -66,6 +66,26 @@ const TRACKING_EXPIRED = 'El seguimiento de este pedido terminó: está disponib
 const ORDER_ID_RE = /^PED-[A-Z0-9-]{4,40}$/;
 const RECEIPT_TOKEN_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ownsReceipt = (order, token) => Boolean(RECEIPT_TOKEN_RE.test(String(token || '')) && order?.submissionKey === token);
+const publicDriverView = (driver) => (driver && (driver.name || driver.phone)
+  ? { name: trimText(driver.name, 80), phone: trimText(driver.phone, 40) }
+  : null);
+
+const withStaffDriverPhone = async (client, order) => {
+  if (!order?.assignedDriver || order.assignedDriver.phone) return order;
+  try {
+    const { data } = await client.from('helados_sync').select('value').eq('key', 'staff_users').maybeSingle();
+    const list = Array.isArray(data?.value) ? data.value : [];
+    const match = list.find(u =>
+      (order.assignedDriver.id && u?.id && String(u.id) === String(order.assignedDriver.id)) ||
+      (order.assignedDriver.email && u?.email && String(u.email).toLowerCase() === String(order.assignedDriver.email).toLowerCase())
+    );
+    if (match?.phone) {
+      return { ...order, assignedDriver: { ...order.assignedDriver, phone: trimText(match.phone, 40) } };
+    }
+  } catch { /* ignore enrichment failure */ }
+  return order;
+};
+
 const publicTrackingView = (order) => ({
   id: order.id,
   status: order.status,
@@ -73,6 +93,7 @@ const publicTrackingView = (order) => ({
   updatedAt: order.updatedAt,
   statusHistory: order.statusHistory,
   customer: { orderType: order.customer?.orderType },
+  ...(publicDriverView(order.assignedDriver) ? { assignedDriver: publicDriverView(order.assignedDriver) } : {}),
   limited: true,
 });
 
@@ -171,7 +192,7 @@ const validateOperatorOrderForCreate = (order) => {
   if (['Mesa', 'Mesa_Llevar'].includes(orderType) && !/^[1-9]\d{0,2}$/.test(String(order.customer.tableNumber || ''))) return 'Número de mesa inválido.';
   if (orderType === 'Delivery' && trimText(order.customer.address, 200).length < 5) return 'Falta la dirección de entrega.';
   if (!trimText(order.customer.paymentMethod, 60)) return 'Selecciona un método de pago.';
-  if (!['Pendiente', 'Entregado'].includes(order.status)) return 'El pedido del operador debe iniciar en cola o como venta terminada.';
+  if (!['Preparando', 'Pendiente', 'Entregado'].includes(order.status)) return 'El pedido del operador debe iniciar en preparación o como venta terminada.';
   if (order.status === 'Entregado' && order.paymentVerified !== true) return 'Una venta terminada requiere cobro confirmado.';
   const subtotal = money(order.items.reduce((sum, item) => sum + money(item.price) * Number(item.quantity), 0));
   const deliveryFee = Number(order.deliveryFee ?? 0);
@@ -203,8 +224,13 @@ export async function onRequestGet({ request, env }, makeClient = createAdminCli
       if (!user) return fail(403, 'auth', 'Inicia sesión con una cuenta de operador.');
       const rows = await fetchAllSyncRows(client);
       const legacy = rows.find(row => row.key === 'orders')?.value;
+      const staffPermissions = rows.find(row => row.key === 'staff_permissions')?.value || {};
       let orders = mergeOrders(legacy, rows.filter(row => row.key.startsWith('order_') && !row.key.startsWith('order_call_')).map(row => row.value));
-      if (orderStaffRole(user) === 'repartidor') orders = orders.filter(order => driverOwnsOrder(user, order));
+      if (!hasFullOrderScope(user, staffPermissions)) {
+        orders = staffCanOpen(user, 'driver_panel', staffPermissions)
+          ? orders.filter(order => driverOwnsOrder(user, order))
+          : [];
+      }
       return json({ ok: true, orders });
     }
     const id = cleanOrderId(url.searchParams.get('id'));
@@ -225,12 +251,16 @@ export async function onRequestGet({ request, env }, makeClient = createAdminCli
       if (legacyError) return fail(502, 'read', 'No se pudo consultar el historial de pedidos.');
       const order = Array.isArray(legacy?.value) && legacy.value.find(item => cleanOrderId(item?.id) === id);
       if (order && trackingExpired(order)) return fail(410, 'expired', TRACKING_EXPIRED);
-      if (order) return json({ ok: true, order: ownsReceipt(order, receiptToken) ? order : publicTrackingView(order) });
+      if (order) {
+        const enriched = await withStaffDriverPhone(adminClient, order);
+        return json({ ok: true, order: ownsReceipt(enriched, receiptToken) ? enriched : publicTrackingView(enriched) });
+      }
       return fail(404, 'not_found', 'Pedido no encontrado.');
     }
 
     if (trackingExpired(data.value)) return fail(410, 'expired', TRACKING_EXPIRED);
-    return json({ ok: true, order: ownsReceipt(data.value, receiptToken) ? data.value : publicTrackingView(data.value) });
+    const enriched = await withStaffDriverPhone(adminClient, data.value);
+    return json({ ok: true, order: ownsReceipt(enriched, receiptToken) ? enriched : publicTrackingView(enriched) });
   } catch (err) {
     return json({ error: err.message || 'Error inesperado.' }, 500);
   }
@@ -254,7 +284,8 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
       if (!user) return fail(403, 'auth', 'Inicia sesión con una cuenta de operador.');
       if (!isPlainObject(body.order) || !isPlainObject(body.previous) || !/^(PED|FIS|ORD)-[A-Z0-9-]{3,40}$/.test(body.order.id) || JSON.stringify(body).length > 150000) return fail(400, 'input', 'Pedido inválido.');
       if (cleanOrderId(body.previous.id) !== cleanOrderId(body.order.id)) return fail(400, 'input', 'El código del pedido no puede cambiar al actualizar.');
-      if (!allowedOrderChange(user, body.previous, body.order)) return fail(403, 'auth', 'Tu rol no permite este cambio de pedido.');
+      const staffPermissions = await readStaffPermissions(client);
+      if (!allowedOrderChange(user, body.previous, body.order, staffPermissions)) return fail(403, 'auth', 'Tu rol o permisos no permiten este cambio de pedido.');
       const staffRole = orderStaffRole(user);
       if (staffRole !== 'admin' && body.previous.paymentVerified) {
         const lockedFinancial = ['grandTotal', 'total', 'discount', 'deliveryFee', 'items', 'paymentVerified', 'paymentVerifiedBy', 'paymentVerifiedAt'];
@@ -326,12 +357,16 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
       const client = await makeClient(env);
       const user = await staffSession(request, client);
       const role = orderStaffRole(user);
-      if (!['admin', 'vendedor', 'cajero', 'mozo'].includes(role)) return fail(403, 'auth', 'Tu rol no permite registrar pedidos o ventas.');
+      const staffPermissions = await readStaffPermissions(client);
+      if (!role || (role !== 'admin' && !['ordertaker', 'table_orders', 'orders'].some(mod => staffCanOpen(user, mod, staffPermissions)))) {
+        return fail(403, 'auth', 'Tus permisos no permiten registrar pedidos o ventas.');
+      }
       const order = body.order;
       const validationError = validateOperatorOrderForCreate(order);
       if (validationError) return fail(400, 'input', validationError);
 
       const id = cleanOrderId(order.id);
+      const normalizedStatus = normalizeOrderStatus(order.status);
       const isCourtesy = Number(order.grandTotal) === 0 && order.customer.paymentMethod === 'Cortesía/Gratis';
       const paymentError = await validatePaymentAvailability(client, null, order, { enforceStoreHours: false, skipPayment: isCourtesy });
       if (paymentError) return fail(400, 'payment', paymentError);
@@ -354,10 +389,10 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
         couponCode: trimText(order.couponCode, 80) || null,
         grandTotal: Number(order.grandTotal),
         paymentVerified,
-        tablePaid: order.status === 'Entregado' && order.tablePaid === true && paymentVerified,
+        tablePaid: normalizedStatus === 'Entregado' && order.tablePaid === true && paymentVerified,
         assignedDriver: null,
-        status: order.status,
-        statusHistory: [{ status: order.status, timestamp: now }],
+        status: normalizedStatus,
+        statusHistory: [{ status: normalizedStatus, timestamp: now }],
         date: safeDate(order.date),
         updatedAt: now,
         isOperator: true,
@@ -365,7 +400,7 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
           paymentVerifiedAt: now,
           paymentVerifiedBy: { id: user.id || null, email: user.email || null, role },
         } : {}),
-        ...(order.status === 'Entregado' ? { deliveredAt: now } : {}),
+        ...(normalizedStatus === 'Entregado' ? { deliveredAt: now } : {}),
       };
       const { data: saved, error } = await client
         .from('helados_sync')

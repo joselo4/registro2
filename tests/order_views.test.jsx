@@ -8,30 +8,41 @@ import DriverDeliveryPanel from '../src/components/admin/DriverDeliveryPanel.jsx
 const order = status => ({ id: `PED-${status === 'Por Corroborar' ? 'VALIDAR' : status.toUpperCase()}`, status, date: new Date().toISOString(), customer: { name: 'Cliente de prueba', phone: '999999999', paymentMethod: 'Efectivo', orderType: 'Delivery', address: 'Dirección de prueba' }, assignedDriver: { id: 'driver', email: 'driver@example.test' }, grandTotal: 10, total: 10, deliveryFee: 0, items: [{ type: 'pack', name: 'Helado', quantity: 1, price: 10 }], statusHistory: [] });
 const props = { flavors: [], toppings: [], bases: [], packs: [], shopConfig: {}, currentUser: { name: 'Operador' }, addLog: () => {}, onUpdateOrderStatus: async () => true, onUpdateOrders: async () => true };
 
-test('kitchen only offers preparation for accepted orders; validation stays out of its queue', () => {
-  const html = renderToStaticMarkup(<KitchenDisplaySystem {...props} orders={[order('Por Corroborar'), order('Pendiente'), order('Preparando')]} />);
+test('kitchen only offers preparation for validated orders; validation stays out of its queue', () => {
+  const html = renderToStaticMarkup(<KitchenDisplaySystem {...props} orders={[order('Por Corroborar'), order('Preparando')]} />);
   assert.ok(!html.includes('PED-VALIDAR'));
-  assert.ok(html.includes('PED-PENDIENTE'));
-  assert.ok(html.includes('Empezar a Preparar'));
-  assert.ok(html.includes('Marcar listo para entregar'));
-  assert.ok(html.includes('Listos para entregar'));
+  assert.ok(html.includes('PED-PREPARANDO'));
+  assert.ok(html.includes('En preparación'));
+  assert.ok(html.includes('Enviar en camino'));
   assert.ok(!html.includes('Servido en Mesa'));
 });
 
-test('management separates ready from route and removes the arbitrary status selector', () => {
-  const html = renderToStaticMarkup(<OrderManager {...props} orders={[order('Preparando'), order('Listo')]} />);
-  assert.ok(html.includes('Marcar listo'));
-  assert.ok(html.includes('>Despachar<'));
-  assert.ok(html.includes('Listos'));
+test('management uses the 4-stage flow (Validando, En preparación, En camino, Entregado) and shows customer GPS link', () => {
+  const prepWithGps = order('Preparando');
+  prepWithGps.customer = { ...prepWithGps.customer, gps: { lat: -13.65542, lng: -73.38721 } };
+  const html = renderToStaticMarkup(<OrderManager {...props} focus={{ filter: 'all' }} orders={[order('Por Corroborar'), prepWithGps]} />);
+  assert.ok(html.includes('Validando (1)'));
+  assert.ok(html.includes('En preparación (1)'));
+  assert.ok(html.includes('En camino (0)'));
+  assert.ok(html.includes('Entregado (0)'));
+  assert.ok(html.includes('Pasar a preparación'));
+  assert.ok(html.includes('Enviar en camino'));
+  assert.ok(html.includes('Ver ubicación GPS'));
+  assert.ok(html.includes('-13.65542, -73.38721'));
+  assert.ok(!html.includes('Confirmados'));
+  assert.ok(!html.includes('Listos ('));
   assert.ok(!html.includes('Cambiar estado manualmente'));
 });
 
-test('driver sees only ready assigned orders and never starts a pending preparation', () => {
-  const html = renderToStaticMarkup(<DriverDeliveryPanel {...props} currentUser={{ id: 'driver', email: 'driver@example.test' }} orders={[order('Pendiente'), order('Preparando'), order('Listo')]} />);
-  assert.ok(!html.includes('PED-PENDIENTE'));
-  assert.ok(!html.includes('PED-PREPARANDO'));
-  assert.ok(html.includes('PED-LISTO'));
+test('driver sees assigned orders in preparation or route with exact GPS navigation and never unvalidated orders', () => {
+  const prepDriverOrder = order('Preparando');
+  prepDriverOrder.customer = { ...prepDriverOrder.customer, gps: { lat: -13.65542, lng: -73.38721 } };
+  const html = renderToStaticMarkup(<DriverDeliveryPanel {...props} currentUser={{ id: 'driver', email: 'driver@example.test' }} orders={[order('Por Corroborar'), prepDriverOrder]} />);
+  assert.ok(!html.includes('PED-VALIDAR'));
+  assert.ok(html.includes('PED-PREPARANDO'));
   assert.ok(html.includes('Iniciar Reparto'));
+  assert.ok(html.includes('GPS Google Maps'));
+  assert.ok(html.includes('destination=-13.65542,-73.38721'));
 });
 
 for (const method of ['Yape', 'Plin', 'Efectivo', 'Transferencia', 'Tarjeta']) {
@@ -56,7 +67,7 @@ test('management accepts payment on arrival without requesting an advance vouche
   const html = renderToStaticMarkup(<OrderManager {...props} orders={[pending]} />);
   assert.ok(html.includes('PAGO AL LLEGAR'));
   assert.ok(html.includes('Informa al repartidor'));
-  assert.ok(html.includes('Aceptar pedido'));
+  assert.ok(html.includes('Pasar a preparación'));
   assert.ok(html.includes('Pago al llegar'));
   assert.ok(html.includes('Pendiente de cobro'));
   assert.ok(!html.includes('Validar Abono'));

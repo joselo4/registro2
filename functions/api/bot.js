@@ -2,6 +2,7 @@ import { createAdminClient, fail, json } from './_security.js';
 import { isBotRequest } from './_botAuth.js';
 import { announceNewOrder } from './order.js';
 import { money } from '../../src/utils/checkout.js';
+import { customerGpsInfo } from '../../src/utils/orderLifecycle.js';
 
 // API for the WhatsApp bot (server to server, authenticated with BOT_SECRET):
 //   GET  ?action=ping                  → the bot checks the connection
@@ -54,7 +55,7 @@ export function validateBotOrder(order) {
   if (!isObject(order.customer) || !text(order.customer.name, 80)) return 'Falta el nombre del cliente.';
   if (!contactPhone(order)) return 'Falta un teléfono de contacto del cliente.';
   if (!['Delivery', 'Llevar'].includes(order.customer.orderType)) return 'Tipo de entrega inválido.';
-  if (order.customer.orderType === 'Delivery' && text(order.customer.address, 200).length < 3) return 'Falta la dirección de entrega.';
+  if (order.customer.orderType === 'Delivery' && text(order.customer.address, 200).length < 3 && !customerGpsInfo(order.customer)) return 'Falta la dirección de entrega.';
   const subtotal = money(order.items.reduce((sum, item) => sum + money(item.price) * Number(item.quantity), 0));
   const deliveryFee = Number(order.deliveryFee ?? 0);
   if (!Number.isFinite(deliveryFee) || deliveryFee < 0 || deliveryFee > 1000) return 'Costo de envío inválido.';
@@ -88,6 +89,7 @@ export function buildBotOrder(order, now = new Date().toISOString()) {
   });
   const total = money(items.reduce((sum, item) => sum + item.price * item.quantity, 0));
   const deliveryFee = money(order.deliveryFee || 0);
+  const gps = c.orderType === 'Delivery' ? customerGpsInfo(c) : null;
   return {
     id: order.id,
     revision: 1,
@@ -101,9 +103,10 @@ export function buildBotOrder(order, now = new Date().toISOString()) {
       phone,
       ...(waId && !BSUID_RE.test(waId) ? { whatsapp: waId } : {}),
       orderType: c.orderType,
-      address: c.orderType === 'Delivery' ? text(c.address, 200) : '',
+      address: c.orderType === 'Delivery' ? (text(c.address, 200) || (gps ? 'Ubicación GPS enviada' : '')) : '',
       reference: text(c.reference, 200),
       zone: text(c.zone, 80),
+      ...(gps ? { gps: { lat: gps.lat, lng: gps.lng } } : {}),
       paymentMethod: text(c.paymentMethod, 60) || 'Por definir',
       paymentTiming: 'Al llegar',
       notes: text(c.notes, 300),
@@ -278,6 +281,7 @@ export async function onRequestGet({ request, env }, makeClient = createAdminCli
       paymentVerified: row.value.paymentVerified === true,
       paymentMethod: row.value.customer?.paymentMethod || '',
       driverName: text(row.value.assignedDriver?.name, 60),
+      driverPhone: text(row.value.assignedDriver?.phone, 40),
       updatedAt: row.updated_at,
       ...botOrderTracking(row.value, siteOrigin),
     }));

@@ -6,6 +6,7 @@ const normalize = (value) => (typeof value === 'string' ? value.trim().toLowerCa
 
 export const ROLE_OPTIONS = [
   { value: 'Administrador', label: 'Administrador' },
+  { value: 'Operador', label: 'Operador' },
   { value: 'Cajero', label: 'Cajero' },
   { value: 'Vendedor', label: 'Vendedor' },
   { value: 'Cocina', label: 'Preparación (cocina)' },
@@ -19,6 +20,7 @@ export function roleKey(user) {
   const email = normalize(user.email);
   const role = normalize(user.role ?? user);
   if (email === 'admin@donhelado.com' || role.includes('admin')) return 'admin';
+  if (role.includes('operador')) return 'operador';
   if (role.includes('cajero') || role === 'caja') return 'cajero';
   if (role.includes('vendedor')) return 'vendedor';
   if (role.includes('cocina') || role.includes('prepar')) return 'cocina';
@@ -28,7 +30,8 @@ export function roleKey(user) {
 }
 
 export const isAdminRole = (user) => roleKey(user) === 'admin';
-const ROLE_KEYS = ['admin', 'cajero', 'vendedor', 'cocina', 'repartidor', 'mozo'];
+export const STAFF_ROLE_KEYS = ['operador', 'cajero', 'vendedor', 'cocina', 'repartidor', 'mozo'];
+const ROLE_KEYS = ['admin', ...STAFF_ROLE_KEYS];
 
 // Menu groups, in the order they appear (also the mobile bottom bar).
 export const MODULE_GROUPS = [
@@ -40,46 +43,45 @@ export const MODULE_GROUPS = [
 ];
 
 // Modules in menu order. A `family` shows as one menu entry with tabs inside.
-//   roles:    staff roles that can work in the module (the administrator always can).
-//             Others are blocked because the server would reject their changes.
-//   defaults: roles that receive the module when they have no custom permissions.
-//   adminOnly: only the administrator, never assignable.
+//   defaults:  roles that receive the module when they have no custom permissions.
+//   adminOnly: only the administrator, never assignable to other roles.
+//   All non-adminOnly modules can be freely enabled or disabled per collaborator by the admin.
 export const ADMIN_MODULES = [
   // Operación: one module, one tab per responsibility, in the order an order flows.
-  { id: 'operations', group: 'operacion', family: 'operacion', icon: 'pulse', label: 'Resumen', hint: 'Pulso del día, metas y existencias', roles: ['cajero', 'vendedor'], defaults: [] },
-  { id: 'orders', group: 'operacion', family: 'operacion', icon: 'box', label: 'Corroborar', hint: 'Validar pagos y aceptar pedidos', roles: ['cajero', 'vendedor', 'mozo'], defaults: ['cajero', 'vendedor'] },
-  { id: 'kds', group: 'operacion', family: 'operacion', icon: 'chef', label: 'Preparación', hint: 'Preparar y marcar listo', roles: ['cocina', 'cajero', 'vendedor', 'mozo'], defaults: ['cocina'] },
-  { id: 'driver_panel', group: 'operacion', family: 'operacion', icon: 'scooter', label: 'Reparto', hint: 'Llevar y entregar pedidos', roles: ['repartidor', 'cajero', 'vendedor', 'mozo'], defaults: ['repartidor'] },
+  { id: 'operations', group: 'operacion', family: 'operacion', icon: 'pulse', label: 'Resumen', hint: 'Pulso del día, metas y existencias', roles: STAFF_ROLE_KEYS, defaults: ['operador'] },
+  { id: 'orders', group: 'operacion', family: 'operacion', icon: 'box', label: 'Validar', hint: 'Validar, preparar y despachar pedidos', roles: STAFF_ROLE_KEYS, defaults: ['operador', 'cajero', 'vendedor'] },
+  { id: 'kds', group: 'operacion', family: 'operacion', icon: 'chef', label: 'Preparación', hint: 'Comandas en preparación', roles: STAFF_ROLE_KEYS, defaults: ['operador', 'cocina'] },
+  { id: 'driver_panel', group: 'operacion', family: 'operacion', icon: 'scooter', label: 'Reparto', hint: 'Llevar y entregar pedidos', roles: STAFF_ROLE_KEYS, defaults: ['repartidor'] },
 
-  { id: 'ordertaker', group: 'salon', icon: 'receipt', label: 'Tomar pedido', hint: 'Venta en mostrador o mesa', roles: ['cajero', 'vendedor', 'mozo'], defaults: ['cajero', 'vendedor', 'mozo'], storeService: true },
-  { id: 'table_orders', group: 'salon', icon: 'table', label: 'Mesas', hint: 'Cuentas y llamados de mesa', roles: ['cajero', 'vendedor', 'mozo'], defaults: ['vendedor', 'mozo'], storeService: true },
+  { id: 'ordertaker', group: 'salon', icon: 'receipt', label: 'Tomar pedido', hint: 'Venta en mostrador o mesa', roles: STAFF_ROLE_KEYS, defaults: ['operador', 'cajero', 'vendedor', 'mozo'], storeService: true },
+  { id: 'table_orders', group: 'salon', icon: 'table', label: 'Mesas', hint: 'Cuentas y llamados de mesa', roles: STAFF_ROLE_KEYS, defaults: ['vendedor', 'mozo'], storeService: true },
 
-  { id: 'crm', group: 'clientes', family: 'clientes', icon: 'contacts', label: 'Clientes', hint: 'Historial y cupones', roles: ['cajero', 'vendedor', 'mozo'], defaults: ['cajero', 'vendedor'] },
-  { id: 'surveys', group: 'clientes', family: 'clientes', icon: 'star', label: 'Encuestas', hint: 'Opiniones de clientes', roles: ['cajero', 'vendedor', 'mozo'], defaults: ['vendedor'] },
-  { id: 'whatsapp', group: 'clientes', family: 'whatsapp', icon: 'chat', label: 'Chats', menuLabel: 'WhatsApp', hint: 'Responder a clientes', roles: ['cajero'], defaults: ['cajero'] },
-  { id: 'botpanel', group: 'clientes', family: 'whatsapp', icon: 'sparkle', label: 'Bot', menuLabel: 'WhatsApp', hint: 'Configurar el bot', roles: ['cajero'], defaults: ['cajero'] },
+  { id: 'crm', group: 'clientes', family: 'clientes', icon: 'contacts', label: 'Clientes', hint: 'Historial y cupones', roles: STAFF_ROLE_KEYS, defaults: ['cajero', 'vendedor'] },
+  { id: 'surveys', group: 'clientes', family: 'clientes', icon: 'star', label: 'Encuestas', hint: 'Opiniones de clientes', roles: STAFF_ROLE_KEYS, defaults: ['vendedor'] },
+  { id: 'whatsapp', group: 'clientes', family: 'whatsapp', icon: 'chat', label: 'Chats', menuLabel: 'WhatsApp', hint: 'Responder a clientes', roles: STAFF_ROLE_KEYS, defaults: ['operador', 'cajero'] },
+  { id: 'botpanel', group: 'clientes', family: 'whatsapp', icon: 'sparkle', label: 'Bot', menuLabel: 'WhatsApp', hint: 'Configurar el bot', roles: STAFF_ROLE_KEYS, defaults: ['cajero'] },
 
-  { id: 'finance', group: 'caja', family: 'caja', icon: 'wallet', label: 'Caja', menuLabel: 'Caja y ventas', hint: 'Turnos, gastos y finanzas', roles: ['cajero', 'vendedor'], defaults: ['cajero'] },
-  { id: 'stats', group: 'caja', family: 'caja', icon: 'trend', label: 'Metas e ingresos', menuLabel: 'Caja y ventas', hint: 'Avance de ventas', roles: ['cajero', 'vendedor'], defaults: [] },
+  { id: 'finance', group: 'caja', family: 'caja', icon: 'wallet', label: 'Caja', menuLabel: 'Caja y ventas', hint: 'Turnos, gastos y finanzas', roles: STAFF_ROLE_KEYS, defaults: ['cajero'] },
+  { id: 'stats', group: 'caja', family: 'caja', icon: 'trend', label: 'Metas e ingresos', menuLabel: 'Caja y ventas', hint: 'Avance de ventas', roles: STAFF_ROLE_KEYS, defaults: [] },
   { id: 'analytics', group: 'caja', family: 'caja', icon: 'funnel', label: 'Embudo', menuLabel: 'Caja y ventas', hint: 'Conversiones de la web', adminOnly: true },
 
-  { id: 'inventory', group: 'ajustes', icon: 'icecream', label: 'Carta', hint: 'Sabores, envases, paletas y packs', roles: ['cajero', 'vendedor'], defaults: ['vendedor'] },
-  { id: 'locations', group: 'ajustes', icon: 'pin', label: 'Carritos y ubicación', hint: 'Dónde está cada carrito', roles: ['cajero', 'vendedor', 'repartidor', 'mozo'], defaults: ['vendedor', 'repartidor'] },
+  { id: 'inventory', group: 'ajustes', icon: 'icecream', label: 'Carta', hint: 'Sabores, envases, paletas y packs', roles: STAFF_ROLE_KEYS, defaults: ['vendedor'] },
+  { id: 'locations', group: 'ajustes', icon: 'pin', label: 'Carritos y ubicación', hint: 'Dónde está cada carrito', roles: STAFF_ROLE_KEYS, defaults: ['vendedor', 'repartidor'] },
   { id: 'users', group: 'ajustes', icon: 'users', label: 'Personal', hint: 'Cuentas y permisos', adminOnly: true },
-  { id: 'settings', group: 'ajustes', icon: 'gear', label: 'Todos los ajustes', hint: 'Tienda, pagos y avisos', roles: ['cajero', 'vendedor'], defaults: [] },
+  { id: 'settings', group: 'ajustes', icon: 'gear', label: 'Todos los ajustes', hint: 'Tienda, pagos y avisos', roles: STAFF_ROLE_KEYS, defaults: [] },
 ];
 
 export const MODULE_IDS = ADMIN_MODULES.map(m => m.id);
 const byId = new Map(ADMIN_MODULES.map(m => [m.id, m]));
 export const getModule = (id) => byId.get(id);
 
-// Whether a role can work in a module at all (independent of what was granted).
+// Whether a role can be granted a module (admin can open everything; non-adminOnly modules can be assigned to any staff role).
 export function roleCanUse(role, moduleId) {
   const mod = byId.get(moduleId);
-  if (!mod) return false;
+  if (!mod || !ROLE_KEYS.includes(role)) return false;
   if (role === 'admin') return true;
   if (mod.adminOnly) return false;
-  return (mod.roles || []).includes(role);
+  return true;
 }
 
 export function defaultModulesForRole(roleOrUser) {

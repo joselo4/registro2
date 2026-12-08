@@ -1,7 +1,6 @@
 import { fail, getAuthenticatedUser, json, sameOriginRequest, tooManyRequests } from './_security.js';
-import { orderStaffRole } from './_orderAccess.js';
+import { orderStaffRole, readStaffPermissions, staffCanOpen } from './_orderAccess.js';
 import { botDetail, botSecret, botStatus } from './_botAuth.js';
-import { CHAT_ROLES } from './bot-chats.js';
 
 // «Bot WhatsApp» module: the admin manages the bot natively through this proxy.
 // The browser sends {method, path, query, body}; only the bot's day-to-day routes pass, and the bot checks
@@ -40,14 +39,16 @@ export async function onRequestPost({ request, env }) {
     const base = String(env.BOT_PANEL_URL || '').trim().replace(/\/+$/, '');
     if (!base || botSecret(env).length < 32) return fail(503, 'config', 'Falta conectar el bot de WhatsApp (BOT_PANEL_URL y BOT_SECRET en Cloudflare).');
     if (tooManyRequests(request, 'bot-admin', 180, 60000)) return fail(429, 'limit', 'Demasiadas consultas seguidas. Espera un momento.');
-    const { user, error } = await getAuthenticatedUser(request, env);
+    const { user, adminClient, error } = await getAuthenticatedUser(request, env);
     if (!user) return fail(401, 'auth', error || 'Inicia sesión.');
     const staffRole = orderStaffRole(user);
+    const staffPermissions = await readStaffPermissions(adminClient);
     const input = await request.json().catch(() => null);
     // Anyone on the team who moves a WhatsApp order (kitchen, driver…) may ask the bot to tell the customer now.
     const notifyOnly = String(input?.path || '') === NOTIFY_PATH && String(input?.method || '').toUpperCase() === 'POST';
-    if (!CHAT_ROLES.includes(staffRole) && !(notifyOnly && staffRole)) return fail(403, 'auth', 'Tu rol no tiene acceso al bot de WhatsApp.');
-    const role = CHAT_ROLES.includes(staffRole) ? staffRole : 'cajero';
+    const hasBotAccess = staffCanOpen(user, 'botpanel', staffPermissions) || staffCanOpen(user, 'whatsapp', staffPermissions);
+    if (!hasBotAccess && !(notifyOnly && staffRole)) return fail(403, 'auth', 'Tu cuenta no tiene acceso habilitado al bot de WhatsApp.');
+    const role = staffRole === 'admin' ? 'admin' : 'cajero';
     const target = botAdminTarget(input, role);
     if (target.error) return fail(target.status || 400, 'input', target.error);
     const operator = String(user.user_metadata?.name || user.user_metadata?.full_name || user.email || 'Operador').slice(0, 50);

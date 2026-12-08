@@ -155,7 +155,7 @@ test('operator creations use authenticated server validation for queue orders an
   const mozo = { id: 'waiter-1', email: 'mozo@example.test', app_metadata: { role: 'Mozo' } };
   const tableOrder = fixture({
     id: 'ORD-MESA001',
-    status: 'Pendiente',
+    status: 'Preparando',
     paymentVerified: false,
     customer: { name: 'Mesa 4', phone: 'Sin teléfono', address: 'Mesa 4', orderType: 'Mesa', tableNumber: '4', paymentMethod: 'Efectivo', paymentTiming: 'Al llegar' },
   });
@@ -163,7 +163,7 @@ test('operator creations use authenticated server validation for queue orders an
   const created = await post(db, tableOrder, { action: 'create_operator' });
   assert.equal(created.status, 200);
   const savedTable = (await created.json()).order;
-  assert.equal(savedTable.status, 'Pendiente');
+  assert.equal(savedTable.status, 'Preparando');
   assert.equal(savedTable.paymentVerified, false);
   assert.equal(savedTable.tablePaid, false);
   assert.equal(savedTable.isOperator, true);
@@ -192,7 +192,7 @@ test('operator creations use authenticated server validation for queue orders an
   const mozo = { id: 'waiter-1', email: 'mozo@example.test', app_metadata: { role: 'Mozo' } };
   const tableOrder = fixture({
     id: 'ORD-MESA001',
-    status: 'Pendiente',
+    status: 'Preparando',
     paymentVerified: false,
     customer: { name: 'Mesa 4', phone: 'Sin teléfono', address: 'Mesa 4', orderType: 'Mesa', tableNumber: '4', paymentMethod: 'Efectivo', paymentTiming: 'Al llegar' },
   });
@@ -200,7 +200,7 @@ test('operator creations use authenticated server validation for queue orders an
   const created = await post(db, tableOrder, { action: 'create_operator' });
   assert.equal(created.status, 200);
   const savedTable = (await created.json()).order;
-  assert.equal(savedTable.status, 'Pendiente');
+  assert.equal(savedTable.status, 'Preparando');
   assert.equal(savedTable.paymentVerified, false);
   assert.equal(savedTable.tablePaid, false);
   assert.equal(savedTable.isOperator, true);
@@ -246,9 +246,9 @@ test('legacy orders remain trackable and can migrate by a conditional first edit
   const order = fixture();
   const db = database([{ key: 'orders', value: [order] }]);
   assert.deepEqual((await (await get(db, `id=PED-TEST0001&token=${order.submissionKey}`)).json()).order, order);
-  const saved = await saveOrderChange(db, order, { ...order, status: 'Pendiente', paymentVerified: true });
-  assert.equal(saved.status, 'Pendiente');
-  assert.equal(db.rows.get('order_PED-TEST0001').value.status, 'Pendiente');
+  const saved = await saveOrderChange(db, order, { ...order, status: 'Preparando', paymentVerified: true });
+  assert.equal(saved.status, 'Preparando');
+  assert.equal(db.rows.get('order_PED-TEST0001').value.status, 'Preparando');
   assert.equal((await post(db, fixture({ submissionKey: 'collision' }))).status, 409);
 });
 
@@ -257,10 +257,10 @@ test('two operators cannot overwrite one another or resurrect an absent order', 
   const record = { key: 'order_PED-TEST0001', value: previous, updated_at: previous.date };
   const db = database([record]);
   await saveOrderChange(db, previous, { ...previous, assignedDriver: { id: 'driver' } });
-  await assert.rejects(saveOrderChange(db, previous, { ...previous, status: 'Pendiente', paymentVerified: true }), /Otro operador/);
+  await assert.rejects(saveOrderChange(db, previous, { ...previous, status: 'Preparando', paymentVerified: true }), /Otro operador/);
   const racing = database([record], { beforeWrite: rows => rows.set(record.key, { ...record, value: { ...previous, assignedDriver: { id: 'other' } } }) });
-  await assert.rejects(saveOrderChange(racing, previous, { ...previous, status: 'Pendiente', paymentVerified: true }), /Otro operador/);
-  await assert.rejects(saveOrderChange(database(), previous, { ...previous, status: 'Pendiente', paymentVerified: true }), /Otro operador/);
+  await assert.rejects(saveOrderChange(racing, previous, { ...previous, status: 'Preparando', paymentVerified: true }), /Otro operador/);
+  await assert.rejects(saveOrderChange(database(), previous, { ...previous, status: 'Preparando', paymentVerified: true }), /Otro operador/);
 });
 
 test('retry after a lost update response returns the durable completed delivery', async () => {
@@ -279,13 +279,13 @@ test('retry after a lost update response returns the durable completed delivery'
   assert.equal(retried.revision, saved.revision);
 });
 
-test('all channels follow validation, queue, preparation, ready and confirmed delivery', () => {
+test('all channels follow validation, preparation, optional route and confirmed delivery', () => {
   for (const type of ['Delivery', 'Mesa', 'Mesa_Llevar', 'Barra', 'Llevar']) {
     let order = fixture({ customer: { orderType: type, paymentMethod: 'Yape', paymentTiming: 'Anticipado' } });
-    assert.throws(() => prepareOrderUpdate(order, { ...order, status: 'Preparando' }), /paso anterior/);
-    assert.throws(() => prepareOrderUpdate(order, { ...order, status: 'Pendiente' }), /abono/);
-    order = prepareOrderUpdate(order, { ...order, status: 'Pendiente', paymentVerified: true });
-    const states = ['Pendiente'];
+    assert.throws(() => prepareOrderUpdate(order, { ...order, status: 'En camino' }), /paso anterior/);
+    assert.throws(() => prepareOrderUpdate(order, { ...order, status: 'Preparando' }), /abono/);
+    order = prepareOrderUpdate(order, { ...order, status: 'Preparando', paymentVerified: true });
+    const states = ['Preparando'];
     while (nextOrderStatus(order)) {
       const next = nextOrderStatus(order);
       if (next === 'En camino') {
@@ -295,10 +295,9 @@ test('all channels follow validation, queue, preparation, ready and confirmed de
       order = prepareOrderUpdate(order, { ...order, status: next });
       states.push(next);
     }
-    assert.ok(states.includes('Listo'));
     assert.equal(states.includes('En camino'), type === 'Delivery');
     assert.equal(order.status, 'Entregado');
-    assert.throws(() => prepareOrderUpdate(order, { ...order, status: 'Pendiente' }), /paso anterior/);
+    assert.throws(() => prepareOrderUpdate(order, { ...order, status: 'Preparando' }), /paso anterior/);
     assert.equal(order.statusHistory.length, states.length + 1);
   }
 });
@@ -306,7 +305,7 @@ test('all channels follow validation, queue, preparation, ready and confirmed de
 test('cash delivery requires receipt; serving a table does not automatically mark it paid', () => {
   const cash = fixture({ status: 'En camino', customer: { orderType: 'Delivery', paymentMethod: 'Efectivo' } });
   assert.throws(() => prepareOrderUpdate(cash, { ...cash, status: 'Entregado' }), /cobro/);
-  const table = fixture({ status: 'Listo', tablePaid: false, customer: { orderType: 'Mesa', paymentMethod: 'Pago en Caja' } });
+  const table = fixture({ status: 'Preparando', tablePaid: false, customer: { orderType: 'Mesa', paymentMethod: 'Pago en Caja' } });
   assert.equal(prepareOrderUpdate(table, { ...table, status: 'Entregado' }).tablePaid, false);
 });
 
@@ -386,7 +385,7 @@ for (const method of ['Yape', 'Plin', 'Efectivo', 'Transferencia', 'Tarjeta']) {
     let saved = (await created.json()).order;
     assert.equal(saved.customer.paymentTiming, 'Al llegar');
     assert.equal(saved.paymentVerified, false);
-    for (const status of ['Pendiente', 'Preparando', 'Listo', 'En camino']) saved = await saveOrderChange(db, saved, { ...saved, status, assignedDriver: { id: 'driver' } });
+    for (const status of ['Preparando', 'En camino']) saved = await saveOrderChange(db, saved, { ...saved, status, assignedDriver: { id: 'driver' } });
     assert.equal(saved.paymentVerified, false);
     const unpaid = await post(db, { ...saved, status: 'Entregado' }, { action: 'update', previous: saved });
     assert.equal(unpaid.status, 409);
@@ -529,19 +528,30 @@ test('a customer can cancel an unconfirmed order to correct it, only with its re
   assert.equal(locked.status, 409);
 });
 
-test('staff can move a new customer order through accept, kitchen and ready', async () => {
+test('staff can move a new customer order through preparation, route and delivery, and drivers can receive extra permissions', async () => {
   const admin = { id: 'admin-1', email: 'admin@example.test', app_metadata: { role: 'Administrador' } };
   const db = database([], { user: admin });
   const order = fixture({ id: 'PED-KIT-500', submissionKey: crypto.randomUUID(), customer: { ...fixture().customer, paymentMethod: 'Efectivo' } });
   assert.equal((await post(db, order)).status, 200);
   let current = db.rows.get('order_PED-KIT-500').value;
-  for (const status of ['Pendiente', 'Preparando', 'Listo']) {
-    const response = await post(db, { ...current, status }, { action: 'update', previous: current });
+  for (const [status, patch] of [['Preparando', {}], ['En camino', { assignedDriver: { id: 'driver', name: 'Carlos', phone: '987654321' } }]]) {
+    const response = await post(db, { ...current, ...patch, status }, { action: 'update', previous: current });
     const payload = await response.json();
     assert.equal(response.status, 200, `${status}: ${payload.error}`);
     current = payload.order;
     assert.equal(current.status, status);
   }
+  const publicView = (await (await get(db, 'id=PED-KIT-500')).json()).order;
+  assert.deepEqual(publicView.assignedDriver, { name: 'Carlos', phone: '987654321' });
+
+  const driver = { id: 'driver', email: 'driver@example.test', app_metadata: { role: 'Repartidor' } };
+  const customDb = database([
+    { key: 'order_PED-KIT-500', value: current, updated_at: current.updatedAt },
+    { key: 'order_PED-OTHER', value: fixture({ id: 'PED-OTHER' }), updated_at: null },
+    { key: 'staff_users', value: [{ id: 'driver', email: 'driver@example.test', role: 'Repartidor', status: 'Activo' }] },
+    { key: 'staff_permissions', value: { 'driver@example.test': ['driver_panel', 'orders', 'ordertaker'] } },
+  ], { user: driver });
+  assert.equal((await (await get(customDb, 'scope=operations')).json()).orders.length, 2);
 });
 
 test('table orders with short phone cannot bypass rate limits and strip forged customer fields', async () => {

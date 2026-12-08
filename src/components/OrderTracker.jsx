@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Icon from './Icon';
 import { correctOrder, readOrder, requestOrder } from '../utils/apiClient';
-import { mergeOrders, isDeliveryOrder, orderStatusLabel, paymentDescription, requiresAdvancePayment, trackingExpired } from '../utils/orderLifecycle';
+import { mergeOrders, isDeliveryOrder, normalizeOrderStatus, orderStatusLabel, paymentDescription, requiresAdvancePayment, trackingExpired } from '../utils/orderLifecycle';
 import { sanitizeText, safeStorage } from '../utils/security';
 import { buildWhatsAppHref } from '../utils/orderMessaging';
 import { checkoutStorage } from '../utils/checkout';
@@ -509,30 +509,37 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
   }
 
 
-  // One status block, one step bar, one order summary: the same state used to
-  // be repeated in four different boxes.
-  const status = currentOrder.status || 'Pendiente';
+  // One status block, one step bar, one order summary: 4 clear lifecycle stages.
+  const rawStatus = currentOrder.status || 'Por Corroborar';
+  const status = rawStatus === 'Cancelado' ? 'Cancelado' : normalizeOrderStatus(rawStatus);
   const orderType = currentOrder.customer?.orderType || 'Delivery';
   const isDelivery = isDeliveryOrder(currentOrder);
   const isPickup = orderType === 'Llevar' || orderType === 'Barra';
   const isTable = orderType === 'Mesa' || orderType === 'Mesa_Llevar';
-  const stages = isDelivery ? ['Por Corroborar', 'Pendiente', 'Preparando', 'Listo', 'En camino', 'Entregado'] : ['Por Corroborar', 'Pendiente', 'Preparando', 'Listo', 'Entregado'];
-  const stageLabels = { 'Por Corroborar': 'Recibido', Pendiente: 'Confirmado', Preparando: 'Preparando', Listo: 'Listo', 'En camino': 'En camino', Entregado: isDelivery ? 'Entregado' : isTable ? 'Servido' : 'Retirado' };
-  const history = (currentOrder.statusHistory?.length ? [...currentOrder.statusHistory] : [{ status, timestamp: currentOrder.date }])
+  const stages = isDelivery ? ['Por Corroborar', 'Preparando', 'En camino', 'Entregado'] : ['Por Corroborar', 'Preparando', 'Entregado'];
+  const stageLabels = {
+    'Por Corroborar': 'Validando',
+    Preparando: 'En preparación',
+    'En camino': 'En camino',
+    Entregado: isDelivery ? 'Entregado' : isTable ? 'Servido' : 'Retirado',
+  };
+  const history = (currentOrder.statusHistory?.length ? [...currentOrder.statusHistory] : [{ status: rawStatus, timestamp: currentOrder.date }])
     .filter(event => event?.status)
     .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-  const reachedAt = Object.fromEntries(history.map(event => [event.status, event.timestamp]));
+  const reachedAt = {};
+  for (const event of history) {
+    const key = event.status === 'Cancelado' ? 'Cancelado' : normalizeOrderStatus(event.status);
+    if (!reachedAt[key]) reachedAt[key] = event.timestamp;
+  }
   const currentIndex = stages.indexOf(status);
   const shortTime = iso => {
     try { return new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(iso)); }
     catch { return ''; }
   };
   const hero = {
-    'Por Corroborar': { icon: 'clock', tone: 'waiting', title: 'Recibimos tu pedido', text: isTable ? 'El personal está confirmando tu comanda. En breve pasa a cocina.' : requiresAdvancePayment(currentOrder) ? 'Estamos validando tu pago. En cuanto se confirme, empezamos a prepararlo.' : 'La tienda está confirmando los detalles. En breve empezamos a prepararlo.' },
-    Pendiente: { icon: 'receipt', tone: 'active', title: '¡Pedido confirmado!', text: 'Está en cola de cocina. En unos minutos empezamos a prepararlo.' },
-    Preparando: { icon: 'chef', tone: 'active', title: 'Preparando tus helados', text: 'Estamos sirviendo tu combinación con la textura ideal.' },
-    Listo: { icon: 'check', tone: 'active', title: isTable ? '¡Listo! Va a tu mesa' : isPickup ? '¡Listo para recoger!' : '¡Listo y empacado!', text: isTable ? 'El personal lo lleva a tu mesa en instantes.' : isPickup ? 'Acércate a la barra para recogerlo.' : 'Esperando la salida del repartidor.' },
-    'En camino': { icon: 'scooter', tone: 'active', title: 'Tu pedido va en camino', text: 'El repartidor se dirige a tu dirección. ¡Prepárate para recibirlo!' },
+    'Por Corroborar': { icon: 'clock', tone: 'waiting', title: 'Validando tu pedido', text: isTable ? 'El personal está validando tu comanda para pasarla a preparación.' : requiresAdvancePayment(currentOrder) ? 'Estamos validando tu pago. En cuanto se confirme, empezamos a prepararlo.' : 'Estamos validando los datos de tu pedido para iniciar la preparación.' },
+    Preparando: { icon: 'chef', tone: 'active', title: 'Tu pedido está en preparación', text: isTable ? 'Estamos preparando tu pedido para llevarlo a tu mesa.' : isPickup ? 'Estamos preparando tu pedido para que lo recojas.' : 'Estamos preparando tus helados con la textura ideal.' },
+    'En camino': { icon: 'scooter', tone: 'active', title: 'Tu pedido va en camino', text: currentOrder.assignedDriver?.name ? `${currentOrder.assignedDriver.name} se dirige a tu ubicación. ¡Prepárate para recibirlo!` : 'El repartidor se dirige a tu dirección. ¡Prepárate para recibirlo!' },
     Entregado: { icon: 'star', tone: 'done', title: isTable ? '¡Buen provecho!' : isPickup ? '¡Pedido retirado!' : '¡Pedido entregado!', text: 'Gracias por elegirnos. Esperamos que lo disfrutes.' },
     Cancelado: { icon: 'clock', tone: 'cancelled', title: 'Pedido cancelado', text: 'Si tienes dudas, escríbenos por WhatsApp y te ayudamos.' },
   }[status] || { icon: 'box', tone: 'active', title: orderStatusLabel(status), text: '' };
@@ -545,7 +552,8 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
     setHasSearched(false);
     if (onClearActiveOrder) onClearActiveOrder();
   };
-  const driverPhone = String(currentOrder.assignedDriver?.phone || '').replace(/\D/g, '');
+  const rawDriverPhone = String(currentOrder.assignedDriver?.phone || '').trim();
+  const driverPhone = rawDriverPhone.replace(/\D/g, '');
 
   return (
     <div className="tracker">
@@ -611,16 +619,21 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
         </section>
       )}
 
-      {currentOrder.assignedDriver && (
-        <section className="tracker-card tracker-driver">
+      {currentOrder.assignedDriver && (currentOrder.assignedDriver.name || driverPhone) && (
+        <section className="tracker-card tracker-driver" aria-label="Datos de tu repartidor">
           <span className="tracker-driver-icon" aria-hidden="true"><Icon name="scooter" size={24} /></span>
           <div>
+            <span className="tracker-driver-role">{status === 'En camino' ? 'Repartidor en camino' : status === 'Entregado' ? 'Entregado por tu repartidor' : 'Repartidor asignado'}</span>
             <strong>{currentOrder.assignedDriver.name || 'Tu repartidor'}</strong>
-            <small>Lleva tu pedido</small>
+            {driverPhone ? (
+              <span className="tracker-driver-phone">📞 Teléfono: <b>{rawDriverPhone}</b></span>
+            ) : (
+              <small>Asignado a tu entrega</small>
+            )}
           </div>
           {driverPhone && <div className="tracker-driver-actions">
-            <a href={`tel:${driverPhone}`}>Llamar</a>
-            <a href={`https://wa.me/${driverPhone.length === 9 ? `51${driverPhone}` : driverPhone}?text=${encodeURIComponent(`¡Hola! Te escribo sobre mi pedido #${currentOrder.id} 🍦`)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            <a href={`tel:${driverPhone}`}>📞 Llamar</a>
+            <a href={buildWhatsAppHref(driverPhone, `¡Hola ${currentOrder.assignedDriver.name || ''}! Te escribo sobre mi pedido #${currentOrder.id} 🍦`)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
           </div>}
         </section>
       )}

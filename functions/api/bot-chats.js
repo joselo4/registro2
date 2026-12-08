@@ -1,5 +1,5 @@
 import { fail, getAuthenticatedUser, json, sameOriginRequest, tooManyRequests } from './_security.js';
-import { orderStaffRole } from './_orderAccess.js';
+import { orderStaffRole, readStaffPermissions, staffCanOpen } from './_orderAccess.js';
 import { botDetail, botSecret, botStatus } from './_botAuth.js';
 
 // The admin panel reads and answers WhatsApp chats through this proxy.
@@ -107,16 +107,18 @@ async function handle(context, body) {
   const base = String(env.BOT_PANEL_URL || '').trim().replace(/\/+$/, '');
   if (!base || botSecret(env).length < 32) return fail(503, 'config', 'Falta conectar el bot de WhatsApp (BOT_PANEL_URL y BOT_SECRET en Cloudflare).');
   if (tooManyRequests(request, 'bot-chats', 240, 60000)) return fail(429, 'limit', 'Demasiadas consultas seguidas. Espera un momento.');
-  const { user, error } = await getAuthenticatedUser(request, env);
+  const { user, adminClient, error } = await getAuthenticatedUser(request, env);
   if (!user) return fail(401, 'auth', error || 'Inicia sesión.');
   const role = orderStaffRole(user);
-  if (!CHAT_ROLES.includes(role)) return fail(403, 'auth', 'Tu rol no tiene acceso a los chats de WhatsApp.');
+  const staffPermissions = await readStaffPermissions(adminClient);
+  if (!staffCanOpen(user, 'whatsapp', staffPermissions)) return fail(403, 'auth', 'Tu cuenta no tiene acceso habilitado a los chats de WhatsApp.');
   const params = new URL(request.url).searchParams;
   const op = params.get('op');
   const target = botRequest(op, params, body);
   if (!target) return fail(400, 'input', 'Solicitud inválida.');
   if (target.adminOnly && role !== 'admin') return fail(403, 'auth', 'Solo el administrador puede eliminar chats.');
   const operator = String(user.user_metadata?.name || user.user_metadata?.full_name || user.email || 'Operador').slice(0, 50);
+  const proxyRole = role === 'admin' ? 'admin' : 'cajero';
   let response;
   try {
     response = await fetch(base + target.path, {
@@ -124,7 +126,7 @@ async function handle(context, body) {
       headers: {
         Authorization: `Bearer ${botSecret(env)}`,
         'X-Operador': encodeURIComponent(operator),          // headers are ASCII-only; the bot decodes it
-        'X-Rol': role,
+        'X-Rol': proxyRole,
         ...(target.body ? { 'Content-Type': 'application/json' } : {}),
       },
       body: target.body ? JSON.stringify(target.body) : undefined,

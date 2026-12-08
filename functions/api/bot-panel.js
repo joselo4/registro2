@@ -1,7 +1,6 @@
 import { fail, getAuthenticatedUser, json, sameOriginRequest, tooManyRequests } from './_security.js';
-import { orderStaffRole } from './_orderAccess.js';
+import { orderStaffRole, readStaffPermissions, staffCanOpen } from './_orderAccess.js';
 import { botSecret } from './_botAuth.js';
-import { CHAT_ROLES } from './bot-chats.js';
 
 // The «Bot WhatsApp» module opens the bot's own panel inside the admin. This function signs a
 // one-minute, single-use pass (HMAC with BOT_SECRET) so the operator enters without the bot password.
@@ -23,10 +22,14 @@ export async function onRequestPost({ request, env }) {
       return fail(503, 'config', 'Falta conectar el bot de WhatsApp: crea BOT_SECRET y BOT_PANEL_URL en Cloudflare.');
     }
     if (tooManyRequests(request, 'bot-panel', 30, 60000)) return fail(429, 'limit', 'Demasiados intentos. Espera un momento.');
-    const { user, error } = await getAuthenticatedUser(request, env);
+    const { user, adminClient, error } = await getAuthenticatedUser(request, env);
     if (!user) return fail(401, 'auth', error || 'Inicia sesión.');
-    const role = orderStaffRole(user);
-    if (!CHAT_ROLES.includes(role)) return fail(403, 'auth', 'Tu rol no tiene acceso al bot de WhatsApp.');
+    const staffRole = orderStaffRole(user);
+    const staffPermissions = await readStaffPermissions(adminClient);
+    if (!staffCanOpen(user, 'botpanel', staffPermissions) && !staffCanOpen(user, 'whatsapp', staffPermissions)) {
+      return fail(403, 'auth', 'Tu cuenta no tiene acceso habilitado al bot de WhatsApp.');
+    }
+    const role = staffRole === 'admin' ? 'admin' : 'cajero';
     const name = String(user.user_metadata?.name || user.user_metadata?.full_name || user.email || 'Equipo').slice(0, 60);
     const pass = await signPass(botSecret(env), {
       u: name,

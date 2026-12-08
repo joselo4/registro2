@@ -2,6 +2,7 @@ import { supabase } from './supabaseClient';
 import { fetchAllSyncRows } from './orderRepository.js';
 import { apiUrl, currentSession, fetchOperatorOrders } from './apiClient.js';
 import { PUBLIC_STORE_KEYS, readPublicCatalog, savePublicCatalog } from './publicCatalogCache.js';
+import { canOpenModule } from './adminModules.js';
 
 // ─── Caché en memoria para reducir egress de Supabase ───────────────────────
 // Solo almacena datos por 5 minutos. Si hay un cambio en tiempo real, se invalida.
@@ -100,7 +101,10 @@ export const fetchSyncedData = async (isAdmin = false, activeSession = null) => 
       if (operatorOrders) {
         Object.keys(syncData).filter(key => key.startsWith('order_') && !key.startsWith('order_call_')).forEach(key => { delete syncData[key]; });
         syncData.orders = operatorOrders;
-        syncData.order_scope = /repartidor/i.test(session.user?.app_metadata?.role || '') ? 'assigned' : 'all';
+        const staffPerms = syncData.staff_permissions && typeof syncData.staff_permissions === 'object' ? syncData.staff_permissions : {};
+        const userCheck = { email: session.user?.email || '', role: session.user?.app_metadata?.role || '' };
+        const hasBroadOrders = ['orders', 'operations', 'kds', 'table_orders', 'crm', 'surveys', 'finance', 'stats'].some(mod => canOpenModule(userCheck, mod, staffPerms));
+        syncData.order_scope = (!hasBroadOrders && /repartidor/i.test(session.user?.app_metadata?.role || '')) ? 'assigned' : 'all';
         operatorOrders.forEach(order => { syncData[`order_${order.id}`] = order; });
       }
       // Otherwise the order rows readable through the database policies are kept.

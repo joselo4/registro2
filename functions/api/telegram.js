@@ -1,6 +1,7 @@
 import { json, sameOriginRequest, createAdminClient, getAuthenticatedUser, isTrustedAdmin, tooManyRequests } from './_security.js';
 import { orderStaffRole } from './_orderAccess.js';
 import { sendNtfy } from './_pushStore.js';
+import { customerGpsInfo } from '../../src/utils/orderLifecycle.js';
 
 const allowedKinds = new Set(['order', 'table_call', 'survey', 'support', 'test', 'daily_report']);
 const allowedParseModes = new Set(['Markdown', 'MarkdownV2', 'HTML']);
@@ -27,7 +28,9 @@ const readTelegramPayload = async (response) => {
 export const newOrderTelegramText = (order) => {
   const needsValidation = order?.status === 'Por Corroborar';
   const heading = needsValidation ? `🔔 POR VALIDAR · Nuevo pedido ${order.id}` : `Nuevo pedido ${order?.id}`;
-  return `${heading}\nCliente: ${order?.customer?.name || 'Cliente'}\nTipo: ${order?.customer?.orderType || 'Delivery'}\nDirección: ${order?.customer?.address || ''}\nTeléfono: ${order?.customer?.phone || ''}\nPago: ${order?.customer?.paymentMethod || ''}\nProductos: ${(order?.items || []).map(item => `${item.quantity}x ${item.name}`).join(', ')}\nTotal: S/. ${Number(order?.grandTotal || 0).toFixed(2)}${needsValidation ? '\n\nRevisa el pago y valídalo en el panel.' : ''}`;
+  const gps = customerGpsInfo(order?.customer);
+  const gpsLine = gps ? `\nGPS: ${gps.mapsUrl}` : '';
+  return `${heading}\nCliente: ${order?.customer?.name || 'Cliente'}\nTipo: ${order?.customer?.orderType || 'Delivery'}\nDirección: ${order?.customer?.address || ''}${gpsLine}\nTeléfono: ${order?.customer?.phone || ''}\nPago: ${order?.customer?.paymentMethod || ''}\nProductos: ${(order?.items || []).map(item => `${item.quantity}x ${item.name}`).join(', ')}\nTotal: S/. ${Number(order?.grandTotal || 0).toFixed(2)}${needsValidation ? '\n\nRevisa el pago y valídalo en el panel.' : ''}`;
 };
 
 export const sendTelegramMessage = async ({ token, chatId, text, parseMode }) => {

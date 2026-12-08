@@ -11,7 +11,7 @@ export const normalizeEmail = (value) => String(value || '').trim().toLowerCase(
 
 export const normalizeRole = (value, fallback = 'Vendedor') => {
   const lower = String(value || '').trim().toLowerCase();
-  return ({ administrador: 'Administrador', admin: 'Administrador', vendedor: 'Vendedor', cocina: 'Cocina', repartidor: 'Repartidor', cajero: 'Cajero', mozo: 'Mozo' })[lower] || fallback;
+  return ({ administrador: 'Administrador', admin: 'Administrador', operador: 'Operador', vendedor: 'Vendedor', cocina: 'Cocina', repartidor: 'Repartidor', cajero: 'Cajero', mozo: 'Mozo' })[lower] || fallback;
 };
 
 export const fail = (status, step, error) => json({ ok: false, step, error }, status);

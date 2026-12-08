@@ -68,6 +68,7 @@ import Icon from './Icon';
 import UpdateBanner from './admin/UpdateBanner';
 import { botChats } from '../utils/botChats';
 import { ADMIN_MODULES, MODULE_GROUPS, MODULE_IDS, canOpenModule, getModule } from '../utils/adminModules';
+import { normalizeOrderStatus } from '../utils/orderLifecycle';
 
 // eslint-disable-next-line no-unused-vars
 const isValidEmail = (email) => {
@@ -84,9 +85,10 @@ const normalizeRoleLabel = (role, email = '') => {
 
   if (normalizedEmail === 'admin@donhelado.com') return 'Administrador';
   if (lowerRole.includes('admin')) return 'Administrador';
+  if (lowerRole.includes('operador')) return 'Operador';
   if (lowerRole.includes('vendedor')) return 'Vendedor';
   if (lowerRole.includes('cocina')) return 'Cocina';
-  return normalizedRole || 'Vendedor';
+  return normalizedRole || 'Operador';
 };
 
 const isAdminUser = (user) => {
@@ -398,7 +400,7 @@ export default function AdminPanel({
       seenOrderIds.current = ids;
       return;
     }
-    const arrived = orders.filter(order => order?.id && !seenOrderIds.current.has(order.id) && ['Por Corroborar', 'Pendiente'].includes(order.status));
+    const arrived = orders.filter(order => order?.id && !seenOrderIds.current.has(order.id) && ['Por Corroborar', 'Preparando'].includes(normalizeOrderStatus(order.status)));
     seenOrderIds.current = ids;
     if (!arrived.length) return;
     playNewOrderSound();
@@ -480,8 +482,14 @@ export default function AdminPanel({
     return () => window.clearInterval(timer);
   }, []);
   const attention = useMemo(() => orderAttention(orders, attentionNow, shopConfig?.attentionLimits), [orders, attentionNow, shopConfig?.attentionLimits]);
-  // Validating money is the owner's and the cashier's job: only they get the payment alarm.
-  const canValidatePayments = Boolean(currentUser) && (isAdminUser(currentUser) || normalizeText(currentUser?.role).includes('cajero') || normalizeText(currentUser?.role).includes('caja'));
+  // --- Control de Acceso por Módulos (catálogo único en utils/adminModules) ---
+  const isTabAllowed = useCallback((tabId) => {
+    if (!currentUser) return false;
+    if (getModule(tabId)?.storeService && !storeServiceEnabled) return false;
+    return canOpenModule(currentUser, tabId, staffPermissions);
+  }, [currentUser, staffPermissions, storeServiceEnabled]);
+
+  const canValidatePayments = Boolean(currentUser) && isTabAllowed('orders');
   const toValidateCount = canValidatePayments ? attention.toValidate.length : 0;
   const overdueCount = attention.overdue.length;
 
@@ -551,13 +559,6 @@ export default function AdminPanel({
     setOrdersFocus({ filter, key: Date.now() });
     switchTab('orders');
   };
-
-  // --- Control de Acceso por Módulos (catálogo único en utils/adminModules) ---
-  const isTabAllowed = useCallback((tabId) => {
-    if (!currentUser) return false;
-    if (getModule(tabId)?.storeService && !storeServiceEnabled) return false;
-    return canOpenModule(currentUser, tabId, staffPermissions);
-  }, [currentUser, staffPermissions, storeServiceEnabled]);
 
   // Customers waiting for a reply on WhatsApp (badge in the sidebar), checked every minute.
   useEffect(() => {
@@ -665,7 +666,16 @@ export default function AdminPanel({
           if (isAdminUser(userObj)) {
             try {
               const { data: adminList } = await supabase.rpc('get_all_admins');
-              if (Array.isArray(adminList) && adminList.length > 0) onUpdateStaffUsers(adminList);
+              if (Array.isArray(adminList) && adminList.length > 0) {
+                const merged = adminList.map(item => {
+                  const prevMatch = (Array.isArray(staffUsers) ? staffUsers : []).find(p =>
+                    (p?.email && item?.email && p.email.toLowerCase() === item.email.toLowerCase()) ||
+                    (p?.id && item?.id && String(p.id) === String(item.id))
+                  );
+                  return { ...prevMatch, ...item, phone: item?.phone || prevMatch?.phone || '' };
+                });
+                onUpdateStaffUsers(merged);
+              }
             } catch (err) {
               console.warn("No se pudo refrescar lista de personal", err);
             }
@@ -899,8 +909,8 @@ export default function AdminPanel({
   ];
   // Live counters and alerts per module; the structure (groups, order, names) comes from the catalog.
   const moduleBadges = {
-    orders: { count: orders.filter(o => o.status === 'Por Corroborar').length, alert: toValidateCount, alertLabel: `${toValidateCount} por validar` },
-    kds: { count: orders.filter(o => o.status === 'Pendiente' || o.status === 'Preparando').length },
+    orders: { count: orders.filter(o => o.status === 'Por Corroborar').length, alert: toValidateCount, alertLabel: `${toValidateCount} validando` },
+    kds: { count: orders.filter(o => normalizeOrderStatus(o.status) === 'Preparando').length },
     driver_panel: { count: myDeliveries },
     surveys: { count: orders.filter(o => o.survey).length },
     whatsapp: { alert: waWaiting, alertLabel: `${waWaiting} clientes esperan respuesta` },
@@ -1104,9 +1114,9 @@ export default function AdminPanel({
           <WhatsAppChats initialChat={waChat} onAttention={setWaWaiting} onOpenOrder={() => switchTab('orders')} isAdmin={isAdminUser(currentUser)} />
         )}
           {activeTab === 'operations' && isTabAllowed('operations') && <OperationsCenter orders={orders} salesGoal={salesGoal} shopOpen={shopOpen} onNavigate={switchTab} canOpen={isTabAllowed} onUpdateOrderStatus={onUpdateOrderStatus} groups={catalogGroups} />}
-        {storeServiceEnabled && activeTab === 'ordertaker' && <OrderTaker catalog={{ bases, flavors, toppings, packs, popsicles, literConfig }} onPlaceOrder={onPlaceOrder} showAlert={showAlert} shopConfig={shopConfig} orders={orders} orderContext={orderTakerContext} onBack={() => { setOrderTakerContext(null); setActiveTab('table_orders'); }} onCreated={() => { if (orderTakerContext) { setOrderTakerContext(null); setActiveTab('table_orders'); } }} />}
+        {storeServiceEnabled && activeTab === 'ordertaker' && isTabAllowed('ordertaker') && <OrderTaker catalog={{ bases, flavors, toppings, packs, popsicles, literConfig }} onPlaceOrder={onPlaceOrder} showAlert={showAlert} shopConfig={shopConfig} orders={orders} orderContext={orderTakerContext} onBack={() => { setOrderTakerContext(null); setActiveTab('table_orders'); }} onCreated={() => { if (orderTakerContext) { setOrderTakerContext(null); setActiveTab('table_orders'); } }} />}
         {activeTab === 'analytics' && isTabAllowed('analytics') && <AnalyticsPanel googleAnalyticsId={googleAnalyticsId} />}
-        {activeTab === 'crm' && (
+        {activeTab === 'crm' && isTabAllowed('crm') && (
           <CustomerCRM
             orders={orders}
             storeName={storeName}
@@ -1145,7 +1155,7 @@ export default function AdminPanel({
           />
         )}
 
-        {(activeTab === 'orders' || activeTab === 'surveys') && (
+        {((activeTab === 'orders' && isTabAllowed('orders')) || (activeTab === 'surveys' && isTabAllowed('surveys'))) && (
           <OrderManager
             onOpenWhatsApp={isTabAllowed('whatsapp') ? (wa) => { setWaChat(wa); switchTab('whatsapp'); } : undefined}
             focus={ordersFocus}
@@ -1168,7 +1178,7 @@ export default function AdminPanel({
           />
         )}
         
-        {activeTab === 'inventory' && (
+        {activeTab === 'inventory' && isTabAllowed('inventory') && (
           <InventoryManager
             flavors={flavors}
             onUpdateFlavors={onUpdateFlavors}
@@ -1195,7 +1205,7 @@ export default function AdminPanel({
           </div>
         )}
 
-        {activeTab === 'users' && (
+        {activeTab === 'users' && isTabAllowed('users') && (
           <UserManager
             currentUser={currentUser}
             setCurrentUser={setCurrentUser}
@@ -1208,7 +1218,7 @@ export default function AdminPanel({
           />
         )}
 
-        {activeTab === 'finance' && (
+        {activeTab === 'finance' && isTabAllowed('finance') && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
             {shopConfig?.cashRegisterEnabled !== false && (
               <CashRegisterManager
@@ -1236,7 +1246,7 @@ export default function AdminPanel({
           </div>
         )}
 
-        {activeTab === 'locations' && (
+        {activeTab === 'locations' && isTabAllowed('locations') && (
           <CartLocationsView
             mode="admin"
             currentUser={currentUser}
@@ -1249,7 +1259,7 @@ export default function AdminPanel({
           />
         )}
 
-        {storeServiceEnabled && activeTab === 'table_orders' && (
+        {storeServiceEnabled && activeTab === 'table_orders' && isTabAllowed('table_orders') && (
           <TableOrderManager
             orders={orders}
             onUpdateOrders={onUpdateOrders}
@@ -1271,7 +1281,7 @@ export default function AdminPanel({
           />
         )}
 
-        {activeTab === 'settings' && (
+        {activeTab === 'settings' && isTabAllowed('settings') && (
           <SettingsManager
             storeName={storeName}
             onChangeStoreName={onChangeStoreName}
@@ -1379,7 +1389,7 @@ export default function AdminPanel({
           </>
         )}
 
-        {activeTab === 'stats' && (
+        {activeTab === 'stats' && isTabAllowed('stats') && (
           <DashboardView
             orders={orders}
             salesGoal={salesGoal}

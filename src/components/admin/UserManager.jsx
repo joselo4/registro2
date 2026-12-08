@@ -54,7 +54,7 @@ export default function UserManager({
 
   // --- Estados Locales ---
   const [showAddUser, setShowAddUser] = useState(false);
-  const [newUser, setNewUser] = useState({ name: '', email: '', role: 'Vendedor', password: '', phone: '' });
+  const [newUser, setNewUser] = useState(() => ({ name: '', email: '', role: 'Operador', password: '', phone: '', allowedTabs: defaultModulesForRole('Operador') }));
   const [editingUserPassword, setEditingUserPassword] = useState(null);
   const [newPasswordForUser, setNewPasswordForUser] = useState('');
   const [editingUser, setEditingUser] = useState(null);
@@ -86,6 +86,7 @@ export default function UserManager({
           name: payload.p_name || '',
           role: payload.p_role || '',
           status: payload.p_status || '',
+          ...(payload.p_phone !== undefined ? { phone: payload.p_phone } : {}),
         }),
       });
 
@@ -176,15 +177,17 @@ export default function UserManager({
       status: 'Activo' 
     };
 
-    const defaultTabs = getDefaultAllowedTabsForRole(newUser.role);
+    const selectedTabs = Array.isArray(newUser.allowedTabs)
+      ? cleanModuleList(newUser.allowedTabs, roleKey(newUser.role))
+      : getDefaultAllowedTabsForRole(newUser.role);
     const nextStaffUsers = [...staffUsers, added];
-    const nextPermissions = { ...staffPermissions, [sanitizedEmail]: defaultTabs };
+    const nextPermissions = { ...staffPermissions, [sanitizedEmail]: selectedTabs };
 
     onUpdateStaffUsers(nextStaffUsers);
     onUpdateStaffPermissions(nextPermissions);
     setShowAddUser(false);
     addLog(`Personal registrado: ${sanitizedName} (${newUser.role}) por ${currentUser?.name}.`);
-    setNewUser({ name: '', email: '', role: 'Vendedor', password: '', phone: '' });
+    setNewUser({ name: '', email: '', role: 'Operador', password: '', phone: '', allowedTabs: defaultModulesForRole('Operador') });
 
     const [snapshotOk, authOk] = await Promise.all([
       persistStaffSnapshot(nextStaffUsers, nextPermissions),
@@ -195,6 +198,7 @@ export default function UserManager({
       p_username: sanitizedEmail.split('@')[0],
       p_name: sanitizedName,
       p_role: newUser.role,
+      p_phone: sanitizedPhone,
       p_password: sanitizedPassword,
       p_status: 'Activo',
       p_action: 'upsert'
@@ -339,6 +343,7 @@ export default function UserManager({
       p_username: targetUser?.username || editingUser.email.split('@')[0],
       p_name: sanitizedName,
       p_role: editingUser.role,
+      p_phone: sanitizedPhone,
       p_status: targetUser?.status || 'Activo',
       p_action: 'upsert'
       }, 'la edición de personal')
@@ -377,7 +382,7 @@ export default function UserManager({
           <div className="form-group"><label>Correo Electrónico (Login)</label><input aria-label="Correo Electrónico (Login)" type="email" className="form-control" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} required /></div>
           <div className="form-group">
             <label>Rol de Trabajo</label>
-            <select aria-label="Rol de Trabajo" className="form-control" value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}>
+            <select aria-label="Rol de Trabajo" className="form-control" value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value, allowedTabs: defaultModulesForRole(e.target.value) })}>
               {ROLE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </div>
@@ -392,6 +397,11 @@ export default function UserManager({
             />
           </div>
           <div className="form-group"><label>Contraseña</label><input aria-label="Contraseña" type="password" className="form-control" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} required /></div>
+          <ModulePermissions
+            role={newUser.role}
+            allowedTabs={newUser.allowedTabs}
+            onChange={(allowedTabs) => setNewUser({ ...newUser, allowedTabs })}
+          />
           <button type="submit" className="btn btn-primary" style={{ padding: '8px' }}>Guardar e Inscribir</button>
         </form>
       )}
@@ -542,6 +552,7 @@ function ModulePermissions({ role, allowedTabs = [], onChange }) {
   if (key === 'admin') {
     return <p style={{ fontSize: '0.8rem', color: 'var(--text-light)', margin: 0 }}>El administrador tiene acceso a todos los módulos.</p>;
   }
+  const allAssignable = ADMIN_MODULES.filter(m => !m.adminOnly && roleCanUse(key, m.id)).map(m => m.id);
   const allowed = new Set(allowedTabs);
   const toggle = (id) => {
     const next = new Set(allowed);
@@ -555,9 +566,13 @@ function ModulePermissions({ role, allowedTabs = [], onChange }) {
   };
   return (
     <fieldset className="form-group" style={{ border: 'none', padding: 0, margin: 0 }}>
-      <legend style={{ fontWeight: 'bold', fontSize: '0.8rem', marginBottom: '6px' }}>Módulos que puede abrir</legend>
+      <legend style={{ fontWeight: 'bold', fontSize: '0.8rem', marginBottom: '4px' }}>Módulos habilitados para esta persona</legend>
+      <small style={{ display: 'block', color: 'var(--text-light)', fontSize: '0.74rem', marginBottom: '8px' }}>
+        Elige exactamente qué módulos verá este colaborador (incluso puedes asignar funciones extra a un repartidor o limitar a un operador).
+      </small>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
-        <button type="button" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.75rem' }} onClick={() => onChange(defaultModulesForRole(key))}>Restablecer según rol</button>
+        <button type="button" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.75rem' }} onClick={() => onChange(defaultModulesForRole(key))}>Según rol</button>
+        <button type="button" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.75rem' }} onClick={() => onChange(allAssignable)}>Marcar todos</button>
         <button type="button" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.75rem' }} onClick={() => onChange([])}>Quitar todos</button>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

@@ -114,6 +114,7 @@ export async function onRequestPost({ request, env }) {
     const email = normalizeEmail(body.email);
     const password = String(body.password || '').trim();
     const name = String(body.name || '').trim();
+    const phone = body.phone !== undefined ? String(body.phone || '').trim().slice(0, 40) : undefined;
     const role = normalizeRole(body.role);
     const status = normalizeStatus(body.status);
 
@@ -146,11 +147,13 @@ export async function onRequestPost({ request, env }) {
         return currentStaff.filter((item) => normalizeEmail(item?.email) !== email);
       }
 
+      const resolvedPhone = phone !== undefined ? phone : (existingStaffUser?.phone || authUser?.user_metadata?.phone || '');
       const nextUser = {
         id: existingStaffUser?.id || authUser?.id || crypto.randomUUID(),
         username: existingStaffUser?.username || email.split('@')[0],
         email,
         name: name || existingStaffUser?.name || email.split('@')[0],
+        ...(resolvedPhone ? { phone: resolvedPhone } : {}),
         role,
         status,
         allowedTabs: Array.isArray(existingStaffUser?.allowedTabs) ? existingStaffUser.allowedTabs : [],
@@ -181,6 +184,7 @@ export async function onRequestPost({ request, env }) {
       ban_duration: status === 'Suspendido' ? '876000h' : 'none',
       user_metadata: {
         name,
+        ...(phone !== undefined ? { phone } : (existingStaffUser?.phone ? { phone: existingStaffUser.phone } : {})),
       },
       app_metadata: {
         role,

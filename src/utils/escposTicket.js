@@ -3,7 +3,7 @@
  * Optimizado para impresoras térmicas de 58mm y 80mm (ESC/POS).
  */
 
-import { isPaymentOnArrival, orderPaymentMethod } from './orderLifecycle.js';
+import { customerGpsInfo, isPaymentOnArrival, orderPaymentMethod } from './orderLifecycle.js';
 
 const escapeTicketText = value => String(value ?? '')
   .replace(/&/g, '&amp;')
@@ -39,6 +39,7 @@ export const printThermalTicket = ({
     if (!order) return;
     const isDelivery = order.customer?.orderType === 'Delivery' || (order.deliveryFee > 0);
     const isTable = order.customer?.orderType === 'Mesa' || order.customer?.tableNumber;
+    const gps = customerGpsInfo(order.customer);
     const paymentMethod = orderPaymentMethod(order);
     const paymentNotice = order.paymentVerified
       ? `COBRO CONFIRMADO · ${paymentMethod}`
@@ -67,6 +68,7 @@ export const printThermalTicket = ({
         ${order.customer?.phone ? `<div>Tel: ${escapeTicketText(order.customer.phone)}</div>` : ''}
         ${isDelivery && order.customer?.address ? `<div class="address"><b>Dirección:</b> ${escapeTicketText(order.customer.address)}</div>` : ''}
         ${order.customer?.reference ? `<div>Ref: ${escapeTicketText(order.customer.reference)}</div>` : ''}
+        ${isDelivery && gps ? `<div><b>GPS:</b> ${escapeTicketText(gps.label)}</div>` : ''}
         <div class="divider"></div>
         <div class="bold section-title">PRODUCTOS:</div>
         ${(order.items || []).map((item) => {

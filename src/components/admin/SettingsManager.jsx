@@ -1786,8 +1786,8 @@ export default function SettingsManager({
               const templates = normalizeSmsTemplates(localShopConfig.smsTemplates);
               return (
                 <div key={status} className="form-group" style={{ marginBottom: 0 }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 700 }}>{status}</label>
-                  <textarea aria-label={`Mensaje SMS para el estado ${status}`}
+                  <label style={{ fontSize: '0.75rem', fontWeight: 700 }}>{orderStatusLabel(status)}</label>
+                  <textarea aria-label={`Mensaje SMS para el estado ${orderStatusLabel(status)}`}
                     className="form-control"
                     rows="3"
                     style={{ fontSize: '0.75rem', resize: 'vertical' }}
@@ -1805,7 +1805,7 @@ export default function SettingsManager({
             })}
           </div>
           <p style={{ fontSize: '0.7rem', color: 'var(--text-light)', marginTop: '10px', marginBottom: 0 }}>
-            Variables disponibles: {'{cliente}'}, {'{pedido}'}, {'{estado}'}, {'{tienda}'}, {'{total}'}, {'{direccion}'}, {'{seguimiento}'}.
+            Variables disponibles: {'{cliente}'}, {'{pedido}'}, {'{estado}'}, {'{tienda}'}, {'{total}'}, {'{direccion}'}, {'{repartidor}'}, {'{telefono_repartidor}'}, {'{seguimiento}'}.
           </p>
         </div>
 

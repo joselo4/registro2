@@ -99,28 +99,27 @@ test('Order input validation approves valid table order even with blank name fal
   assert.equal(result.isValid, true);
 });
 
-test('getOrderStageInfo returns correct steps for Delivery and Mesa', () => {
-  assert.equal(getOrderStageInfo('Por Corroborar', true).text, '1/6 Validar pedido y pago');
-  assert.equal(getOrderStageInfo('Pendiente', true).text, '2/6 En cola');
-  assert.equal(getOrderStageInfo('Preparando', true).text, '3/6 Preparando');
-  assert.equal(getOrderStageInfo('En camino', true).text, '5/6 En camino');
-  assert.equal(getOrderStageInfo('Entregado', true).text, '6/6 Entregado');
+test('getOrderStageInfo returns correct 4 steps for Delivery and 3 steps for Mesa', () => {
+  assert.equal(getOrderStageInfo('Por Corroborar', true).text, '1/4 Validando');
+  assert.equal(getOrderStageInfo('Preparando', true).text, '2/4 En preparación');
+  assert.equal(getOrderStageInfo('Pendiente', true).text, '2/4 En preparación');
+  assert.equal(getOrderStageInfo('Listo', true).text, '2/4 En preparación');
+  assert.equal(getOrderStageInfo('En camino', true).text, '3/4 En camino');
+  assert.equal(getOrderStageInfo('Entregado', true).text, '4/4 Entregado');
 
-  assert.equal(getOrderStageInfo('Por Corroborar', false).text, '1/5 Validar pedido y pago');
-  assert.equal(getOrderStageInfo('Pendiente', false).text, '2/5 En cola');
-  assert.equal(getOrderStageInfo('Preparando', false).text, '3/5 Preparando');
-  assert.equal(getOrderStageInfo('Entregado', false).text, '5/5 Entregado');
+  assert.equal(getOrderStageInfo('Por Corroborar', false).text, '1/3 Validando');
+  assert.equal(getOrderStageInfo('Preparando', false).text, '2/3 En preparación');
+  assert.equal(getOrderStageInfo('Entregado', false).text, '3/3 Entregado');
 });
 
-test('OPEN_STATUSES includes Por Corroborar and NEXT_STATUS transitions to Pendiente', () => {
-  assert.ok(OPEN_STATUSES.includes('Por Corroborar'), 'OPEN_STATUSES must include Por Corroborar');
-  assert.equal(NEXT_STATUS['Por Corroborar'], 'Pendiente');
-  assert.equal(NEXT_STATUS['Pendiente'], 'Preparando');
-  assert.equal(NEXT_STATUS['Preparando'], 'Listo');
+test('OPEN_STATUSES and NEXT_STATUS follow the 4-step lifecycle', () => {
+  assert.deepEqual(OPEN_STATUSES, ['Por Corroborar', 'Preparando', 'En camino']);
+  assert.equal(NEXT_STATUS['Por Corroborar'], 'Preparando');
+  assert.equal(NEXT_STATUS['Preparando'], 'En camino');
   assert.equal(NEXT_STATUS['En camino'], 'Entregado');
 });
 
-test('operationsSummary includes orders in Por Corroborar in queue', () => {
+test('operationsSummary includes orders in Por Corroborar, Preparando, and legacy Pendiente in queue', () => {
   const now = Date.now();
   const mockOrders = [
     {
@@ -134,11 +133,11 @@ test('operationsSummary includes orders in Por Corroborar in queue', () => {
       id: 'PED-002',
       date: new Date(now).toISOString(),
       grandTotal: 20,
-      status: 'Pendiente',
+      status: 'Preparando',
       items: [{ type: 'custom', scoops: [{ name: 'Chocolate' }], quantity: 1 }]
     }
   ];
 
   const summary = operationsSummary(mockOrders, now);
-  assert.equal(summary.queue.length, 2, 'Queue must include both Por Corroborar and Pendiente orders');
+  assert.equal(summary.queue.length, 2, 'Queue must include both Por Corroborar and Preparando orders');
 });

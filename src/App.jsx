@@ -916,7 +916,13 @@ export default function App() {
           const { data: adminList, error: adminListError } = await supabase.rpc('get_all_admins');
           if (!adminListError && Array.isArray(adminList) && adminList.length > 0) {
             console.log("👥 Personal recuperado de Supabase:", adminList.length);
-            setStaffUsers(adminList);
+            setStaffUsers(prev => adminList.map(item => {
+              const prevMatch = (Array.isArray(prev) ? prev : []).find(p =>
+                (p?.email && item?.email && p.email.toLowerCase() === item.email.toLowerCase()) ||
+                (p?.id && item?.id && String(p.id) === String(item.id))
+              );
+              return { ...prevMatch, ...item, phone: item?.phone || prevMatch?.phone || '' };
+            }));
           }
         } catch (err) {
           console.warn("⚠️ No se pudo obtener la lista de personal de Supabase:", err.message);

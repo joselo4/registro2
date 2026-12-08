@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { getCollectionPaymentMethods, selectPaymentMethod } from '../../utils/paymentMethods';
-import { isPaymentOnArrival, orderPaymentMethod, orderPaymentTiming, orderStatusTimestamp } from '../../utils/orderLifecycle';
+import { customerGpsInfo, isPaymentOnArrival, normalizeOrderStatus, orderPaymentMethod, orderPaymentTiming, orderStatusTimestamp } from '../../utils/orderLifecycle';
 import { buildWhatsAppHref } from '../../utils/orderMessaging';
 import { notifyOperationalEvent, playCashReminderSound, triggerDeviceVibration } from '../../utils/appAudioNotifications';
 
@@ -73,7 +73,7 @@ export default function DriverDeliveryPanel({
   }, [orders, driverEmail, driverId, isAdminOrSupervisor, selectedDriverFilter]);
 
   const activeDeliveries = useMemo(() => {
-    return myAssignedOrders.filter(o => o.status === 'Listo' || o.status === 'En camino');
+    return myAssignedOrders.filter(o => ['Preparando', 'En camino'].includes(normalizeOrderStatus(o.status)));
   }, [myAssignedOrders]);
 
   const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
@@ -285,14 +285,15 @@ export default function DriverDeliveryPanel({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             {activeDeliveries.map((order) => {
               const customer = order.customer || {};
-              const address = customer.address || 'Sin dirección';
+              const gps = customerGpsInfo(customer);
+              const address = customer.address || (gps ? 'Ubicación GPS enviada' : 'Sin dirección');
               const reference = customer.reference;
               const needsCollection = !order.paymentVerified;
               const methods = getCollectionPaymentMethods(shopConfig, order);
               const cleanPhone = String(customer.phone || '').replace(/\D/g, '');
               const destinationQuery = encodeURIComponent(`${address}, Andahuaylas, Peru`);
-              const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${destinationQuery}`;
-              const wazeUrl = `https://waze.com/ul?q=${destinationQuery}&navigate=yes`;
+              const mapsUrl = gps ? gps.directionsUrl : `https://www.google.com/maps/dir/?api=1&destination=${destinationQuery}`;
+              const wazeUrl = gps ? gps.wazeUrl : `https://waze.com/ul?q=${destinationQuery}&navigate=yes`;
               const waClientHref = buildWhatsAppHref(cleanPhone, `¡Hola ${customer.name || ''}! Te saluda ${currentUser?.name || 'tu repartidor'} de ${storeName}. Voy en camino con tus helados 🍦`);
 
               return (
@@ -318,7 +319,7 @@ export default function DriverDeliveryPanel({
                         borderRadius: '6px',
                         textTransform: 'uppercase'
                       }}>
-                        {order.status === 'En camino' ? '🛵 EN RUTA' : '👨‍🍳 ' + order.status}
+                        {order.status === 'En camino' ? '🛵 EN CAMINO' : order.kitchenReady ? '✅ LISTO EN COCINA' : '👨‍🍳 EN PREPARACIÓN'}
                       </span>
                       <strong style={{ fontSize: '1rem', color: 'var(--text-dark)' }}>#{order.id}</strong>
                     </div>
@@ -350,6 +351,11 @@ export default function DriverDeliveryPanel({
                     }}>
                       📍 <strong>{address}</strong>
                       {reference && <div style={{ fontSize: '0.82rem', marginTop: '2px', color: '#78350f' }}>Ref: {reference}</div>}
+                      {gps && (
+                        <div style={{ fontSize: '0.8rem', marginTop: '4px', fontWeight: 700, color: '#1d4ed8' }}>
+                          🛰️ GPS exacto del cliente: {gps.label}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -395,7 +401,7 @@ export default function DriverDeliveryPanel({
                         gap: '6px'
                       }}
                     >
-                      🗺️ Google Maps
+                      🗺️ {gps ? 'GPS Google Maps' : 'Google Maps'}
                     </a>
                     <a
                       href={wazeUrl}

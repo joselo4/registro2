@@ -178,14 +178,14 @@ export default function OrderTaker({ catalog, onPlaceOrder, showAlert, shopConfi
       total: computedTotal,
       deliveryFee: 0,
       grandTotal: computedTotal,
-      status: 'Pendiente',
+      status: 'Preparando',
       paymentVerified: isCourtesy,
       tablePaid: false,
       revision: 1,
       date: now,
       updatedAt: now,
       statusHistory: [
-        { status: 'Pendiente', timestamp: now }
+        { status: 'Preparando', timestamp: now }
       ],
       paymentMethod: isCourtesy ? 'Cortesía/Gratis' : 'Efectivo',
       orderType: orderType,

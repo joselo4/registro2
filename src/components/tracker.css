@@ -49,10 +49,12 @@
 .tracker-details { padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--border-color); }
 
 .tracker-driver { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.tracker-driver-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: #ff5a3c; font-size: 1.3rem; }
-.tracker-driver > div:not(.tracker-driver-actions) { display: flex; flex-direction: column; flex: 1; min-width: 120px; }
+.tracker-driver-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: #ff5a3c; color: #fff; font-size: 1.3rem; }
+.tracker-driver > div:not(.tracker-driver-actions) { display: flex; flex-direction: column; flex: 1; min-width: 140px; gap: 2px; }
+.tracker-driver-role { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--tracker-accent); }
+.tracker-driver-phone { font-size: .86rem; color: var(--text-dark); }
 .tracker-driver small { color: var(--text-light); }
-.tracker-driver-actions { display: flex; gap: 8px; }
+.tracker-driver-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .tracker-driver-actions a { padding: 8px 14px; border-radius: 100px; background: var(--tracker-accent); color: #fff; font-weight: 700; font-size: .82rem; text-decoration: none; }
 .tracker-driver-actions a + a { background: #1fa855; }
 

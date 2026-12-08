@@ -1,9 +1,51 @@
 import { PAYMENT_METHODS } from './paymentMethods.js';
 
-export const ORDER_STATUSES = ['Por Corroborar', 'Pendiente', 'Preparando', 'Listo', 'En camino', 'Entregado', 'Cancelado'];
-// Stored status values stay as they are (bot and web sync use them); people read these labels.
-const STATUS_LABELS = { 'Por Corroborar': 'Por validar', Pendiente: 'Confirmado', Preparando: 'Preparando', Listo: 'Listo', 'En camino': 'En camino', Entregado: 'Entregado', Cancelado: 'Cancelado' };
+export const ORDER_STATUSES = ['Por Corroborar', 'Preparando', 'En camino', 'Entregado', 'Cancelado'];
+export const normalizeOrderStatus = status => (status === 'Pendiente' || status === 'Listo' ? 'Preparando' : status);
+// Stored status values stay compatible with existing DB rows and WhatsApp sync; people read these 4 lifecycle labels.
+const STATUS_LABELS = {
+  'Por Corroborar': 'Validando',
+  Pendiente: 'En preparación',
+  Preparando: 'En preparación',
+  Listo: 'En preparación',
+  'En camino': 'En camino',
+  Entregado: 'Entregado',
+  Cancelado: 'Cancelado',
+};
 export const statusLabel = status => STATUS_LABELS[status] || status || 'Sin estado';
+
+const MAPS_COORDS_RE = /[?&](?:q|ll|query)=(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/i;
+export function customerGpsInfo(customerOrOrder) {
+  const c = customerOrOrder?.customer || customerOrOrder || {};
+  let rawLat = c?.gps?.lat ?? c?.lat;
+  let rawLng = c?.gps?.lng ?? c?.gps?.lon ?? c?.lng ?? c?.lon;
+  if (rawLat === undefined || rawLng === undefined || rawLat === null || rawLng === null || rawLat === '' || rawLng === '') {
+    const text = [c?.locationUrl, c?.ubicacion, c?.address, c?.reference].filter(Boolean).join(' ');
+    const match = text.match(MAPS_COORDS_RE);
+    if (match) {
+      rawLat = match[1];
+      rawLng = match[2];
+    }
+  }
+  const latNum = Number(rawLat);
+  const lngNum = Number(rawLng);
+  if (rawLat === undefined || rawLng === undefined || rawLat === null || rawLng === null || rawLat === '' || rawLng === '') return null;
+  if (!Number.isFinite(latNum) || !Number.isFinite(lngNum) || Math.abs(latNum) > 90 || Math.abs(lngNum) > 180 || (latNum === 0 && lngNum === 0)) {
+    return null;
+  }
+  const lat = Number(latNum.toFixed(6));
+  const lng = Number(lngNum.toFixed(6));
+  const coords = `${lat},${lng}`;
+  return {
+    lat,
+    lng,
+    coords,
+    label: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+    mapsUrl: `https://www.google.com/maps?q=${coords}`,
+    directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${coords}`,
+    wazeUrl: `https://waze.com/ul?ll=${coords}&navigate=yes`,
+  };
+}
 export const isDeliveryOrder = order => String(order?.customer?.orderType || '').toLowerCase() === 'delivery' || Number(order?.deliveryFee) > 0;
 export const isTableOrder = order => ['mesa', 'mesa_llevar'].includes(String(order?.customer?.orderType || '').toLowerCase()) || Boolean(order?.customer?.tableNumber);
 export const DELIVERY_PAYMENT_METHODS = PAYMENT_METHODS;
@@ -61,7 +103,12 @@ export function mergeOrders(...lists) {
 }
 
 export function nextOrderStatus(order) {
-  return { 'Por Corroborar': 'Pendiente', Pendiente: 'Preparando', Preparando: 'Listo', Listo: isDeliveryOrder(order) ? 'En camino' : 'Entregado', 'En camino': 'Entregado' }[order?.status] || null;
+  const current = normalizeOrderStatus(order?.status);
+  return {
+    'Por Corroborar': 'Preparando',
+    Preparando: isDeliveryOrder(order) ? 'En camino' : 'Entregado',
+    'En camino': 'Entregado',
+  }[current] || null;
 }
 
 export function prepareOrderUpdate(previous, proposed, timestamp = new Date().toISOString()) {
@@ -72,8 +119,9 @@ export function prepareOrderUpdate(previous, proposed, timestamp = new Date().to
   if (isTableOrder(proposed) && proposed.tablePaid && !previous?.tablePaid && proposed.status !== 'Entregado') throw new Error('Primero entrega el pedido y luego cobra y libera la mesa.');
   if (previous && previous.status !== proposed.status) {
     const cancelling = proposed.status === 'Cancelado' && !['Entregado', 'Cancelado'].includes(previous.status);
-    if (!cancelling && proposed.status !== nextOrderStatus(previous)) throw new Error('El pedido cambió o falta completar el paso anterior. Actualiza la lista y revisa su estado.');
-    if (proposed.status === 'Pendiente' && requiresAdvancePayment(proposed) && !proposed.paymentVerified) throw new Error('Verifica el abono de Yape, Plin o transferencia antes de aceptar el pedido.');
+    const legacyPrepStep = (previous.status === 'Pendiente' || previous.status === 'Listo') && proposed.status === 'Preparando';
+    if (!cancelling && !legacyPrepStep && proposed.status !== nextOrderStatus(previous)) throw new Error('El pedido cambió o falta completar el paso anterior. Actualiza la lista y revisa su estado.');
+    if (previous.status === 'Por Corroborar' && proposed.status === 'Preparando' && requiresAdvancePayment(proposed) && !proposed.paymentVerified) throw new Error('Verifica el abono de Yape, Plin o transferencia antes de aceptar el pedido.');
     if (proposed.status === 'En camino' && !proposed.assignedDriver) throw new Error('Asigna un repartidor antes de iniciar el reparto.');
     if (proposed.status === 'Entregado' && !isTableOrder(proposed) && !proposed.paymentVerified) throw new Error('Confirma el cobro antes de completar la entrega.');
   }
@@ -89,7 +137,7 @@ export function prepareOrderUpdate(previous, proposed, timestamp = new Date().to
   };
 }
 
-export const orderStatusLabel = status => ({ 'Por Corroborar': 'Por validar', Pendiente: 'En cola', Preparando: 'En preparación', Listo: 'Listo para entregar', 'En camino': 'En camino', Entregado: 'Entregado', Cancelado: 'Cancelado' }[status] || status);
+export const orderStatusLabel = status => statusLabel(status);
 
 // Public tracking closes 72 hours after the order is delivered or cancelled.
 export const TRACKING_WINDOW_MS = 72 * 60 * 60 * 1000;

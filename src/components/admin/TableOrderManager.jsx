@@ -280,9 +280,9 @@ export default function TableOrderManager({
         const history = o.statusHistory || [];
         const orderVal = {
           ...o,
-          status: 'Pendiente',
+          status: 'Preparando',
           paymentVerified: verifyPayment || o.paymentVerified,
-          statusHistory: [...history, { status: 'Pendiente', timestamp: new Date().toISOString() }]
+          statusHistory: [...history, { status: 'Preparando', timestamp: new Date().toISOString() }]
         };
         return orderVal;
       }
@@ -339,11 +339,11 @@ export default function TableOrderManager({
       discount: 0,
       couponCode: null,
       grandTotal: subtotal,
-      status: 'Pendiente',
+      status: 'Preparando',
       paymentVerified: false,
       tablePaid: false,
       statusHistory: [
-        { status: 'Pendiente', timestamp: new Date().toISOString() }
+        { status: 'Preparando', timestamp: new Date().toISOString() }
       ],
       date: new Date().toISOString()
     };
@@ -486,17 +486,12 @@ export default function TableOrderManager({
           cardBg = 'rgba(230, 126, 34, 0.12)';
           cardBorder = '1px solid rgba(230, 126, 34, 0.4)';
           cardTextColor = '#e67e22';
-          statusLabel = 'Por corroborar';
-        } else if (activeOrder.status === 'Pendiente') {
-          cardBg = 'rgba(241, 196, 15, 0.12)';
-          cardBorder = '1px solid rgba(241, 196, 15, 0.4)';
-          cardTextColor = '#d98811';
-          statusLabel = 'En cola de cocina';
-        } else if (activeOrder.status === 'Preparando' || activeOrder.status === 'Listo') {
+          statusLabel = 'Validando';
+        } else if (['Pendiente', 'Preparando', 'Listo'].includes(activeOrder.status)) {
           cardBg = 'rgba(52, 152, 219, 0.12)';
           cardBorder = '1px solid rgba(52, 152, 219, 0.4)';
           cardTextColor = 'var(--primary-color)';
-          statusLabel = activeOrder.status === 'Listo' ? 'Listo para entregar' : 'En preparación';
+          statusLabel = 'En preparación';
         } else if (activeOrder.status === 'Entregado') {
           cardBg = 'rgba(155, 89, 182, 0.12)';
           cardBorder = '1px solid rgba(155, 89, 182, 0.4)';
@@ -1019,12 +1014,12 @@ export default function TableOrderManager({
                     <strong>Estado Cocina:</strong> 
                     <span style={{
                       fontWeight: 'bold',
-                      color: activeOrder.status === 'Por Corroborar' ? '#e67e22' : (activeOrder.status === 'Pendiente' ? '#d98811' : (activeOrder.status === 'Preparando' ? 'var(--primary-color)' : '#9b59b6')),
+                      color: activeOrder.status === 'Por Corroborar' ? '#e67e22' : (['Pendiente', 'Preparando', 'Listo'].includes(activeOrder.status) ? 'var(--primary-color)' : '#9b59b6'),
                       background: 'rgba(0,0,0,0.03)',
                       padding: '2px 8px',
                       borderRadius: '6px'
                     }}>
-                      {activeOrder.status}
+                      {orderStatusLabel(activeOrder.status)}
                     </span>
                   </div>
                 </div>

@@ -75,9 +75,26 @@ export const validateOrderInput = ({
  * Devuelve la información de etapa según el estado actual y si es Delivery o Salón/Mesa
  */
 export const getOrderStageInfo = (status, isDelivery = true) => {
-  const stages = isDelivery ? ['Por Corroborar', 'Pendiente', 'Preparando', 'Listo', 'En camino', 'Entregado'] : ['Por Corroborar', 'Pendiente', 'Preparando', 'Listo', 'Entregado'];
-  const labels = { 'Por Corroborar': 'Validar pedido y pago', Pendiente: 'En cola', Preparando: 'Preparando', Listo: 'Listo para entregar', 'En camino': 'En camino', Entregado: 'Entregado', Cancelado: 'Cancelado' };
-  const colors = { 'Por Corroborar': 'var(--warning)', Pendiente: 'var(--info)', Preparando: 'var(--accent-violet)', Listo: 'var(--success)', 'En camino': 'var(--delivery-ink, #c43c1c)', Entregado: 'var(--success)', Cancelado: 'var(--danger)' };
-  const index = stages.indexOf(status);
-  return { text: index >= 0 ? `${index + 1}/${stages.length} ${labels[status]}` : labels[status] || status, color: colors[status] || 'var(--text-light)', step: index >= 0 ? `Paso ${index + 1}` : '' };
+  const normalized = status === 'Pendiente' || status === 'Listo' ? 'Preparando' : status;
+  const stages = isDelivery ? ['Por Corroborar', 'Preparando', 'En camino', 'Entregado'] : ['Por Corroborar', 'Preparando', 'Entregado'];
+  const labels = {
+    'Por Corroborar': 'Validando',
+    Preparando: 'En preparación',
+    'En camino': 'En camino',
+    Entregado: 'Entregado',
+    Cancelado: 'Cancelado',
+  };
+  const colors = {
+    'Por Corroborar': 'var(--warning)',
+    Preparando: 'var(--accent-violet)',
+    'En camino': 'var(--delivery-ink, #c43c1c)',
+    Entregado: 'var(--success)',
+    Cancelado: 'var(--danger)',
+  };
+  const index = stages.indexOf(normalized);
+  return {
+    text: index >= 0 ? `${index + 1}/${stages.length} ${labels[normalized]}` : labels[normalized] || status,
+    color: colors[normalized] || 'var(--text-light)',
+    step: index >= 0 ? `Paso ${index + 1}` : '',
+  };
 };

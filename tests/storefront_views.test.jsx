@@ -105,21 +105,31 @@ test('Cart renders delivery reference, cash change pills, and empty-cart favorit
   assert.ok(!emptyWithFavorites.includes('<form'));
 });
 
-test('OrderTracker displays liter flavors and repeat-order action', () => {
+test('OrderTracker displays 4 stages, driver name and phone, liter flavors, and repeat-order action', () => {
   const activeOrder = {
     id: 'PED-TEST-1',
-    status: 'Preparando',
+    status: 'En camino',
     date: new Date().toISOString(),
     grandTotal: 22,
     total: 22,
     deliveryFee: 0,
+    assignedDriver: { name: 'Carlos Mendoza', phone: '987 654 321' },
     customer: { name: 'Ana', phone: '999888777', orderType: 'Delivery', address: 'Av. Perú 100', paymentMethod: 'Efectivo' },
     items: [{ type: 'liter', name: 'Helado de 1 Litro', quantity: 1, price: 22, scoops: [{ name: 'Lúcuma' }, { name: 'Fresa' }] }],
-    statusHistory: [{ status: 'Preparando', timestamp: new Date().toISOString() }],
+    statusHistory: [{ status: 'En camino', timestamp: new Date().toISOString() }],
   };
   const html = renderToStaticMarkup(
     <OrderTracker orderId="PED-TEST-1" orders={[activeOrder]} setView={() => {}} onRepeatOrder={() => {}} />
   );
+  assert.ok(html.includes('Validando'));
+  assert.ok(html.includes('En preparación'));
+  assert.ok(html.includes('En camino'));
+  assert.ok(html.includes('Entregado'));
+  assert.ok(!html.includes('>Confirmado<'));
+  assert.ok(!html.includes('>Listo<'));
+  assert.ok(html.includes('Carlos Mendoza'));
+  assert.ok(html.includes('987 654 321'));
+  assert.ok(html.includes('href="tel:987654321"'));
   assert.ok(html.includes('Sabores: Lúcuma, Fresa'));
   assert.ok(html.includes('Volver a pedir esto'));
 });

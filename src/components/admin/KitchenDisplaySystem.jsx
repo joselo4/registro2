@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { printThermalTicket } from '../../utils/escposTicket';
 import { triggerDeviceVibration } from '../../utils/appAudioNotifications';
-import { isDeliveryOrder, isTableOrder } from '../../utils/orderLifecycle';
+import { customerGpsInfo, isDeliveryOrder, isTableOrder, normalizeOrderStatus } from '../../utils/orderLifecycle';
 
 // Sonidos Web Audio API sintetizados (sin depender de archivos de audio externos)
 const playBeep = (type = 'delivery') => {
@@ -91,7 +91,7 @@ export default function KitchenDisplaySystem({
   useEffect(() => {
     if (!soundEnabled) return;
     orders.forEach(o => {
-      if (!knownOrderIdsRef.current.has(o.id) && (o.status === 'Pendiente' || o.status === 'Preparando')) {
+      if (!knownOrderIdsRef.current.has(o.id) && normalizeOrderStatus(o.status) === 'Preparando') {
         knownOrderIdsRef.current.add(o.id);
         triggerDeviceVibration([250, 100, 250]);
         const isDelivery = isDeliveryOrder(o);
@@ -114,13 +114,14 @@ export default function KitchenDisplaySystem({
     }
   };
 
-  // Clasificar pedidos activos para cocina
+  // Clasificar pedidos activos para cocina (en preparación vs ya despachados en camino)
   const kitchenOrders = useMemo(() => {
     return orders.filter(o => {
+      if (o.status === 'Cancelado') return false;
       if (currentViewTab === 'active') {
-        return o.status === 'Pendiente' || o.status === 'Preparando';
+        return normalizeOrderStatus(o.status) === 'Preparando';
       } else {
-        return o.status === 'Listo';
+        return o.status === 'En camino';
       }
     }).filter(o => {
       if (filterType === 'delivery') {
@@ -152,18 +153,30 @@ export default function KitchenDisplaySystem({
     return { elapsedMinutes, timeFormatted, level };
   };
 
-  const handleStartPreparing = async (order) => {
-    if (!await onUpdateOrderStatus(order.id, 'Preparando')) return;
-    addLog?.(`Cocina inició preparación del pedido ${order.id} (${currentUser?.name || 'KDS'}).`);
-  };
-
-  const handleReadyToDeliver = async (order) => {
-    const nextStatus = 'Listo';
-    if (!await onUpdateOrderStatus(order.id, nextStatus)) return;
-    addLog?.(`Pedido ${order.id} marcado como listo (${nextStatus}) por ${currentUser?.name || 'Cocina'}.`);
-    if (showAlert) {
-      showAlert('Pedido listo para entregar', `El pedido ${order.id} pasó a ${nextStatus}.`, 'success');
+  const handleAdvanceFromKitchen = async (order) => {
+    const isDelivery = isDeliveryOrder(order);
+    const isTable = isTableOrder(order);
+    if (isDelivery) {
+      if (!order.assignedDriver) {
+        if (!await onUpdateOrderStatus(order.id, 'Preparando', { kitchenReady: true })) return;
+        addLog?.(`Pedido ${order.id} preparado en cocina (esperando asignación de repartidor).`);
+        showAlert?.('Preparación terminada', `Asigna un repartidor al pedido ${order.id} para enviarlo en camino.`, 'info');
+        return;
+      }
+      if (!await onUpdateOrderStatus(order.id, 'En camino', { kitchenReady: true })) return;
+      addLog?.(`Pedido ${order.id} enviado en camino con ${order.assignedDriver.name} desde Preparación.`);
+      showAlert?.('¡Pedido en camino!', `El pedido ${order.id} pasó a En camino.`, 'success');
+      return;
     }
+    if (isTable || order.paymentVerified) {
+      if (!await onUpdateOrderStatus(order.id, 'Entregado', { kitchenReady: true })) return;
+      addLog?.(`Pedido ${order.id} marcado como entregado por ${currentUser?.name || 'Cocina'}.`);
+      showAlert?.('¡Pedido entregado!', `El pedido ${order.id} pasó a Entregado.`, 'success');
+      return;
+    }
+    if (!await onUpdateOrderStatus(order.id, 'Preparando', { kitchenReady: true })) return;
+    addLog?.(`Pedido ${order.id} listo en barra para cobro y entrega.`);
+    showAlert?.('Listo en barra', `Confirma el cobro del pedido ${order.id} en Validar para marcarlo entregado.`, 'info');
   };
 
   return (
@@ -187,14 +200,14 @@ export default function KitchenDisplaySystem({
               style={{ padding: '6px 14px', fontSize: '0.78rem', borderRadius: '8px' }}
               onClick={() => setCurrentViewTab('active')}
             >
-              🔥 Por Preparar ({orders.filter(o => o.status === 'Pendiente' || o.status === 'Preparando').length})
+              🔥 En preparación ({orders.filter(o => o.status !== 'Cancelado' && normalizeOrderStatus(o.status) === 'Preparando').length})
             </button>
             <button
               className={`btn ${currentViewTab === 'ready' ? 'btn-primary' : 'btn-secondary'}`}
               style={{ padding: '6px 14px', fontSize: '0.78rem', borderRadius: '8px' }}
               onClick={() => setCurrentViewTab('ready')}
             >
-              ✅ Listos para entregar
+              🛵 En camino ({orders.filter(o => o.status === 'En camino').length})
             </button>
           </div>
 
@@ -316,8 +329,15 @@ export default function KitchenDisplaySystem({
                   </div>
 
                   {order.assignedDriver?.name && (
-                    <div style={{ fontSize: '0.74rem', background: 'rgba(255, 68, 31, 0.08)', color: 'var(--delivery-color)', padding: '3px 8px', borderRadius: '6px', marginBottom: '8px', fontWeight: 600 }}>
-                      🛵 Repartidor asignado: {order.assignedDriver.name}
+                    <div style={{ fontSize: '0.74rem', background: 'rgba(255, 68, 31, 0.08)', color: 'var(--delivery-color)', padding: '3px 8px', borderRadius: '6px', marginBottom: '6px', fontWeight: 600 }}>
+                      🛵 Repartidor asignado: {order.assignedDriver.name}{order.assignedDriver.phone ? ` · 📞 ${order.assignedDriver.phone}` : ''}
+                    </div>
+                  )}
+                  {customerGpsInfo(order.customer) && (
+                    <div style={{ fontSize: '0.74rem', marginBottom: '8px' }}>
+                      <a href={customerGpsInfo(order.customer).mapsUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--info)', fontWeight: 700, textDecoration: 'none' }}>
+                        📍 GPS cliente: {customerGpsInfo(order.customer).label}
+                      </a>
                     </div>
                   )}
 
@@ -382,20 +402,11 @@ export default function KitchenDisplaySystem({
                     </button>
                   )}
 
-                  {order.status === 'Pendiente' ? (
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => handleStartPreparing(order)}
-                      style={{ flex: 1, padding: '8px 12px', fontSize: '0.82rem', fontWeight: 'bold' }}
-                    >
-                      👨‍🍳 Empezar a Preparar
-                    </button>
-                  ) : order.status === 'Preparando' ? (
+                  {normalizeOrderStatus(order.status) === 'Preparando' ? (
                     <button
                       type="button"
                       className={isDelivery ? 'delivery-btn-primary' : 'btn btn-primary'}
-                      onClick={() => handleReadyToDeliver(order)}
+                      onClick={() => handleAdvanceFromKitchen(order)}
                       style={{
                         flex: 1,
                         padding: '8px 12px',
@@ -404,7 +415,9 @@ export default function KitchenDisplaySystem({
                         borderColor: isDelivery ? undefined : '#27ae60'
                       }}
                     >
-                      ✅ Marcar listo para entregar
+                      {isDelivery
+                        ? (order.assignedDriver ? '🛵 Enviar en camino' : (order.kitchenReady ? '✅ Preparado (falta repartidor)' : '✅ Terminar preparación'))
+                        : (isTable || order.paymentVerified ? '✅ Marcar entregado' : '✅ Listo para cobrar')}
                     </button>
                   ) : null}
                 </div>
