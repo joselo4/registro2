@@ -96,7 +96,7 @@ export const printThermalTicket = ({
         ${Number(order.discount) > 0 ? `<div class="row"><span>Descuento:</span> <span>-S/ ${Number(order.discount).toFixed(2)}</span></div>` : ''}
         <div class="row total"><span>TOTAL:</span> <span>S/ ${Number(order.grandTotal || 0).toFixed(2)}</span></div>
         <div class="payment-alert center bold">${escapeTicketText(paymentNotice)}</div>
-        ${order.customer?.paymentProof ? `<div class="center" style="margin-top:4px; font-size:10px;">(Pago verificado con captura)</div>` : ''}
+        ${order.paymentVerified && order.paymentProof ? `<div class="center" style="margin-top:4px; font-size:10px;">(Pago verificado con captura)</div>` : ''}
         ${order.notes ? `<div class="divider"></div><div class="notes"><b>Notas:</b> ${ticketMultiline(order.notes)}</div>` : ''}
         ${ticketCustomMessage ? `<div class="divider"></div><div class="center footer custom-message">${ticketMultiline(ticketCustomMessage)}</div>` : ''}
         <div class="divider"></div>

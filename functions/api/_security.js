@@ -23,7 +23,7 @@ export const sameOriginRequest = (request) => {
     const originUrl = new URL(origin);
     const requestUrl = new URL(request.url);
     if (originUrl.origin === requestUrl.origin) return true;
-    if (['https://localhost', 'http://localhost', 'capacitor://localhost'].includes(origin)) return true;
+    if (['https://localhost', 'capacitor://localhost'].includes(origin)) return true;
 
     const isLocalRequest = ['localhost', '127.0.0.1', '::1'].includes(requestUrl.hostname);
     const trustedLocalOrigins = new Set([

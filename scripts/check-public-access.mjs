@@ -37,6 +37,11 @@ const ordersExposed = Array.isArray(someOrders) && someOrders.length > 0;
 if (ordersExposed) problems++;
 console.log(`${ordersExposed ? 'EXPUESTO ' : 'protegido'}  order_PED-* (pedidos de clientes)`);
 
+const { data: someCalls } = await client.from('helados_sync').select('key').like('key', 'order_call_%').limit(1);
+const callsExposed = Array.isArray(someCalls) && someCalls.length > 0;
+if (callsExposed) problems++;
+console.log(`${callsExposed ? 'EXPUESTO ' : 'protegido'}  order_call_* (llamados de mesa)`);
+
 for (const key of PUBLIC_KEYS) {
   const { data } = await client.from('helados_sync').select('key').eq('key', key).maybeSingle();
   console.log(`${data ? 'público ok' : 'NO LEGIBLE'} ${key}`);

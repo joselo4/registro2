@@ -35,11 +35,35 @@ export async function botChats(op, { params = {}, body, timeoutMs = 20000 } = {}
   }
 }
 
+const SAFE_INLINE_BLOB_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+  'audio/ogg',
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/aac',
+  'audio/webm',
+  'video/mp4',
+  'application/pdf',
+]);
+
 // Images and audio come through the same proxy; <img> cannot send the session, so fetch a blob.
-export async function botMediaUrl(mediaId) {
+// Never create a same-origin blob URL with an executable type (HTML, SVG, XML).
+export async function botMediaInfo(mediaId) {
   const response = await fetch(apiUrl(`/api/bot-chats?${new URLSearchParams({ op: 'media', id: mediaId })}`), { headers: await authHeader(), cache: 'no-store' });
   if (!response.ok) throw new Error('No se pudo abrir el archivo.');
-  return URL.createObjectURL(await response.blob());
+  const rawBlob = await response.blob();
+  const mime = String(rawBlob.type || '').split(';')[0].trim().toLowerCase();
+  const safeInline = SAFE_INLINE_BLOB_TYPES.has(mime);
+  const blob = safeInline ? rawBlob : new Blob([rawBlob], { type: 'application/octet-stream' });
+  return { url: URL.createObjectURL(blob), type: blob.type, safeInline };
+}
+
+export async function botMediaUrl(mediaId) {
+  return (await botMediaInfo(mediaId)).url;
 }
 
 export const waitingForReply = chat => chat?.modo === 'humano' && Boolean(chat.motivo) && !/^(Lo tomó|Atendido)/.test(chat.motivo);

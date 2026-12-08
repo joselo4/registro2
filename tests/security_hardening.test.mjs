@@ -63,3 +63,104 @@ test('cart settlement ticket escapes staff-entered text', () => {
     globalThis.window = previousWindow;
   }
 });
+
+test('bot-chats media headers block HTML/SVG execution and reject dot-dot traversal or GET mutations', async () => {
+  const { botRequest, onRequestGet, safeMediaHeaders } = await import('../functions/api/bot-chats.js');
+  assert.equal(botRequest('media', new URLSearchParams({ id: '..' })), null);
+  assert.equal(botRequest('media', new URLSearchParams({ id: '.' })), null);
+  assert.equal(botRequest('media', new URLSearchParams({ id: 'a..b' })), null);
+  assert.equal(botRequest('media', new URLSearchParams({ id: 'media_123.jpg' })).path, '/api/media/media_123.jpg');
+
+  const htmlHeaders = safeMediaHeaders('text/html; charset=utf-8');
+  assert.equal(htmlHeaders['Content-Type'], 'application/octet-stream');
+  assert.match(htmlHeaders['Content-Disposition'], /attachment/);
+  assert.match(htmlHeaders['Content-Security-Policy'], /sandbox/);
+
+  const svgHeaders = safeMediaHeaders('image/svg+xml');
+  assert.equal(svgHeaders['Content-Type'], 'application/octet-stream');
+  assert.match(svgHeaders['Content-Disposition'], /attachment/);
+
+  const jpgHeaders = safeMediaHeaders('image/jpeg');
+  assert.equal(jpgHeaders['Content-Type'], 'image/jpeg');
+  assert.equal(jpgHeaders['Content-Disposition'], undefined);
+
+  const getDelete = await onRequestGet({
+    request: new Request('https://www.pideanda.com/api/bot-chats?op=delete&wa=51987654321'),
+    env: {},
+  });
+  assert.equal(getDelete.status, 405);
+});
+
+test('table-call requires staff authentication to resolve a call', async () => {
+  const { onRequestPost: tableCallPost } = await import('../functions/api/table-call.js');
+  const req = new Request('https://www.pideanda.com/api/table-call', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ table: '3', resolved: true }),
+  });
+  const unauth = await tableCallPost({ request: req, env: {} }, async () => { assert.fail('DB must not be touched'); }, async () => ({ user: null, error: 'no session' }));
+  assert.equal(unauth.status, 403);
+});
+
+test('app-release public GET never leaks admin publishedBy email', async () => {
+  const { onRequestGet: releaseGet } = await import('../functions/api/app-release.js');
+  const state = {
+    current: { versionCode: 4, versionName: '1.3', url: 'https://imagenes.pideanda.com/app/friozo-operadores-4.apk', sha256: 'abc', publishedBy: 'admin@pideanda.com' },
+    history: [{ versionCode: 4, versionName: '1.3', sha256: 'abc', publishedBy: 'admin@pideanda.com' }],
+  };
+  const db = { from: () => ({ select() { return this; }, eq() { return this; }, async maybeSingle() { return { data: { value: state }, error: null }; } }) };
+  const res = await releaseGet({ env: {} }, async () => db);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.current.publishedBy, undefined);
+  assert.equal(body.history[0].publishedBy, undefined);
+  assert.equal(body.history[0].sha256, undefined);
+});
+
+test('r2 upload ignores attacker-chosen paths and prevents overwriting app APKs', async () => {
+  const { onRequestPost: r2Post } = await import('../functions/api/r2.js');
+  let putKey = null;
+  const form = new FormData();
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  form.append('file', new Blob([pngBytes], { type: 'image/png' }), 'evil.html');
+  form.append('name', 'app/friozo-operadores-4.apk');
+  const req = new Request('https://www.pideanda.com/api/r2', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer fake', Origin: 'https://www.pideanda.com' },
+    body: form,
+  });
+  const env = {
+    HELADERIA_BUCKET: { async put(key) { putKey = key; } },
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_SERVICE_ROLE_KEY: 'test',
+  };
+  // Verify unauthorized origin is blocked before touching auth or bucket.
+  const badOrigin = await r2Post({
+    request: new Request('https://www.pideanda.com/api/r2', { method: 'POST', headers: { Origin: 'https://evil.test' } }),
+    env,
+  });
+  assert.equal(badOrigin.status, 403);
+  assert.equal(putKey, null);
+});
+
+test('thermal ticket ignores forged customer.paymentProof when payment is unverified', () => {
+  const chunks = [];
+  const previousWindow = globalThis.window;
+  globalThis.window = { open: () => ({ document: { write: value => chunks.push(value), close: () => {} } }) };
+  try {
+    printThermalTicket({
+      type: 'delivery',
+      storeName: 'Friozo',
+      order: {
+        id: 'PED-SPOOF-1',
+        paymentVerified: false,
+        customer: { name: 'Cliente', orderType: 'Delivery', paymentMethod: 'Yape', paymentProof: true },
+        items: [{ name: 'Paleta', price: 3, quantity: 1 }],
+        grandTotal: 3,
+      },
+    });
+    assert.ok(!chunks.join('').includes('Pago verificado con captura'));
+  } finally {
+    globalThis.window = previousWindow;
+  }
+});

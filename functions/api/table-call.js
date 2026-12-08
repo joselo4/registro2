@@ -1,4 +1,5 @@
-import { createAdminClient, fail, json, sameOriginRequest, tooManyRequests } from './_security.js';
+import { createAdminClient, fail, getAuthenticatedUser, json, sameOriginRequest, tooManyRequests } from './_security.js';
+import { orderStaffRole } from './_orderAccess.js';
 import { isOrderTypeEnabled } from '../../src/utils/orderChannels.js';
 import { notifyStaff } from './_pushStore.js';
 
@@ -13,7 +14,7 @@ const safeDate = (value) => {
   return Number.isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString();
 };
 
-export async function onRequestPost({ request, env }, makeClient = createAdminClient) {
+export async function onRequestPost({ request, env }, makeClient = createAdminClient, authenticate = getAuthenticatedUser) {
   try {
     if (!sameOriginRequest(request)) return fail(403, 'origin', 'Origen no permitido.');
 
@@ -30,6 +31,10 @@ export async function onRequestPost({ request, env }, makeClient = createAdminCl
     const resolved = body?.resolved === true;
 
     if (!table) return fail(400, 'input', 'Número de mesa inválido.');
+    if (resolved) {
+      const { user, error } = await authenticate(request, env);
+      if (error || !user || !orderStaffRole(user)) return fail(403, 'auth', 'Solo el personal autenticado puede cerrar un llamado de mesa.');
+    }
     if (!resolved && !requestText) return fail(400, 'input', 'Falta la solicitud.');
     // Every table in the shop shares one connection, so the cap is generous.
     if (!resolved && tooManyRequests(request, 'table-call', 30, 10 * 60 * 1000)) return fail(429, 'rate', 'Hay muchos llamados seguidos. Un mozo irá a tu mesa en breve.');

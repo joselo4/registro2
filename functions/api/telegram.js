@@ -115,6 +115,15 @@ export async function onRequestPost({ request, env }, makeClient = createAdminCl
     if (kind === 'support' && tooManyRequests(request, 'support', 5, 10 * 60 * 1000)) {
       return json({ error: 'Recibimos varios mensajes seguidos. Espera unos minutos o escríbenos por WhatsApp.' }, 429);
     }
+    if (kind === 'table_call' && tooManyRequests(request, 'telegram-table-call', 15, 10 * 60 * 1000)) {
+      return json({ error: 'Hay muchos avisos de mesa seguidos. Espera un momento.' }, 429);
+    }
+    if (kind === 'order' && tooManyRequests(request, 'telegram-order', 15, 10 * 60 * 1000)) {
+      return json({ error: 'Demasiados reenvíos de pedido seguidos. Espera un momento.' }, 429);
+    }
+    if (kind === 'survey' && tooManyRequests(request, 'telegram-survey', 10, 10 * 60 * 1000)) {
+      return json({ error: 'Demasiados envíos de encuesta seguidos. Espera un momento.' }, 429);
+    }
 
     // 1. Validaciones de Autorización y Base de Datos por tipo
     if (kind === 'test' || kind === 'daily_report') {
@@ -161,12 +170,25 @@ export async function onRequestPost({ request, env }, makeClient = createAdminCl
       if (error || !data) {
         return json({ error: 'El llamado de mesa no existe.' }, 404);
       }
-      // Only a fresh, open call may notify staff; replays cannot spam the chat.
+      // Only a fresh, open, not-yet-notified call may notify staff; replays cannot spam the chat.
       const callAge = Date.now() - Date.parse(data.value?.timestamp || '');
       if (data.value?.resolved || !(callAge >= -60000 && callAge <= 5 * 60 * 1000)) {
         return json({ error: 'El llamado de mesa ya fue atendido o expiró.' }, 409);
       }
+      if (data.value?.telegramNotified) {
+        return json({ ok: true, deduplicated: true });
+      }
       body.verifiedText = `Llamado de mesa ${cleanTable}: ${String(data.value?.request || '').slice(0, 1000)}`;
+      body._markNotified = async () => {
+        try {
+          await adminClient.from('helados_sync').update({
+            value: { ...data.value, telegramNotified: true },
+            updated_at: new Date().toISOString(),
+          }).eq('key', `order_call_Mesa_${cleanTable}`);
+        } catch {
+          // Best-effort deduplication mark.
+        }
+      };
     } else if (kind === 'survey') {
       const cleanId = String(orderId || '').trim().toUpperCase();
       const ORDER_ID_RE = /^PED-[A-Z0-9-]{4,40}$/;
@@ -254,6 +276,8 @@ export async function onRequestPost({ request, env }, makeClient = createAdminCl
         502
       );
     }
+
+    if (typeof body._markNotified === 'function') await body._markNotified();
 
     return json({ ok: true });
   } catch (err) {

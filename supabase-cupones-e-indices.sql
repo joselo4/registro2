@@ -27,8 +27,7 @@ ON public.helados_sync
 FOR SELECT
 TO anon
 USING (
-    key LIKE 'order_call_%'
-    OR key IN (
+    key IN (
         'store_name', 'store_logo', 'store_title', 'store_favicon', 'store_phone',
         'store_instagram', 'store_facebook', 'whatsapp_contact_message', 'shop_open',
         'catalog_order', 'flavors', 'toppings', 'bases', 'packs', 'popsicles',

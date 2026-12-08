@@ -1,4 +1,4 @@
-import { createAdminClient, fail, getAuthenticatedUser, json, normalizeEmail, sameOriginRequest, trustedRole } from './_security.js';
+import { createAdminClient, fail, getAuthenticatedUser, json, normalizeEmail, sameOriginRequest, tooManyRequests, trustedRole } from './_security.js';
 import { cleanSubscription, notifyStaff, updateSubscriptions } from './_pushStore.js';
 
 // The public key is not secret: the browser needs it to subscribe.
@@ -11,6 +11,7 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPost({ request, env }, authenticate = getAuthenticatedUser, makeClient = createAdminClient) {
   try {
     if (!sameOriginRequest(request)) return fail(403, 'origin', 'Origen no permitido.');
+    if (tooManyRequests(request, 'push', 30, 10 * 60 * 1000)) return fail(429, 'rate', 'Demasiadas solicitudes de avisos. Espera unos minutos.');
     const text = await request.text();
     if (text.length > 4000) return fail(413, 'input', 'Solicitud demasiado grande.');
     let body;
@@ -45,7 +46,7 @@ export async function onRequestPost({ request, env }, authenticate = getAuthenti
         body: 'Así te avisaremos de los pedidos por validar, aunque el teléfono esté bloqueado.',
         tag: 'friozo-test',
         url: '/#admin',
-      }, { filter: item => item.email === email });
+      }, { filter: item => item.email === email, allowAnyActiveRole: true });
       return json({ ok: result.sent > 0, sent: result.sent });
     }
 

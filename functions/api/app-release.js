@@ -45,10 +45,20 @@ async function sha256(bytes) {
   return [...hash].map(x => x.toString(16).padStart(2, '0')).join('');
 }
 
+export const publicReleaseView = (item, { includeSha256 = false } = {}) => {
+  if (!item || typeof item !== 'object') return null;
+  const hidden = new Set(includeSha256 ? ['publishedBy'] : ['publishedBy', 'sha256']);
+  return Object.fromEntries(Object.entries(item).filter(([key]) => !hidden.has(key)));
+};
+
 export async function onRequestGet({ env }, makeClient = createAdminClient) {
   try {
     const state = await readState(await makeClient(env));
-    return json({ ok: true, current: state.current || null, history: (state.history || []).map(item => Object.fromEntries(Object.entries(item).filter(([key]) => key !== 'sha256'))) });
+    return json({
+      ok: true,
+      current: publicReleaseView(state.current, { includeSha256: true }),
+      history: (state.history || []).map(item => publicReleaseView(item)),
+    });
   } catch (err) {
     return fail(502, 'read', err.message || 'No se pudo leer la versión.');
   }

@@ -8,6 +8,7 @@ import {
   normalizeRole,
   sameOriginRequest,
 } from './_security.js';
+import { removeSubscriptionsForEmail } from './_pushStore.js';
 
 const normalizeStatus = (value) => {
   const status = String(value || '').trim();
@@ -167,6 +168,7 @@ export async function onRequestPost({ request, env }) {
         if (error) return fail(502, 'auth_delete', error.message || 'No se pudo eliminar el usuario Auth.');
       }
       const staffResult = await syncStaffUsers(adminClient, nextStaffValue);
+      await removeSubscriptionsForEmail(adminClient, email);
       if (!staffResult.ok) {
         return json({ ok: true, action: 'delete', warning: staffResult.error });
       }
@@ -176,6 +178,7 @@ export async function onRequestPost({ request, env }) {
     const payload = {
       email,
       email_confirm: true,
+      ban_duration: status === 'Suspendido' ? '876000h' : 'none',
       user_metadata: {
         name,
       },
@@ -191,6 +194,7 @@ export async function onRequestPost({ request, env }) {
       const { error } = await adminClient.auth.admin.updateUserById(authUser.id, payload);
       if (error) return fail(502, 'auth_update', error.message || 'No se pudo actualizar el usuario Auth.');
       const staffResult = await syncStaffUsers(adminClient, nextStaffValue);
+      if (status === 'Suspendido') await removeSubscriptionsForEmail(adminClient, email);
       if (!staffResult.ok) {
         return json({ ok: true, action: 'update', userId: authUser.id, warning: staffResult.error });
       }

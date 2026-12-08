@@ -543,3 +543,45 @@ test('staff can move a new customer order through accept, kitchen and ready', as
     assert.equal(current.status, status);
   }
 });
+
+test('table orders with short phone cannot bypass rate limits and strip forged customer fields', async () => {
+  const db = database();
+  const env = { SUPABASE_SERVICE_ROLE_KEY: 'secret' };
+  const sendTable = n => {
+    const order = fixture({
+      id: `PED-MESA${String(n).padStart(3, '0')}`,
+      submissionKey: crypto.randomUUID(),
+      customer: { name: 'Mesa', phone: '1', orderType: 'Mesa', tableNumber: '5', paymentMethod: 'Yape', paymentProof: true, hacked: 'x' },
+    });
+    return onRequestPost({
+      request: new Request('https://shop.test/api/order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.55' },
+        body: JSON.stringify({ id: order.id, order }),
+      }),
+      env,
+    }, async () => db);
+  };
+  for (let n = 1; n <= 8; n++) assert.equal((await sendTable(n)).status, 200);
+  const blocked = await sendTable(9);
+  assert.equal(blocked.status, 429);
+  const saved = db.rows.get('order_PED-MESA001').value;
+  assert.equal(saved.customer.paymentProof, undefined);
+  assert.equal(saved.customer.hacked, undefined);
+});
+
+test('non-admin operators cannot alter verified payment totals or switch order ids on update', async () => {
+  const seller = { id: 'seller-1', email: 'seller@example.test', app_metadata: { role: 'Vendedor' } };
+  const verified = fixture({
+    id: 'PED-LOCK-1',
+    status: 'Entregado',
+    paymentVerified: true,
+    paymentVerifiedBy: { id: 'admin-1', email: 'admin@example.test', role: 'admin' },
+    grandTotal: 15,
+  });
+  const db = database([{ key: `order_${verified.id}`, value: verified, updated_at: null }], { user: seller });
+  const tamperTotal = await post(db, { ...verified, grandTotal: 0 }, { action: 'update', previous: verified });
+  assert.equal(tamperTotal.status, 403);
+  const switchId = await post(db, { ...verified, id: 'PED-LOCK-2' }, { action: 'update', previous: verified });
+  assert.equal(switchId.status, 400);
+});

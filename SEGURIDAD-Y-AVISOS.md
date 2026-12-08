@@ -29,12 +29,12 @@ Cloudflare → tu dominio pideanda.com → Security → WAF → Rate limiting ru
 
 - **Nombre:** Avisos públicos
 - **Si coincide la expresión:**
-  `(http.request.method eq "POST" and http.request.uri.path in {"/api/telegram" "/api/table-call" "/api/push"})`
+  `(http.request.method eq "POST" and http.request.uri.path in {"/api/telegram" "/api/table-call" "/api/push" "/api/coupon" "/api/track"})`
 - **Contar por:** IP
 - **Límite:** 10 peticiones cada 1 minuto (en el plan gratuito el periodo mínimo es de 10 segundos: usa 3 peticiones cada 10 segundos).
 - **Acción:** Block, durante 10 minutos (o lo que permita tu plan).
 
-Añade también `/api/coupon` a la lista de la expresión.
+En Supabase → SQL Editor, ejecuta la versión actualizada de `setup_security_v2.sql` (que unifica el bloqueo de `coupons`, `order_call_%`, limpia funciones heredadas y crea los índices de pedidos).
 
 No incluyas `/api/order` en esta regla: los pedidos ya tienen su propio límite por teléfono y por conexión, y una mesa con varios clientes comparte la misma IP.
 

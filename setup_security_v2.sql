@@ -52,6 +52,13 @@ BEGIN
 END;
 $$;
 
+-- Retirar funciones heredadas de setup_security.sql (v1) con reglas obsoletas.
+DROP FUNCTION IF EXISTS public.is_admin_session();
+DROP FUNCTION IF EXISTS public.is_vendor_session();
+DROP FUNCTION IF EXISTS public.is_kitchen_session();
+DROP FUNCTION IF EXISTS public.verify_admin_login(text, text);
+DROP FUNCTION IF EXISTS public.manage_admin_user(text, text, text, text, text, text, text, text, text);
+
 -- 5. LIMPIEZA DE DATOS Y CREDENCIALES COMPROMETIDAS
 DELETE FROM public.helados_sync WHERE key = 'r2_config';
 DELETE FROM public.helados_sync WHERE key = 'telegram_token';
@@ -59,14 +66,13 @@ DELETE FROM public.helados_sync WHERE key = 'telegram_chat_id';
 
 -- 6. POLÍTICA DE LECTURA PÚBLICA (SOLO PARA CLIENTES / ROL 'anon')
 -- Los clientes anónimos SOLO pueden consultar el catálogo público.
--- 'orders', 'expenses', 'sales_goal', 'staff_users' quedan completamente bloqueados.
+-- 'orders', 'coupons', 'order_call_%', 'expenses', 'sales_goal', 'staff_users' quedan bloqueados.
 CREATE POLICY "Permitir lectura publica de catalogo" 
 ON public.helados_sync
 FOR SELECT
 TO anon
 USING (
-    key LIKE 'order_call_%'
-    OR key IN (
+    key IN (
         'store_name', 
         'store_logo', 
         'store_title',
@@ -83,7 +89,6 @@ USING (
         'packs', 
         'popsicles',
         'testimonials',
-        'coupons',
         'delivery_fee', 
         'free_delivery_threshold', 
         'delivery_campaign_text',
@@ -137,7 +142,7 @@ USING (
     'store_name', 'store_logo', 'store_title', 'store_favicon',
     'store_phone', 'store_instagram', 'store_facebook',
     'whatsapp_contact_message', 'shop_open', 'catalog_order',
-    'flavors', 'toppings', 'bases', 'packs', 'popsicles', 'testimonials', 'coupons',
+    'flavors', 'toppings', 'bases', 'packs', 'popsicles', 'testimonials',
     'delivery_fee', 'free_delivery_threshold', 'delivery_campaign_text',
     'sound_enabled', 'whatsapp_greeting', 'whatsapp_footer',
     'qr_custom_url', 'recommendations', 'cart_recommended_pack',
@@ -145,11 +150,9 @@ USING (
     'store_hero_image', 'meta_pixel_id', 'google_analytics_id',
     'trends_interval', 'trends_display_time'
   )
-  OR key LIKE 'order_call_%'
   OR public.current_app_role() = 'administrador'
   OR (public.current_app_role() IN ('vendedor', 'cocina', 'cajero', 'mozo')
-      AND (key = 'orders' OR (key LIKE 'order_%' AND key NOT LIKE 'order_call_%')
-           OR key = 'staff_permissions'))
+      AND (key = 'orders' OR key = 'coupons' OR key LIKE 'order_%' OR key = 'staff_permissions'))
 );
 
 CREATE POLICY "Escritura admin" ON public.helados_sync
@@ -285,6 +288,19 @@ BEGIN
   END IF;
 END;
 $$;
+
+-- 10.1 Índices para límites de pedidos por teléfono, conexión y mesa
+CREATE INDEX IF NOT EXISTS helados_sync_order_contact_idx
+  ON public.helados_sync ((value->>'contactKey'), (value->>'createdAt'))
+  WHERE key LIKE 'order_PED-%';
+
+CREATE INDEX IF NOT EXISTS helados_sync_order_client_idx
+  ON public.helados_sync ((value->>'clientKey'), (value->>'createdAt'))
+  WHERE key LIKE 'order_PED-%';
+
+CREATE INDEX IF NOT EXISTS helados_sync_order_table_idx
+  ON public.helados_sync ((value->>'tableKey'), (value->>'createdAt'))
+  WHERE key LIKE 'order_PED-%';
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

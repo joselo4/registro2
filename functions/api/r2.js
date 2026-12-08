@@ -1,7 +1,15 @@
-import { fail, getAuthenticatedUser, isTrustedStaff, sniffImageType } from './_security.js';
+import { fail, getAuthenticatedUser, isTrustedStaff, sameOriginRequest, sniffImageType } from './_security.js';
+
+const ALLOWED_PREFIXES = new Set(['productos', 'sabores', 'toppings', 'bases', 'packs', 'paletas', 'tienda', 'banners', 'carritos']);
+
+const safePrefix = (value) => {
+  const first = String(value || 'productos').trim().toLowerCase().replace(/^\/+/, '').split('/')[0].replace(/[^a-z0-9_-]/g, '');
+  return ALLOWED_PREFIXES.has(first) ? first : 'productos';
+};
 
 export async function onRequestPost(context) {
   try {
+    if (!sameOriginRequest(context.request)) return fail(403, 'origin', 'Origen no permitido.');
     const { user, error } = await getAuthenticatedUser(context.request, context.env);
     if (error || !user) return fail(401, 'auth', error || 'Sesion requerida.');
     if (!isTrustedStaff(user)) return fail(403, 'authz', 'No tienes permiso para subir imagenes.');
@@ -43,16 +51,17 @@ export async function onRequestPost(context) {
       );
     }
 
-    // 3. Definir el nombre con el que se guardará en R2
-    // Si el frontend envía un nombre lo usa, si no, genera uno usando la fecha actual
-    const nombreOriginal = archivo.name || "imagen.jpg";
-    const nombreSeguro = String(formData.get("name") || `${Date.now()}-${nombreOriginal}`)
-      .replace(/\\/g, "/")
-      .split("/")
-      .filter(part => part && part !== '.' && part !== '..')
-      .map(part => part.toLowerCase().replace(/[^a-z0-9._-]/g, "_").slice(0, 60))
-      .join("/");
-    const nombreFinal = nombreSeguro || `${Date.now()}-imagen.webp`;
+    // 3. Generar siempre una ruta única en servidor y extensión derivada del tipo real.
+    // Así ningún operador puede sobrescribir APKs (app/*) ni otros archivos del bucket.
+    const prefijo = safePrefix(formData.get("prefix") || formData.get("name"));
+    const baseLimpia = String(archivo.name || "imagen")
+      .toLowerCase()
+      .replace(/\.[^.]+$/, "")
+      .replace(/[^a-z0-9_-]/g, "_")
+      .slice(0, 24) || "imagen";
+    const extension = tipoReal === 'image/jpeg' ? 'jpg' : tipoReal.split('/')[1];
+    const token = crypto.randomUUID().slice(0, 8);
+    const nombreFinal = `${prefijo}/${Date.now()}_${token}_${baseLimpia}.${extension}`;
 
     // 4. Subir el archivo directamente a tu almacenamiento de Cloudflare R2
     await BUCKET.put(nombreFinal, contenido, {

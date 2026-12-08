@@ -27,6 +27,7 @@ dist-ssr
 *.sw?
 scratch/
 *.apk
+*.apk
 android/.gradle
 android/app/build
 android/build

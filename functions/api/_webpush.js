@@ -81,6 +81,32 @@ export const encryptPayload = async ({ payload, p256dh, auth, salt = crypto.getR
   return concat(salt, recordSize, new Uint8Array([localPublic.length]), localPublic, ciphertext);
 };
 
+const TRUSTED_PUSH_HOSTS = [
+  'fcm.googleapis.com',
+  'android.googleapis.com',
+  'updates.push.services.mozilla.com',
+  'push.services.mozilla.com',
+  'web.push.apple.com',
+];
+
+const TRUSTED_PUSH_SUFFIXES = [
+  '.push.apple.com',
+  '.notify.windows.com',
+  '.push.samsungosp.com',
+];
+
+export const isTrustedPushEndpoint = (value) => {
+  try {
+    const url = new URL(String(value || ''));
+    if (url.protocol !== 'https:' || url.username || url.password) return false;
+    if (url.port && url.port !== '443') return false;
+    const host = url.hostname.toLowerCase();
+    return TRUSTED_PUSH_HOSTS.includes(host) || TRUSTED_PUSH_SUFFIXES.some(suffix => host.endsWith(suffix) && host.length > suffix.length);
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Sends one notification. Returns { ok, gone } where gone means the subscription
  * no longer exists (the phone unsubscribed or reinstalled) and should be removed.
@@ -90,7 +116,7 @@ export const sendWebPush = async ({ subscription, payload, env, ttl = 3600, urge
   const privateKey = String(env.VAPID_PRIVATE_KEY || '').trim();
   if (!publicKey || !privateKey) return { ok: false, gone: false, error: 'VAPID no configurado' };
   const endpoint = String(subscription?.endpoint || '');
-  if (!/^https:\/\//.test(endpoint)) return { ok: false, gone: true, error: 'endpoint inválido' };
+  if (!isTrustedPushEndpoint(endpoint)) return { ok: false, gone: true, error: 'endpoint inválido' };
   const body = await encryptPayload({ payload: JSON.stringify(payload), p256dh: subscription.keys?.p256dh, auth: subscription.keys?.auth });
   const authorization = await vapidAuthorization({ endpoint, publicKey, privateKey, subject: String(env.VAPID_SUBJECT || 'mailto:soporte@pideanda.com') });
   const response = await fetchImpl(endpoint, {

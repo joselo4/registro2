@@ -7,7 +7,38 @@ import { botDetail, botSecret, botStatus } from './_botAuth.js';
 export const CHAT_ROLES = ['admin', 'cajero'];
 // A phone number, or Meta's business-scoped user id (PE.1349…) for customers who hide their number.
 const WA_RE = /^(\d{6,20}|[A-Z]{2}\.[A-Za-z0-9.]{1,140})$/;
-const MEDIA_RE = /^[\w.-]{1,200}$/;
+const MEDIA_RE = /^(?!.*\.\.)(?!\.$)[\w.-]{1,200}$/;
+const GET_OPS = new Set(['state', 'list', 'chat', 'templates', 'waTemplates', 'media']);
+const SAFE_INLINE_MEDIA_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+  'audio/ogg',
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/aac',
+  'audio/webm',
+  'video/mp4',
+]);
+
+export function safeMediaHeaders(rawContentType) {
+  const mime = String(rawContentType || '').split(';')[0].trim().toLowerCase();
+  const baseHeaders = {
+    'Cache-Control': 'private, max-age=3600',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; sandbox",
+  };
+  if (SAFE_INLINE_MEDIA_TYPES.has(mime)) {
+    return { ...baseHeaders, 'Content-Type': mime };
+  }
+  return {
+    ...baseHeaders,
+    'Content-Type': mime === 'application/pdf' ? 'application/pdf' : 'application/octet-stream',
+    'Content-Disposition': 'attachment; filename="archivo-cliente"',
+  };
+}
 
 const TEMPLATE_RE = /^[a-z0-9_]{1,512}$/;
 function templateBody(body) {
@@ -104,7 +135,7 @@ async function handle(context, body) {
   }
   if (target.binary) {
     if (!response.ok) return fail(response.status, 'bot', 'No se pudo obtener el archivo.');
-    return new Response(response.body, { headers: { 'Content-Type': response.headers.get('Content-Type') || 'application/octet-stream', 'Cache-Control': 'private, max-age=3600' } });
+    return new Response(response.body, { headers: safeMediaHeaders(response.headers.get('Content-Type')) });
   }
   const data = await response.json().catch(() => null);
   if (!response.ok) return fail(botStatus(response.status), 'bot', botDetail(data, response.status));
@@ -112,6 +143,8 @@ async function handle(context, body) {
 }
 
 export async function onRequestGet(context) {
+  const op = new URL(context.request.url).searchParams.get('op');
+  if (!GET_OPS.has(op)) return fail(405, 'method', 'Esta operación requiere POST.');
   try { return await handle(context, null); } catch (err) { return json({ ok: false, error: err.message || 'Error inesperado.' }, 500); }
 }
 

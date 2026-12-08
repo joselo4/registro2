@@ -60,14 +60,13 @@ export async function onRequest(context) {
 
     // CORS handling for API routes
     const origin = context.request.headers.get('Origin');
+    const isLocalHost = ['localhost', '127.0.0.1', '::1'].includes(url.hostname);
     const allowedOrigins = [
       'https://pideanda.com',
       'https://www.pideanda.com',
       'https://localhost',
-      'http://localhost',
-      'http://localhost:5173',
-      'http://127.0.0.1:5173',
-      'capacitor://localhost'
+      'capacitor://localhost',
+      ...(isLocalHost ? ['http://localhost', 'http://localhost:5173', 'http://127.0.0.1:5173'] : []),
     ];
 
     let isAllowedOrigin = false;
@@ -95,7 +94,7 @@ export async function onRequest(context) {
             'X-Frame-Options': 'DENY',
             'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',
             'Referrer-Policy': 'strict-origin-when-cross-origin',
-            'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self)'
+            'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self), payment=(), usb=()'
           }
         });
       } else {
@@ -107,7 +106,7 @@ export async function onRequest(context) {
             'X-Frame-Options': 'DENY',
             'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',
             'Referrer-Policy': 'strict-origin-when-cross-origin',
-            'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self)'
+            'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self), payment=(), usb=()'
           }
         });
       }
@@ -123,7 +122,10 @@ export async function onRequest(context) {
     newResponse.headers.set('X-Frame-Options', 'DENY');
     newResponse.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
     newResponse.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-    newResponse.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+    newResponse.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self), payment=(), usb=()');
+    if (!newResponse.headers.has('Content-Security-Policy')) {
+      newResponse.headers.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+    }
     newResponse.headers.delete('X-Powered-By');
 
     // Inject CORS header to response if origin is allowed
@@ -148,7 +150,7 @@ export async function onRequest(context) {
   newResponse.headers.set('X-Frame-Options', 'DENY');
   newResponse.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
   newResponse.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  newResponse.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+  newResponse.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self), payment=(), usb=()');
   newResponse.headers.delete('X-Powered-By');
   return newResponse;
 }

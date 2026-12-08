@@ -15,7 +15,7 @@ async function makeBrowser() {
   const keys = await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
   const publicRaw = new Uint8Array(await subtle.exportKey('raw', keys.publicKey));
   const auth = crypto.getRandomValues(new Uint8Array(16));
-  return { keys, subscription: { endpoint: 'https://push.example.com/send/abc', keys: { p256dh: base64UrlEncode(publicRaw), auth: base64UrlEncode(auth) } }, publicRaw, auth };
+  return { keys, subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: base64UrlEncode(publicRaw), auth: base64UrlEncode(auth) } }, publicRaw, auth };
 }
 
 // RFC 8291 decryption, as the phone's browser performs it.
@@ -75,24 +75,33 @@ test('sendWebPush posts an encrypted body and flags gone subscriptions', async (
   assert.equal((await sendWebPush({ subscription: browser.subscription, payload: {}, env: {}, fetchImpl })).ok, false);
 });
 
-test('cleanSubscription accepts only well-formed https subscriptions', async () => {
+test('cleanSubscription accepts only trusted browser web-push https endpoints', async () => {
   const { subscription } = await makeBrowser();
   assert.ok(cleanSubscription(subscription));
-  assert.equal(cleanSubscription({ ...subscription, endpoint: 'http://push.example.com/x' }), null);
+  assert.ok(cleanSubscription({ ...subscription, endpoint: 'https://updates.push.services.mozilla.com/wpush/v2/x' }));
+  assert.ok(cleanSubscription({ ...subscription, endpoint: 'https://web.push.apple.com/Q123' }));
+  assert.ok(cleanSubscription({ ...subscription, endpoint: 'https://wns2-bl2p.notify.windows.com/w/?token=1' }));
+  assert.equal(cleanSubscription({ ...subscription, endpoint: 'https://evil.example.com/ssrf' }), null);
+  assert.equal(cleanSubscription({ ...subscription, endpoint: 'https://169.254.169.254/latest/meta-data/' }), null);
+  assert.equal(cleanSubscription({ ...subscription, endpoint: 'https://fcm.googleapis.com:8443/send/x' }), null);
+  assert.equal(cleanSubscription({ ...subscription, endpoint: 'http://fcm.googleapis.com/x' }), null);
   assert.equal(cleanSubscription({ ...subscription, keys: { ...subscription.keys, auth: 'x' } }), null);
   assert.equal(cleanSubscription({ endpoint: 'javascript:alert(1)', keys: subscription.keys }), null);
 });
 
-function fakeClient(initial = []) {
+function fakeClient(initial = [], staff = null) {
   const state = { value: initial, updated_at: 't0' };
   const builder = () => {
-    let op = null; let payload = null;
+    let op = null; let payload = null; let eqKey = null;
     const chain = {
-      select: () => chain, eq: () => chain, is: () => chain,
+      select: () => chain,
+      eq: (col, val) => { if (col === 'key') eqKey = val; return chain; },
+      is: () => chain,
       update: (row) => { op = 'update'; payload = row; return chain; },
       insert: (row) => { op = 'insert'; payload = row; return chain; },
       maybeSingle: async () => {
         if (op) { state.value = payload.value; state.updated_at = payload.updated_at; return { data: { key: 'push_subscriptions' }, error: null }; }
+        if (eqKey === 'staff_users') return { data: staff ? { value: staff, updated_at: 't0' } : null, error: null };
         return { data: { value: state.value, updated_at: state.updated_at }, error: null };
       },
     };
@@ -101,15 +110,30 @@ function fakeClient(initial = []) {
   return { state, from: () => builder() };
 }
 
-test('notifyStaff sends to subscribed phones and prunes gone ones', async () => {
+test('notifyStaff sends to active staff phones, skips drivers and prunes gone/suspended ones', async () => {
   const { env } = await makeVapid();
   const a = (await makeBrowser()).subscription;
-  const b = { ...(await makeBrowser()).subscription, endpoint: 'https://push.example.com/send/gone' };
-  const client = fakeClient([{ ...a, email: 'x@y.com' }, { ...b, email: 'z@y.com' }]);
-  const fetchImpl = async (url) => new Response(null, { status: url.endsWith('/gone') ? 410 : 201 });
+  const b = { ...(await makeBrowser()).subscription, endpoint: 'https://fcm.googleapis.com/fcm/send/gone' };
+  const c = { ...(await makeBrowser()).subscription, endpoint: 'https://fcm.googleapis.com/fcm/send/suspended' };
+  const d = { ...(await makeBrowser()).subscription, endpoint: 'https://fcm.googleapis.com/fcm/send/driver' };
+  const staff = [
+    { email: 'x@y.com', role: 'Administrador', status: 'Activo' },
+    { email: 'z@y.com', role: 'Cajero', status: 'Activo' },
+    { email: 'ex@y.com', role: 'Cajero', status: 'Suspendido' },
+    { email: 'moto@y.com', role: 'Repartidor', status: 'Activo' },
+  ];
+  const client = fakeClient([
+    { ...a, email: 'x@y.com' },
+    { ...b, email: 'z@y.com' },
+    { ...c, email: 'ex@y.com' },
+    { ...d, email: 'moto@y.com' },
+  ], staff);
+  const called = [];
+  const fetchImpl = async (url) => { called.push(url); return new Response(null, { status: url.endsWith('/gone') ? 410 : 201 }); };
   const result = await notifyStaff(client, env, { title: 'Pedido' }, { fetchImpl });
-  assert.deepEqual([result.sent, result.removed], [1, 1]);
-  assert.deepEqual(client.state.value.map(item => item.endpoint), [a.endpoint]);
+  assert.deepEqual([result.sent, result.removed], [1, 2]);
+  assert.deepEqual(called, [a.endpoint, b.endpoint]);
+  assert.deepEqual(client.state.value.map(item => item.endpoint), [a.endpoint, d.endpoint]);
   assert.deepEqual(await notifyStaff(client, {}, { title: 'x' }), { sent: 0 });
 });
 

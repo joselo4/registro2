@@ -8,7 +8,7 @@ import { isShopOpenCurrently } from '../../src/utils/storeHours.js';
 import { validateOrderInput } from '../../src/utils/orderValidation.js';
 import { validateCustomerPricing } from '../../src/utils/orderPricing.js';
 import { isOrderTypeEnabled } from '../../src/utils/orderChannels.js';
-import { clientKey, contactKey, orderLimitError } from './_orderLimits.js';
+import { clientKey, contactKey, orderLimitError, tableLimitKey } from './_orderLimits.js';
 import { newOrderTelegramText, sendTelegramMessage } from './telegram.js';
 import { notifyStaff } from './_pushStore.js';
 
@@ -82,6 +82,29 @@ const isPlainObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const trimText = (value, max = 160) => String(value || '').trim().slice(0, max);
+
+const sanitizeCustomerForCreate = (customer, paymentTiming) => {
+  const orderType = customer.orderType || 'Delivery';
+  const clean = {
+    name: trimText(customer.name, 80),
+    phone: trimText(customer.phone, 40),
+    orderType,
+    paymentMethod: trimText(customer.paymentMethod, 60),
+    paymentTiming,
+  };
+  if (customer.address) clean.address = trimText(customer.address, 300);
+  if (customer.reference) clean.reference = trimText(customer.reference, 200);
+  if (customer.zone) clean.zone = trimText(customer.zone, 80);
+  if (customer.tableNumber !== undefined && customer.tableNumber !== null && String(customer.tableNumber).trim() !== '') {
+    clean.tableNumber = trimText(customer.tableNumber, 10);
+  }
+  if (customer.operationCode) clean.operationCode = trimText(customer.operationCode, 50);
+  if (customer.notes) clean.notes = trimText(customer.notes, 300);
+  if (customer.gps && typeof customer.gps === 'object' && Number.isFinite(Number(customer.gps.lat)) && Number.isFinite(Number(customer.gps.lng))) {
+    clean.gps = { lat: Number(customer.gps.lat), lng: Number(customer.gps.lng) };
+  }
+  return clean;
+};
 
 const staffSession = async (request, client) => {
   const token = request.headers.get('Authorization')?.replace(/^Bearer /, '');
@@ -230,7 +253,15 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
       const user = await staffSession(request, client);
       if (!user) return fail(403, 'auth', 'Inicia sesión con una cuenta de operador.');
       if (!isPlainObject(body.order) || !isPlainObject(body.previous) || !/^(PED|FIS|ORD)-[A-Z0-9-]{3,40}$/.test(body.order.id) || JSON.stringify(body).length > 150000) return fail(400, 'input', 'Pedido inválido.');
+      if (cleanOrderId(body.previous.id) !== cleanOrderId(body.order.id)) return fail(400, 'input', 'El código del pedido no puede cambiar al actualizar.');
       if (!allowedOrderChange(user, body.previous, body.order)) return fail(403, 'auth', 'Tu rol no permite este cambio de pedido.');
+      const staffRole = orderStaffRole(user);
+      if (staffRole !== 'admin' && body.previous.paymentVerified) {
+        const lockedFinancial = ['grandTotal', 'total', 'discount', 'deliveryFee', 'items', 'paymentVerified', 'paymentVerifiedBy', 'paymentVerifiedAt'];
+        if (lockedFinancial.some(field => JSON.stringify(body.previous[field]) !== JSON.stringify(body.order[field]))) {
+          return fail(403, 'auth', 'Solo un administrador puede modificar importes o auditoría de un pago ya verificado.');
+        }
+      }
       try {
         let proposedOrder = body.order;
         if (!body.previous.paymentVerified && proposedOrder.paymentVerified) {
@@ -240,7 +271,7 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
             paymentVerifiedBy: {
               id: user.id || null,
               email: user.email || null,
-              role: orderStaffRole(user),
+              role: staffRole,
             },
           };
         }
@@ -383,16 +414,23 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
       if (cleanOrderId(order.id) !== id) return fail(400, 'input', 'Los códigos del pedido no coinciden.');
       const contact = contactKey(order.customer.phone);
       const clientId = await clientKey(request, env.ORDER_LIMIT_SECRET || env.SUPABASE_SERVICE_ROLE_KEY);
-      const limitError = await orderLimitError(adminClient, { contact, clientId, isTableOrder: ['Mesa', 'Mesa_Llevar'].includes(order.customer.orderType) });
+      const isTableOrder = ['Mesa', 'Mesa_Llevar'].includes(order.customer.orderType);
+      const limitError = await orderLimitError(adminClient, { contact, clientId, isTableOrder, tableNumber: order.customer.tableNumber });
       if (limitError) return fail(429, 'limit', limitError);
-      const limitFields = { createdAt: new Date().toISOString(), contactKey: contact, clientKey: clientId };
+      const tKey = isTableOrder ? tableLimitKey(clientId, order.customer.tableNumber) : null;
+      const limitFields = {
+        createdAt: new Date().toISOString(),
+        contactKey: contact,
+        clientKey: clientId,
+        ...(isTableOrder ? { tableKey: tKey, tableClientKey: clientId } : {}),
+      };
       const { data: legacy, error: legacyError } = await adminClient.from('helados_sync').select('value').eq('key', 'orders').maybeSingle();
       if (legacyError) return fail(502, 'read', 'No se pudo validar el historial.');
       if (Array.isArray(legacy?.value) && legacy.value.some(item => cleanOrderId(item?.id) === id)) return fail(409, 'conflict', 'Este código ya pertenece a un pedido registrado.');
       nextOrder = {
         id,
         revision: 1,
-        customer: { ...order.customer, paymentTiming: orderPaymentTiming({ ...order, paymentVerified: false }) },
+        customer: sanitizeCustomerForCreate(order.customer, orderPaymentTiming({ ...order, paymentVerified: false })),
         items: order.items,
         total: money(order.items.reduce((sum, item) => sum + money(item.price) * Number(item.quantity), 0)),
         deliveryFee: Number(order.deliveryFee) || 0,

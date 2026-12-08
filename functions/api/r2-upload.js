@@ -1,14 +1,17 @@
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
-import { fail, getAuthenticatedUser, isTrustedStaff, json, sniffImageType } from './_security.js';
+import { fail, getAuthenticatedUser, isTrustedStaff, json, sameOriginRequest, sniffImageType } from './_security.js';
 
-const cleanPrefix = (value) =>
-  String(value || 'productos')
+const cleanPrefix = (value) => {
+  const cleaned = String(value || 'productos')
     .trim()
     .replace(/[^a-z0-9/_-]/gi, '')
     .replace(/^\/+|\/+$/g, '') || 'productos';
+  return cleaned.toLowerCase().split('/')[0] === 'app' ? 'productos' : cleaned;
+};
 
 export async function onRequestPost({ request, env }) {
   try {
+    if (!sameOriginRequest(request)) return fail(403, 'origin', 'Origen no permitido.');
     const { user, error } = await getAuthenticatedUser(request, env);
     if (error || !user) return fail(401, 'auth', error || 'Sesion requerida.');
     if (!isTrustedStaff(user)) return fail(403, 'authz', 'No tienes permiso para subir imagenes.');
@@ -45,7 +48,7 @@ export async function onRequestPost({ request, env }) {
       .replace(/[^a-z0-9]/g, '_')
       .substring(0, 20) || 'imagen';
     const extension = contentType === 'image/jpeg' ? 'jpg' : contentType.split('/')[1];
-    const key = `${prefix}/${Date.now()}_${cleanName}.${extension}`;
+    const key = `${prefix}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}_${cleanName}.${extension}`;
 
     const s3Client = new S3Client({
       region: 'auto',

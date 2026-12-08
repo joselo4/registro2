@@ -1,16 +1,28 @@
 import { useState, useEffect } from 'react';
 import './orders.css';
-import { botMediaUrl } from '../../utils/botChats';
+import { botMediaInfo } from '../../utils/botChats';
 
 // The customer sent the payment photo on WhatsApp: open it next to the amount before validating.
 function PaymentProofButton({ order }) {
   const [state, setState] = useState('idle');
   const open = async () => {
     const win = window.open('about:blank', '_blank');
+    if (win) win.opener = null;
     setState('loading');
     try {
-      const url = await botMediaUrl(order.paymentProof.mediaId);
-      if (win) win.location.href = url; else window.location.href = url;
+      const { url, safeInline } = await botMediaInfo(order.paymentProof.mediaId);
+      if (!safeInline) {
+        if (win) win.close();
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `comprobante-${order.id || 'pedido'}`;
+        link.rel = 'noopener noreferrer';
+        link.click();
+      } else if (win) {
+        win.location.href = url;
+      } else {
+        window.location.href = url;
+      }
       setState('idle');
     } catch {
       if (win) win.close();

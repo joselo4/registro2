@@ -311,8 +311,8 @@ export default function App() {
 
   // Dynamic script injection for Meta Pixel
   useEffect(() => {
-    if (metaPixelId && metaPixelId.trim()) {
-      const pixelId = metaPixelId.trim();
+    const pixelId = String(metaPixelId || '').trim();
+    if (/^\d{10,20}$/.test(pixelId)) {
       if (!window.fbq) {
          
         !(function (f, b, e, v, n, t, s) {

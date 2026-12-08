@@ -41,7 +41,7 @@ function Media({ message }) {
   if (!url) return <span className="wa-file">Cargando archivo…</span>;
   if (message.tipo === 'image') return <a href={url} target="_blank" rel="noopener noreferrer"><img className="wa-img" src={url} alt="Imagen del cliente" /></a>;
   if (message.tipo === 'audio') return <audio controls preload="none" src={url} />;
-  return <a className="wa-file" href={url} target="_blank" rel="noopener noreferrer">📎 Abrir archivo</a>;
+  return <a className="wa-file" href={url} download="archivo-cliente" rel="noopener noreferrer">📎 Descargar archivo</a>;
 }
 
 function Bubble({ message }) {
