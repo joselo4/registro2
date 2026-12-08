@@ -62,4 +62,22 @@ export async function disablePush() {
   await subscription.unsubscribe();
 }
 
-export const sendTestPush = () => authorizedPost({ action: 'test' });
+export async function sendTestPush() {
+  if (!isPushSupported()) throw new Error('Este navegador no admite notificaciones push.');
+  if (Notification.permission !== 'granted') {
+    throw new Error('Las notificaciones están bloqueadas para pideanda.com. Habilítalas en el candado de la barra de direcciones y en ajustes de Windows/Android.');
+  }
+  const reg = await registration();
+  await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    throw new Error('Este dispositivo perdió su suscripción. Pulsa «Desactivar» y vuelve a activar los avisos.');
+  }
+  // Re-sincroniza la suscripción actual con el servidor antes de probar para evitar estados desfasados.
+  await authorizedPost({ action: 'subscribe', subscription: sub.toJSON() });
+  const data = await authorizedPost({ action: 'test', endpoint: sub.endpoint });
+  if (!data?.ok || !(Number(data.sent) > 0)) {
+    throw new Error(data?.error || 'No se pudo entregar el aviso de prueba a este dispositivo.');
+  }
+  return data;
+}

@@ -69,13 +69,47 @@ async function readActiveStaffRoles(client) {
   return active;
 }
 
+export async function sendNtfy(env, payload, fetchImpl = fetch) {
+  const rawUrl = String(env?.NTFY_URL || '').trim();
+  const rawTopic = String(env?.NTFY_TOPIC || '').trim().replace(/^\/+/, '');
+  const endpoint = rawUrl || (rawTopic ? `https://ntfy.sh/${encodeURIComponent(rawTopic)}` : '');
+  if (!/^https:\/\/[^\s]+$/.test(endpoint)) return { configured: false, ok: false };
+  try {
+    const headers = {
+      'Content-Type': 'text/plain; charset=utf-8',
+      Title: String(payload?.title || 'Friozo').replace(/[\r\n]+/g, ' ').slice(0, 120),
+      Priority: payload?.requireInteraction ? 'high' : 'default',
+      Tags: 'icecream,bell',
+    };
+    const token = String(env?.NTFY_TOKEN || '').trim();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (payload?.url && String(payload.url).startsWith('/')) {
+      headers.Click = `https://www.pideanda.com${payload.url}`;
+    }
+    const response = await fetchImpl(endpoint, {
+      method: 'POST',
+      headers,
+      body: String(payload?.body || payload?.title || 'Nuevo aviso en Friozo').slice(0, 500),
+      signal: AbortSignal.timeout(6000),
+    });
+    return { configured: true, ok: response.ok, status: response.status };
+  } catch (error) {
+    console.error('ntfy push failed:', error);
+    return { configured: true, ok: false, error: error?.message || 'ntfy error' };
+  }
+}
+
 /**
  * Sends a notification to every subscribed active staff phone (optionally filtered) and
  * drops subscriptions the push service reports as gone or that belong to inactive staff. Never throws.
  */
-export async function notifyStaff(client, env, payload, { filter = () => true, fetchImpl, allowAnyActiveRole = false } = {}) {
+export async function notifyStaff(client, env, payload, { filter = () => true, fetchImpl, allowAnyActiveRole = false, includeNtfy = true } = {}) {
   try {
-    if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return { sent: 0 };
+    const ntfyTask = includeNtfy ? sendNtfy(env, payload, fetchImpl) : Promise.resolve({ configured: false, ok: false });
+    if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
+      const ntfy = await ntfyTask;
+      return ntfy.configured ? { sent: 0, ntfyOk: ntfy.ok } : { sent: 0 };
+    }
     const { list } = await readSubscriptions(client);
     const activeRoles = await readActiveStaffRoles(client);
     const inactive = new Set();
@@ -95,17 +129,28 @@ export async function notifyStaff(client, env, payload, { filter = () => true, f
       }
       return filter(sub);
     });
-    const results = await Promise.all(eligible.map(subscription =>
-      sendWebPush({ subscription, payload, env, fetchImpl }).catch(() => ({ ok: false, gone: false }))
-    ));
+    const [results, ntfy] = await Promise.all([
+      Promise.all(eligible.map(subscription =>
+        sendWebPush({ subscription, payload, env, fetchImpl }).catch(err => ({ ok: false, gone: false, error: err?.message || 'error de red' }))
+      )),
+      ntfyTask,
+    ]);
     const gone = new Set([
       ...inactive,
       ...eligible.filter((_, index) => results[index].gone).map(sub => sub.endpoint),
     ]);
     if (gone.size) await updateSubscriptions(client, current => current.filter(sub => !gone.has(sub.endpoint))).catch(() => {});
-    return { sent: results.filter(result => result.ok).length, removed: gone.size };
+    const failed = results.find(result => !result.ok);
+    return {
+      sent: results.filter(result => result.ok).length,
+      matched: eligible.length,
+      removed: gone.size,
+      ntfyOk: ntfy.ok,
+      lastStatus: failed?.status || null,
+      lastError: failed?.detail || failed?.error || '',
+    };
   } catch (error) {
     console.error('staff push failed:', error);
-    return { sent: 0 };
+    return { sent: 0, matched: 0, lastError: error?.message || '' };
   }
 }

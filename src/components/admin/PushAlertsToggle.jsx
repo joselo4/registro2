@@ -33,10 +33,15 @@ export default function PushAlertsToggle() {
     <div className={`push-toggle${status.subscribed ? ' is-on' : ''}`}>
       {status.subscribed ? (
         <>
-          <span className="push-toggle-state"><span aria-hidden="true">●</span> Avisos activos en este teléfono</span>
+          <span className="push-toggle-state"><span aria-hidden="true">●</span> Avisos activos en este dispositivo</span>
+          {status.permission !== 'granted' && (
+            <small role="alert" style={{ color: 'var(--danger)' }}>
+              Permiso bloqueado en el navegador ({status.permission}). Habilita notificaciones para pideanda.com.
+            </small>
+          )}
           <div className="push-toggle-actions">
-            <button type="button" disabled={busy} onClick={() => run(sendTestPush, 'Enviamos un aviso de prueba.')}>Probar</button>
-            <button type="button" disabled={busy} onClick={() => run(disablePush, 'Avisos desactivados en este teléfono.')}>Desactivar</button>
+            <button type="button" disabled={busy} onClick={() => run(sendTestPush, 'Aviso entregado al servidor push. Si no aparece en pantalla, revisa «No molestar» / Notificaciones de Chrome en tu celular o PC.')}>Probar</button>
+            <button type="button" disabled={busy} onClick={() => run(disablePush, 'Avisos desactivados en este dispositivo.')}>Desactivar</button>
           </div>
         </>
       ) : (

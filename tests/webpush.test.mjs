@@ -156,4 +156,22 @@ test('push route requires a staff session and stores only clean subscriptions', 
   assert.equal(client.state.value.length, 1, 'another staff member cannot remove it');
   await pushPost({ request: request({ action: 'unsubscribe', endpoint: subscription.endpoint }), env }, staff, async () => client);
   assert.equal(client.state.value.length, 0);
+  // Testing when the device is not subscribed returns 422 with a clear diagnostic instead of fake 200.
+  const missingTest = await pushPost({ request: request({ action: 'test', endpoint: subscription.endpoint }), env }, staff, async () => client);
+  assert.equal(missingTest.status, 422);
+  assert.match((await missingTest.json()).error, /Desactivar|suscrito/i);
+});
+
+test('sendNtfy posts alerts to configured ntfy topic with title and priority', async () => {
+  const { sendNtfy } = await import('../functions/api/_pushStore.js');
+  const calls = [];
+  const fetchImpl = async (url, init) => { calls.push({ url, init }); return new Response('ok', { status: 200 }); };
+  const skipped = await sendNtfy({}, { title: 'Hola' }, fetchImpl);
+  assert.equal(skipped.configured, false);
+  const sent = await sendNtfy({ NTFY_TOPIC: 'friozo-alertas', NTFY_TOKEN: 'tk_123' }, { title: 'Nuevo pedido', body: 'Ana · S/ 18.00', url: '/#admin', requireInteraction: true }, fetchImpl);
+  assert.deepEqual([sent.configured, sent.ok], [true, true]);
+  assert.equal(calls[0].url, 'https://ntfy.sh/friozo-alertas');
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer tk_123');
+  assert.equal(calls[0].init.headers.Priority, 'high');
+  assert.equal(calls[0].init.headers.Click, 'https://www.pideanda.com/#admin');
 });

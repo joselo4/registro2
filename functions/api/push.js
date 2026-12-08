@@ -41,13 +41,23 @@ export async function onRequestPost({ request, env }, authenticate = getAuthenti
     }
 
     if (body.action === 'test') {
+      const targetEndpoint = String(body.endpoint || '').trim();
       const result = await notifyStaff(client, env, {
         title: '🔔 Avisos activados',
         body: 'Así te avisaremos de los pedidos por validar, aunque el teléfono esté bloqueado.',
-        tag: 'friozo-test',
+        tag: `friozo-test-${Date.now()}`,
         url: '/#admin',
-      }, { filter: item => item.email === email, allowAnyActiveRole: true });
-      return json({ ok: result.sent > 0, sent: result.sent });
+      }, {
+        filter: item => item.email === email && (!targetEndpoint || item.endpoint === targetEndpoint),
+        allowAnyActiveRole: true,
+      });
+      if (result.sent > 0) return json({ ok: true, sent: result.sent, ntfyOk: Boolean(result.ntfyOk) });
+      const reason = result.matched === 0
+        ? 'Este dispositivo no figura suscrito en el servidor. Pulsa «Desactivar» y vuelve a activar los avisos.'
+        : result.lastStatus === 401 || result.lastStatus === 403
+          ? `El servicio push rechazó las claves VAPID (error ${result.lastStatus}). Revisa VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY y VAPID_SUBJECT en Cloudflare.`
+          : `El servicio de notificaciones del navegador rechazó el envío${result.lastStatus ? ` (código ${result.lastStatus})` : ''}. Desactiva y vuelve a activar los avisos.`;
+      return fail(422, 'push_delivery', reason);
     }
 
     return fail(400, 'input', 'Acción no reconocida.');

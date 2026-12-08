@@ -130,5 +130,6 @@ export const sendWebPush = async ({ subscription, payload, env, ttl = 3600, urge
     },
     body,
   });
-  return { ok: response.ok, gone: response.status === 404 || response.status === 410, status: response.status };
+  const detail = response.ok ? '' : (await response.text().catch(() => '')).trim().slice(0, 200);
+  return { ok: response.ok, gone: response.status === 404 || response.status === 410, status: response.status, detail };
 };

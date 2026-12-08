@@ -7,11 +7,11 @@
 .bot-native .bot-danger { color: var(--danger); }
 .bot-native .form-control { min-height: 44px; }
 
-.bot-tabs, .bot-groups { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-.bot-tabs::-webkit-scrollbar, .bot-groups::-webkit-scrollbar { display: none; }
+.bot-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 2px; }
+.bot-groups { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 4px; }
 .bot-tabs button, .bot-groups button {
-  flex: 0 0 auto; min-height: 44px; padding: 0 16px; border: 1px solid var(--border-color); border-radius: var(--radius-full);
-  background: var(--bg-secondary); color: var(--text-dark); font: 600 .9rem var(--font-body); cursor: pointer; white-space: nowrap;
+  flex: 0 0 auto; min-height: 40px; padding: 6px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-full);
+  background: var(--bg-secondary); color: var(--text-dark); font: 600 .88rem var(--font-body); cursor: pointer; white-space: nowrap;
 }
 .bot-tabs button.active, .bot-groups button.active { background: var(--text-dark); border-color: var(--text-dark); color: var(--bg-secondary); font-weight: 800; }
 
@@ -68,7 +68,16 @@
 .bot-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; cursor: pointer; }
 .bot-check input { width: 20px; height: 20px; flex: 0 0 auto; accent-color: var(--primary-color); }
 .bot-secret { margin: 0; font-size: .9rem; color: var(--text-light); }
-.bot-settings { display: grid; gap: 12px; }
+.bot-settings { display: grid; gap: 12px; padding-bottom: 96px; }
+.bot-presets-card {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 14px 16px; border-radius: var(--radius-md);
+  border: 1.5px solid color-mix(in srgb, var(--primary-color) 35%, var(--border-color));
+  background: color-mix(in srgb, var(--primary-color) 6%, var(--bg-secondary));
+}
+.bot-presets-card p { margin: 2px 0 0; font-size: .86rem; color: var(--text-light); max-width: 62ch; }
+.bot-alert-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.bot-alert-row button { min-height: 32px; padding: 4px 10px; font-size: .8rem; }
 .bot-savebar {
   position: sticky; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   padding: 10px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-secondary); box-shadow: 0 -6px 18px rgba(29, 20, 16, .06);

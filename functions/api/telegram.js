@@ -1,5 +1,6 @@
 import { json, sameOriginRequest, createAdminClient, getAuthenticatedUser, isTrustedAdmin, tooManyRequests } from './_security.js';
 import { orderStaffRole } from './_orderAccess.js';
+import { sendNtfy } from './_pushStore.js';
 
 const allowedKinds = new Set(['order', 'table_call', 'survey', 'support', 'test', 'daily_report']);
 const allowedParseModes = new Set(['Markdown', 'MarkdownV2', 'HTML']);
@@ -278,6 +279,14 @@ export async function onRequestPost({ request, env }, makeClient = createAdminCl
     }
 
     if (typeof body._markNotified === 'function') await body._markNotified();
+    if (kind === 'support') {
+      await sendNtfy(env, {
+        title: `💬 Soporte web · ${String(name || 'Cliente').slice(0, 40)}`,
+        body: finalText.slice(0, 400),
+        url: '/#admin',
+        requireInteraction: true,
+      });
+    }
 
     return json({ ok: true });
   } catch (err) {

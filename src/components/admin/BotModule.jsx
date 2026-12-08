@@ -21,6 +21,50 @@ const ESSENTIALS = ['marca', 'asistente_nombre', 'nombre_dueno', 'tono', 'trato'
   'promociones', 'aceptar_fuera_horario', 'ultimo_pedido_min', 'nota_horario', 'vender_mas', 'recordar_clientes', 'invitar_web',
   'recordatorio_min', 'seguimiento_activo', 'seguimiento_a', 'seguimiento_horas', 'seguimiento_plantilla', 'modo_ahorro',
   'palabras_derivar', 'mensaje_pausa'];
+const LAUNCH_MODE_KEY = 'friozo_bot_launch_mode';
+const isQuietHoursAlert = text => /no llegan mensajes de clientes|hace más de \d+\s*h que nadie escribe/i.test(String(text || ''));
+
+// Sales-focused copy pack tailored for Friozo: warm intro, effortless 2-step ordering, and non-pushy follow-up.
+const SALES_COPY_PRESETS = {
+  asistente_nombre: 'Frida',
+  vender_mas: true,
+  recordar_clientes: true,
+  seguimiento_activo: true,
+  mensaje_bienvenida: '¡Hola! Soy {asistente}, tu asistente de *{negocio}* 🍦✨\nPreparamos helados artesanales, paletas de fruta y litros al momento con delivery rápido.\n\nPedir es súper fácil: dime qué sabor o combo se te antoja hoy, o elige una opción abajo 👇',
+  sobre_negocio: 'Preséntate siempre con tu nombre en el primer mensaje de cada conversación nueva. Haz que pedir sea rapidísimo (en 2 pasos: elegir sabor/pack y dar dirección o recojo). Sugiere con calidez el combo más pedido o agregar un topping/paleta para llegar al delivery gratis, sin insistir si el cliente dice que no.',
+  promociones: 'Destaca nuestros packs ahorro, litros familiares de hasta 3 sabores y el envío gratis al superar el monto mínimo. Invita a probar el sabor de temporada.',
+  mensaje_confirmar: '¡Qué buena elección! 😋 ¿Confirmas tu pedido así para empezar a prepararlo al instante? ✅',
+  pregunta_confirmar: '¡Qué buena elección! 😋 ¿Confirmas tu pedido así para empezar a prepararlo al instante? ✅',
+  mensaje_pedido_registrado: '¡Gracias, {cliente}! 🎉 Tu pedido *#{numero}* ya está en marcha:\n\n{resumen}\n\n{dueno} lo valida en minutos ({pagos}). ¡Prepárate para disfrutar tu {negocio}! 🍦',
+  mensaje_seguimiento: '¡Hola {cliente}! 👋 Soy {asistente} de *{negocio}* 🍦\nVi que estuviste mirando nuestros helados artesanales. Si aún te provoca algo rico hoy, dime qué sabor quieres y te lo preparamos en minutos 😋✨',
+  mensaje_recordatorio: '¡Hola {cliente}! Tu pedido de *{negocio}* quedó a un paso 🍦 ¿Te ayudo a completarlo o prefieres cambiar algún sabor? Responde y lo alistamos al instante.',
+  mensaje_pausa: '¡Hola! Ahora mismo estamos descansando 🌙, pero puedes dejarme tu pedido listo y serás de los primeros en recibirlo apenas abramos ({horario}) 🍦✨',
+};
+
+function buildSalesPresetDraft(visibleGroups) {
+  const fields = visibleGroups.flatMap(([, g]) => g.campos || []);
+  const next = {};
+  for (const field of fields) {
+    if (field.secreto) continue;
+    const key = String(field.nombre || '');
+    const lower = `${key} ${field.etiqueta || ''}`.toLowerCase();
+    if (key in SALES_COPY_PRESETS) {
+      next[key] = SALES_COPY_PRESETS[key];
+    } else if (/bienvenida|saludo/.test(lower) && field.tipo === 'largo') {
+      next[key] = SALES_COPY_PRESETS.mensaje_bienvenida;
+    } else if (/confirmar.*pedido|pregunta.*confirm/.test(lower)) {
+      next[key] = SALES_COPY_PRESETS.mensaje_confirmar;
+    } else if (/registrar.*pedido|pedido.*registrado/.test(lower)) {
+      next[key] = SALES_COPY_PRESETS.mensaje_pedido_registrado;
+    } else if (/seguimiento.*mensaje|mensaje.*seguimiento/.test(lower) && field.tipo === 'largo') {
+      next[key] = SALES_COPY_PRESETS.mensaje_seguimiento;
+    } else if (/recordatorio.*mensaje|carrito.*abandon|inconclus/.test(lower) && field.tipo === 'largo') {
+      next[key] = SALES_COPY_PRESETS.mensaje_recordatorio;
+    }
+  }
+  return next;
+}
+
 const RANGES = [['hoy', 'Hoy'], ['7d', '7 días'], ['mes', 'Este mes'], ['mes_pasado', 'Mes pasado']];
 
 function Notice({ notice, onClose }) {
@@ -58,6 +102,13 @@ function Summary({ isAdmin, onOpenChats, setNotice }) {
   const [settings, setSettings] = useState(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState(null);
+  const [launchMode, setLaunchMode] = useState(() => {
+    try { return localStorage.getItem(LAUNCH_MODE_KEY) === 'true'; } catch { return false; }
+  });
+  const toggleLaunchMode = (next) => {
+    setLaunchMode(next);
+    try { localStorage.setItem(LAUNCH_MODE_KEY, String(next)); } catch { /* sin almacenamiento */ }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -92,7 +143,9 @@ function Summary({ isAdmin, onOpenChats, setNotice }) {
   const wa = today.whatsapp || {};
   const integ = state.integracion || {};
   const menuWeb = menu?.web || {};
-  const problems = [...(state.problemas || []), ...(state.alertas || []).map(a => `${a.titulo}${a.texto ? `: ${a.texto}` : ''}`)];
+  const rawProblems = [...(state.problemas || []), ...(state.alertas || []).map(a => `${a.titulo}${a.texto ? `: ${a.texto}` : ''}`)];
+  const hiddenQuietAlerts = launchMode ? rawProblems.filter(isQuietHoursAlert) : [];
+  const problems = launchMode ? rawProblems.filter(p => !isQuietHoursAlert(p)) : rawProblems;
   const warnings = state.advertencias || [];
   const cerrado = !state.abierto;
 
@@ -138,13 +191,30 @@ function Summary({ isAdmin, onOpenChats, setNotice }) {
         )}
       </section>
 
-      {(problems.length > 0 || warnings.length > 0) && (
+      {(problems.length > 0 || warnings.length > 0 || hiddenQuietAlerts.length > 0) && (
         <section className="bot-card" aria-label="Avisos del bot">
           <h3>Revisa esto</h3>
           <ul className="bot-list">
-            {problems.map((p, i) => <li key={`p${i}`} className="is-problem">{p}</li>)}
+            {problems.map((p, i) => (
+              <li key={`p${i}`} className="is-problem">
+                <div className="bot-alert-row">
+                  <span>{p}</span>
+                  {isQuietHoursAlert(p) && (
+                    <button type="button" className="wa-btn" onClick={() => toggleLaunchMode(true)}>
+                      Ocultar (tienda nueva)
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
             {warnings.map((p, i) => <li key={`w${i}`}>{p}</li>)}
           </ul>
+          {hiddenQuietAlerts.length > 0 && (
+            <p className="bot-muted bot-alert-row">
+              <span>Modo tienda nueva activo: ocultamos el aviso de 6 h sin mensajes mientras crece tu tráfico.</span>
+              <button type="button" className="wa-btn" onClick={() => toggleLaunchMode(false)}>Volver a mostrar</button>
+            </p>
+          )}
         </section>
       )}
 
@@ -455,6 +525,35 @@ function Settings({ isAdmin, setNotice }) {
           <button type="button" className="bot-groups-more" aria-expanded="false" onClick={() => setShowAll(true)}>Todos los ajustes ({visible.length} grupos)</button>
         )}
       </nav>
+      <div className="bot-presets-card">
+        <div>
+          <b>Textos optimizados para vender más y presentar al asistente</b>
+          <p>Carga en un toque una bienvenida donde el asistente se presenta, textos que facilitan pedir en 2 pasos y seguimiento para clientes que solo preguntaron. Luego revisa y pulsa «Guardar».</p>
+        </div>
+        <div className="bot-actions" style={{ marginTop: 0 }}>
+          <button
+            type="button"
+            className="wa-btn wa-btn-primary"
+            onClick={() => {
+              const preset = buildSalesPresetDraft(visible);
+              const count = Object.keys(preset).length;
+              if (!count) {
+                setNotice({ type: 'error', text: 'No encontramos campos editables de mensajes en esta versión del bot.' });
+                return;
+              }
+              setDraft(d => ({ ...d, ...preset }));
+              setNotice({ text: `Preparamos ${count} ajustes/textos vendedores en borrador. Revísalos y pulsa «Guardar».` });
+            }}
+          >
+            ✨ Rellenar textos que venden
+          </button>
+          {isAdmin && groups?.avisos && groupId !== 'avisos' && (
+            <button type="button" className="wa-btn" onClick={() => { setShowAll(true); setCurrent('avisos'); }}>
+              Configurar ntfy / Avisos
+            </button>
+          )}
+        </div>
+      </div>
       <section className="bot-card bot-form" aria-label={group?.titulo}>
         <h3>{group?.titulo}</h3>
         {readOnly && <p className="bot-muted">El enlace con esta web se cambia en el panel del bot, para que nunca se corte por error desde aquí.</p>}
