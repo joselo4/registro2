@@ -58,9 +58,10 @@ export default function UserManager({
   const [editingUserPassword, setEditingUserPassword] = useState(null);
   const [newPasswordForUser, setNewPasswordForUser] = useState('');
   const [editingUser, setEditingUser] = useState(null);
+  const [isSavingStaff, setIsSavingStaff] = useState(false);
 
   const syncAdminMutation = async (payload, label) => {
-    if (!supabase?.auth) return true;
+    if (!supabase?.auth) return { ok: false, offline: true };
     try {
       const password = String(payload.p_password || '').trim();
       if (payload.p_action !== 'delete' && password && password.length < 6) {
@@ -70,7 +71,7 @@ export default function UserManager({
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
       const accessToken = sessionData?.session?.access_token;
-      if (!accessToken) throw new Error('No hay una sesión activa para sincronizar el personal.');
+      if (!accessToken) return { ok: false, offline: true };
 
       const response = await fetch('/api/admin-auth-user', {
         method: 'POST',
@@ -87,28 +88,29 @@ export default function UserManager({
           role: payload.p_role || '',
           status: payload.p_status || '',
           ...(payload.p_phone !== undefined ? { phone: payload.p_phone } : {}),
+          ...(Array.isArray(payload.p_allowed_tabs) ? { allowedTabs: payload.p_allowed_tabs } : {}),
         }),
       });
 
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) {
+      if (!response.ok || result?.ok === false) {
         console.warn('Respuesta admin-auth-user:', result);
-        throw new Error(`${result.step ? `${result.step}: ` : ''}${result.error || 'No se pudo sincronizar el personal en Supabase Auth.'}`);
+        throw new Error(`${result?.step ? `${result.step}: ` : ''}${result?.error || 'No se pudo sincronizar el personal en el servidor.'}`);
       }
       if (result.warning) {
         alert(`Aviso: ${result.warning}`);
       }
-      return true;
+      return { ok: true, staffUsers: result.staffUsers, staffPermissions: result.staffPermissions };
     } catch (err) {
-      console.warn(`No se pudo sincronizar ${label} en Supabase:`, err.message);
-      return false;
+      console.warn(`No se pudo sincronizar ${label} en el servidor:`, err.message);
+      return { ok: false, error: err.message };
     }
   };
 
   const persistStaffSnapshot = async (nextStaffUsers, nextPermissions = staffPermissions) => {
     const [staffResult, permissionsResult] = await Promise.allSettled([
-      withTimeout(updateSyncedData('staff_users', nextStaffUsers), 10000, 'El guardado de personal'),
-      withTimeout(updateSyncedData('staff_permissions', nextPermissions), 10000, 'El guardado de permisos')
+      withTimeout(updateSyncedData('staff_users', nextStaffUsers, { immediate: true }), 10000, 'El guardado de personal'),
+      withTimeout(updateSyncedData('staff_permissions', nextPermissions, { immediate: true }), 10000, 'El guardado de permisos')
     ]);
 
     if (staffResult.status === 'rejected') {
@@ -143,19 +145,29 @@ export default function UserManager({
     }
   };
 
+  const applySyncedStaff = (serverRes, fallbackUsers, fallbackPermissions) => {
+    const finalUsers = Array.isArray(serverRes?.staffUsers) ? serverRes.staffUsers : fallbackUsers;
+    const finalPerms = serverRes?.staffPermissions && typeof serverRes.staffPermissions === 'object'
+      ? serverRes.staffPermissions
+      : fallbackPermissions;
+    onUpdateStaffUsers(finalUsers);
+    if (finalPerms && onUpdateStaffPermissions) onUpdateStaffPermissions(finalPerms);
+  };
+
   // --- CRUD Handlers ---
   const handleAddUserSubmit = async (e) => {
     e.preventDefault();
+    if (isSavingStaff) return;
     const sanitizedName = sanitizeHTML(newUser.name);
-    const sanitizedEmail = sanitizeHTML(newUser.email).toLowerCase();
+    const sanitizedEmail = sanitizeHTML(newUser.email).toLowerCase().trim();
     const sanitizedPassword = sanitizeHTML(newUser.password);
 
-    if (!sanitizedName || !sanitizedEmail || !sanitizedPassword) {
-      alert("Todos los campos son obligatorios.");
+    if (!sanitizedName || !sanitizedEmail) {
+      alert("El nombre y el correo electrónico son obligatorios.");
       return;
     }
-    if (sanitizedPassword.length < 6) {
-      alert("La contraseña debe tener al menos 6 caracteres para Supabase Auth.");
+    if (sanitizedPassword && sanitizedPassword.length < 6) {
+      alert("La contraseña debe tener al menos 6 caracteres para iniciar sesión.");
       return;
     }
     if (!isValidEmail(sanitizedEmail)) {
@@ -168,48 +180,66 @@ export default function UserManager({
       return;
     }
 
-    const sanitizedPhone = sanitizeHTML(newUser.phone || '');
+    const sanitizedPhone = sanitizeHTML(newUser.phone || '').trim();
+    const selectedTabs = Array.isArray(newUser.allowedTabs)
+      ? cleanModuleList(newUser.allowedTabs, roleKey(newUser.role))
+      : getDefaultAllowedTabsForRole(newUser.role);
     const added = { 
       name: sanitizedName, 
       email: sanitizedEmail, 
       role: newUser.role, 
       phone: sanitizedPhone,
-      status: 'Activo' 
+      status: 'Activo',
+      allowedTabs: selectedTabs,
     };
 
-    const selectedTabs = Array.isArray(newUser.allowedTabs)
-      ? cleanModuleList(newUser.allowedTabs, roleKey(newUser.role))
-      : getDefaultAllowedTabsForRole(newUser.role);
     const nextStaffUsers = [...staffUsers, added];
     const nextPermissions = { ...staffPermissions, [sanitizedEmail]: selectedTabs };
 
-    onUpdateStaffUsers(nextStaffUsers);
-    onUpdateStaffPermissions(nextPermissions);
-    setShowAddUser(false);
-    addLog(`Personal registrado: ${sanitizedName} (${newUser.role}) por ${currentUser?.name}.`);
-    setNewUser({ name: '', email: '', role: 'Operador', password: '', phone: '', allowedTabs: defaultModulesForRole('Operador') });
+    setIsSavingStaff(true);
+    try {
+      const authRes = await syncAdminMutation({
+        p_admin_email: currentUser.email,
+        p_admin_role: currentUser.role,
+        p_target_email: sanitizedEmail,
+        p_username: sanitizedEmail.split('@')[0],
+        p_name: sanitizedName,
+        p_role: newUser.role,
+        p_phone: sanitizedPhone,
+        p_password: sanitizedPassword,
+        p_allowed_tabs: selectedTabs,
+        p_status: 'Activo',
+        p_action: 'upsert'
+      }, 'registro de personal');
 
-    const [snapshotOk, authOk] = await Promise.all([
-      persistStaffSnapshot(nextStaffUsers, nextPermissions),
-      syncAdminMutation({
-      p_admin_email: currentUser.email,
-      p_admin_role: currentUser.role,
-      p_target_email: sanitizedEmail,
-      p_username: sanitizedEmail.split('@')[0],
-      p_name: sanitizedName,
-      p_role: newUser.role,
-      p_phone: sanitizedPhone,
-      p_password: sanitizedPassword,
-      p_status: 'Activo',
-      p_action: 'upsert'
-      }, 'registro de personal')
-    ]);
-    if (!snapshotOk || !authOk) {
-      alert("Aviso: el registro quedó guardado localmente, pero no se pudo sincronizar con Supabase Auth y personal.");
+      if (authRes.ok) {
+        applySyncedStaff(authRes, nextStaffUsers, nextPermissions);
+        setShowAddUser(false);
+        addLog(`Personal registrado: ${sanitizedName} (${newUser.role}) por ${currentUser?.name}.`);
+        setNewUser({ name: '', email: '', role: 'Operador', password: '', phone: '', allowedTabs: defaultModulesForRole('Operador') });
+        alert(`¡Colaborador ${sanitizedName} guardado con éxito!`);
+        return;
+      }
+
+      const snapshotOk = await persistStaffSnapshot(nextStaffUsers, nextPermissions);
+      if (snapshotOk) {
+        applySyncedStaff(null, nextStaffUsers, nextPermissions);
+        setShowAddUser(false);
+        addLog(`Personal registrado: ${sanitizedName} (${newUser.role}) por ${currentUser?.name}.`);
+        setNewUser({ name: '', email: '', role: 'Operador', password: '', phone: '', allowedTabs: defaultModulesForRole('Operador') });
+        alert(authRes.offline
+          ? `¡Colaborador ${sanitizedName} guardado con éxito!`
+          : `Colaborador guardado en la base de datos (${authRes.error || 'sin cuenta Auth'}).`);
+      } else {
+        alert(`Error: no se pudo guardar en Supabase (${authRes.error || 'revisa tu conexión'}).`);
+      }
+    } finally {
+      setIsSavingStaff(false);
     }
   };
 
   const handleToggleUserStatus = async (email) => {
+    if (isSavingStaff) return;
     if (email === currentUser.email) {
       alert("No puedes suspender tu propia cuenta activa.");
       return;
@@ -217,30 +247,41 @@ export default function UserManager({
     const userToToggle = staffUsers.find(u => u.email === email);
     if (!userToToggle) return;
     const nextStatus = userToToggle.status === 'Activo' ? 'Suspendido' : 'Activo';
-
     const updated = staffUsers.map(u => u.email === email ? { ...u, status: nextStatus } : u);
-    onUpdateStaffUsers(updated);
-    addLog(`Usuario ${userToToggle.name} cambiado a estado ${nextStatus} por ${currentUser?.name}.`);
 
-    const [snapshotOk, authOk] = await Promise.all([
-      persistStaffSnapshot(updated),
-      syncAdminMutation({
-      p_admin_email: currentUser.email,
-      p_admin_role: currentUser.role,
-      p_target_email: email,
-      p_username: userToToggle.username || email.split('@')[0],
-      p_name: userToToggle.name,
-      p_role: userToToggle.role,
-      p_status: nextStatus,
-      p_action: 'upsert'
-      }, 'cambio de estado')
-    ]);
-    if (!snapshotOk || !authOk) {
-      alert("Aviso: el cambio quedó local, pero no se pudo sincronizar con Supabase.");
+    setIsSavingStaff(true);
+    try {
+      const authRes = await syncAdminMutation({
+        p_admin_email: currentUser.email,
+        p_admin_role: currentUser.role,
+        p_target_email: email,
+        p_username: userToToggle.username || email.split('@')[0],
+        p_name: userToToggle.name,
+        p_role: userToToggle.role,
+        p_phone: userToToggle.phone || '',
+        p_status: nextStatus,
+        p_action: 'upsert'
+      }, 'cambio de estado');
+
+      if (authRes.ok) {
+        applySyncedStaff(authRes, updated, staffPermissions);
+        addLog(`Usuario ${userToToggle.name} cambiado a estado ${nextStatus} por ${currentUser?.name}.`);
+        return;
+      }
+      const snapshotOk = await persistStaffSnapshot(updated);
+      if (snapshotOk) {
+        onUpdateStaffUsers(updated);
+        addLog(`Usuario ${userToToggle.name} cambiado a estado ${nextStatus} por ${currentUser?.name}.`);
+      } else {
+        alert(`Error: no se pudo guardar el cambio de estado (${authRes.error || 'revisa tu conexión'}).`);
+      }
+    } finally {
+      setIsSavingStaff(false);
     }
   };
 
   const handleDeleteUser = async (email) => {
+    if (isSavingStaff) return;
     if (email === currentUser.email) {
       alert("No puedes eliminar tu propia cuenta activa.");
       return;
@@ -249,27 +290,38 @@ export default function UserManager({
       const updated = staffUsers.filter(u => u.email !== email);
       const nextPermissions = { ...staffPermissions };
       delete nextPermissions[email];
-      onUpdateStaffUsers(updated);
-      onUpdateStaffPermissions(nextPermissions);
-      addLog(`Usuario con correo ${email} eliminado por ${currentUser?.name}.`);
 
-      const [snapshotOk, authOk] = await Promise.all([
-        persistStaffSnapshot(updated, nextPermissions),
-        syncAdminMutation({
-        p_admin_email: currentUser.email,
-        p_admin_role: currentUser.role,
-        p_target_email: email,
-        p_action: 'delete'
-        }, 'la eliminación de personal')
-      ]);
-      if (!snapshotOk || !authOk) {
-        alert("Aviso: el usuario se eliminó localmente, pero no se pudo sincronizar con Supabase.");
+      setIsSavingStaff(true);
+      try {
+        const authRes = await syncAdminMutation({
+          p_admin_email: currentUser.email,
+          p_admin_role: currentUser.role,
+          p_target_email: email,
+          p_action: 'delete'
+        }, 'la eliminación de personal');
+
+        if (authRes.ok) {
+          applySyncedStaff(authRes, updated, nextPermissions);
+          addLog(`Usuario con correo ${email} eliminado por ${currentUser?.name}.`);
+          alert('Colaborador eliminado con éxito.');
+          return;
+        }
+        const snapshotOk = await persistStaffSnapshot(updated, nextPermissions);
+        if (snapshotOk) {
+          applySyncedStaff(null, updated, nextPermissions);
+          addLog(`Usuario con correo ${email} eliminado por ${currentUser?.name}.`);
+        } else {
+          alert(`Error: no se pudo eliminar en Supabase (${authRes.error || 'revisa tu conexión'}).`);
+        }
+      } finally {
+        setIsSavingStaff(false);
       }
     }
   };
 
   const handleChangePasswordSubmit = async (e) => {
     e.preventDefault();
+    if (isSavingStaff) return;
     const sanitizedPassword = sanitizeHTML(newPasswordForUser);
     if (!sanitizedPassword) {
       alert("La contraseña no puede estar vacía.");
@@ -281,75 +333,96 @@ export default function UserManager({
     }
 
     const userToToggle = staffUsers.find(u => u.email === editingUserPassword);
-    const syncOk = await syncAdminMutation({
-      p_admin_email: currentUser.email,
-      p_admin_role: currentUser.role,
-      p_target_email: editingUserPassword,
-      p_username: userToToggle?.username || editingUserPassword.split('@')[0],
-      p_name: userToToggle?.name || editingUserPassword.split('@')[0],
-      p_role: userToToggle?.role || 'Vendedor',
-      p_status: userToToggle?.status || 'Activo',
-      p_password: sanitizedPassword,
-      p_action: 'upsert'
-    }, 'la actualización de contraseña');
-    if (!syncOk) {
-      alert("Aviso: no se pudo actualizar la contraseña en Supabase.");
-    } else {
+    setIsSavingStaff(true);
+    try {
+      const authRes = await syncAdminMutation({
+        p_admin_email: currentUser.email,
+        p_admin_role: currentUser.role,
+        p_target_email: editingUserPassword,
+        p_username: userToToggle?.username || editingUserPassword.split('@')[0],
+        p_name: userToToggle?.name || editingUserPassword.split('@')[0],
+        p_role: userToToggle?.role || 'Vendedor',
+        p_phone: userToToggle?.phone || '',
+        p_status: userToToggle?.status || 'Activo',
+        p_password: sanitizedPassword,
+        p_action: 'upsert'
+      }, 'la actualización de contraseña');
+      if (!authRes.ok) {
+        alert(`Error: no se pudo actualizar la contraseña (${authRes.error || 'revisa tu conexión'}).`);
+        return;
+      }
+      if (Array.isArray(authRes.staffUsers)) onUpdateStaffUsers(authRes.staffUsers);
       alert("¡Contraseña actualizada con éxito!");
+      addLog(`Contraseña de usuario ${editingUserPassword} actualizada por ${currentUser?.name}.`);
+      setEditingUserPassword(null);
+      setNewPasswordForUser('');
+    } finally {
+      setIsSavingStaff(false);
     }
-
-    addLog(`Contraseña de usuario ${editingUserPassword} actualizada por ${currentUser?.name}.`);
-    setEditingUserPassword(null);
-    setNewPasswordForUser('');
   };
 
   const handleEditUserSubmit = async (e) => {
     e.preventDefault();
-    if (!editingUser) return;
+    if (!editingUser || isSavingStaff) return;
     
-    const sanitizedName = sanitizeHTML(editingUser.name);
-    const sanitizedPhone = sanitizeHTML(editingUser.phone || '');
+    const sanitizedName = sanitizeHTML(editingUser.name).trim();
+    const sanitizedPhone = sanitizeHTML(editingUser.phone || '').trim();
     if (!sanitizedName) {
       alert("El nombre no puede estar vacío.");
       return;
     }
 
     const safeAllowedTabs = cleanModuleList(editingUser.allowedTabs, roleKey(editingUser.role));
-    const updatedStaff = staffUsers.map(u => u.email === editingUser.email ? { ...u, name: sanitizedName, role: editingUser.role, phone: sanitizedPhone } : u);
-    onUpdateStaffUsers(updatedStaff);
-
+    const targetEmailNorm = editingUser.email.toLowerCase().trim();
+    const updatedStaff = staffUsers.map(u =>
+      String(u.email || '').toLowerCase().trim() === targetEmailNorm
+        ? { ...u, name: sanitizedName, role: editingUser.role, phone: sanitizedPhone, allowedTabs: safeAllowedTabs }
+        : u
+    );
     const nextPermissions = { ...staffPermissions, [editingUser.email]: safeAllowedTabs };
-    onUpdateStaffPermissions(nextPermissions);
+    const targetUser = staffUsers.find(u => String(u.email || '').toLowerCase().trim() === targetEmailNorm);
 
-    if (editingUser.email === currentUser.email) {
-      setCurrentUser({
-        ...currentUser,
-        name: sanitizedName,
-        role: editingUser.role,
-        allowedTabs: safeAllowedTabs
-      });
-    }
+    setIsSavingStaff(true);
+    try {
+      const authRes = await syncAdminMutation({
+        p_admin_email: currentUser.email,
+        p_admin_role: currentUser.role,
+        p_target_email: editingUser.email,
+        p_username: targetUser?.username || editingUser.email.split('@')[0],
+        p_name: sanitizedName,
+        p_role: editingUser.role,
+        p_phone: sanitizedPhone,
+        p_allowed_tabs: safeAllowedTabs,
+        p_status: targetUser?.status || 'Activo',
+        p_action: 'upsert'
+      }, 'la edición de personal');
 
-    addLog(`Colaborador ${editingUser.email} modificado (Rol: ${editingUser.role}, Permisos actualizados) por ${currentUser?.name}.`);
-    setEditingUser(null);
+      if (!authRes.ok) {
+        const snapshotOk = await persistStaffSnapshot(updatedStaff, nextPermissions);
+        if (!snapshotOk) {
+          alert(`Error: no se pudieron guardar los cambios en Supabase (${authRes.error || 'revisa tu conexión'}).`);
+          return;
+        }
+        applySyncedStaff(null, updatedStaff, nextPermissions);
+      } else {
+        applySyncedStaff(authRes, updatedStaff, nextPermissions);
+      }
 
-    const targetUser = staffUsers.find(u => u.email === editingUser.email);
-    const [snapshotOk, authOk] = await Promise.all([
-      persistStaffSnapshot(updatedStaff, nextPermissions),
-      syncAdminMutation({
-      p_admin_email: currentUser.email,
-      p_admin_role: currentUser.role,
-      p_target_email: editingUser.email,
-      p_username: targetUser?.username || editingUser.email.split('@')[0],
-      p_name: sanitizedName,
-      p_role: editingUser.role,
-      p_phone: sanitizedPhone,
-      p_status: targetUser?.status || 'Activo',
-      p_action: 'upsert'
-      }, 'la edición de personal')
-    ]);
-    if (!snapshotOk || !authOk) {
-      alert("Aviso: los cambios de perfil quedaron locales, pero no se pudieron sincronizar con Supabase.");
+      if (String(editingUser.email || '').toLowerCase() === String(currentUser.email || '').toLowerCase()) {
+        setCurrentUser({
+          ...currentUser,
+          name: sanitizedName,
+          role: editingUser.role,
+          phone: sanitizedPhone,
+          allowedTabs: safeAllowedTabs
+        });
+      }
+
+      addLog(`Colaborador ${editingUser.email} modificado (Rol: ${editingUser.role}, Tel: ${sanitizedPhone || 'sin teléfono'}) por ${currentUser?.name}.`);
+      setEditingUser(null);
+      alert(`¡Datos, teléfono y permisos de ${sanitizedName} guardados con éxito!`);
+    } finally {
+      setIsSavingStaff(false);
     }
   };
 
@@ -396,13 +469,16 @@ export default function UserManager({
               onChange={(e) => setNewUser({ ...newUser, phone: e.target.value })} 
             />
           </div>
-          <div className="form-group"><label>Contraseña</label><input aria-label="Contraseña" type="password" className="form-control" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} required /></div>
+          <div className="form-group">
+            <label>Contraseña (opcional si es solo repartidor sin acceso al panel)</label>
+            <input aria-label="Contraseña" type="password" className="form-control" placeholder="Mínimo 6 caracteres para ingresar al panel" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} />
+          </div>
           <ModulePermissions
             role={newUser.role}
             allowedTabs={newUser.allowedTabs}
             onChange={(allowedTabs) => setNewUser({ ...newUser, allowedTabs })}
           />
-          <button type="submit" className="btn btn-primary" style={{ padding: '8px' }}>Guardar e Inscribir</button>
+          <button type="submit" className="btn btn-primary" style={{ padding: '8px' }} disabled={isSavingStaff}>{isSavingStaff ? 'Guardando…' : 'Guardar e Inscribir'}</button>
         </form>
       )}
 
@@ -463,8 +539,8 @@ export default function UserManager({
           />
 
           <div style={{ display: 'flex', gap: '8px', marginTop: '5px' }}>
-            <button type="submit" className="btn btn-primary" style={{ flex: 1, padding: '8px' }}>Guardar Cambios</button>
-            <button type="button" className="btn btn-secondary" style={{ flex: 1, padding: '8px' }} onClick={() => setEditingUser(null)}>Cancelar</button>
+            <button type="submit" className="btn btn-primary" style={{ flex: 1, padding: '8px' }} disabled={isSavingStaff}>{isSavingStaff ? 'Guardando en la nube…' : 'Guardar Cambios'}</button>
+            <button type="button" className="btn btn-secondary" style={{ flex: 1, padding: '8px' }} disabled={isSavingStaff} onClick={() => setEditingUser(null)}>Cancelar</button>
           </div>
         </form>
       )}

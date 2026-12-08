@@ -662,24 +662,6 @@ export default function AdminPanel({
           };
 
           handleLoginSuccess(userObj, true);
-
-          if (isAdminUser(userObj)) {
-            try {
-              const { data: adminList } = await supabase.rpc('get_all_admins');
-              if (Array.isArray(adminList) && adminList.length > 0) {
-                const merged = adminList.map(item => {
-                  const prevMatch = (Array.isArray(staffUsers) ? staffUsers : []).find(p =>
-                    (p?.email && item?.email && p.email.toLowerCase() === item.email.toLowerCase()) ||
-                    (p?.id && item?.id && String(p.id) === String(item.id))
-                  );
-                  return { ...prevMatch, ...item, phone: item?.phone || prevMatch?.phone || '' };
-                });
-                onUpdateStaffUsers(merged);
-              }
-            } catch (err) {
-              console.warn("No se pudo refrescar lista de personal", err);
-            }
-          }
           return;
         }
       } catch (err) {
@@ -1114,7 +1096,22 @@ export default function AdminPanel({
           <WhatsAppChats initialChat={waChat} onAttention={setWaWaiting} onOpenOrder={() => switchTab('orders')} isAdmin={isAdminUser(currentUser)} />
         )}
           {activeTab === 'operations' && isTabAllowed('operations') && <OperationsCenter orders={orders} salesGoal={salesGoal} shopOpen={shopOpen} onNavigate={switchTab} canOpen={isTabAllowed} onUpdateOrderStatus={onUpdateOrderStatus} groups={catalogGroups} />}
-        {storeServiceEnabled && activeTab === 'ordertaker' && isTabAllowed('ordertaker') && <OrderTaker catalog={{ bases, flavors, toppings, packs, popsicles, literConfig }} onPlaceOrder={onPlaceOrder} showAlert={showAlert} shopConfig={shopConfig} orders={orders} orderContext={orderTakerContext} onBack={() => { setOrderTakerContext(null); setActiveTab('table_orders'); }} onCreated={() => { if (orderTakerContext) { setOrderTakerContext(null); setActiveTab('table_orders'); } }} />}
+        {activeTab === 'ordertaker' && isTabAllowed('ordertaker') && (
+          <OrderTaker
+            catalog={{ bases, flavors, toppings, packs, popsicles, literConfig }}
+            onPlaceOrder={onPlaceOrder}
+            showAlert={showAlert}
+            shopConfig={shopConfig}
+            orders={orders}
+            orderContext={orderTakerContext}
+            deliveryFee={deliveryFee}
+            freeDeliveryThreshold={freeDeliveryThreshold}
+            storeName={storeName}
+            storePhone={storePhone}
+            onBack={orderTakerContext ? () => { setOrderTakerContext(null); setActiveTab('table_orders'); } : undefined}
+            onCreated={() => { if (orderTakerContext) { setOrderTakerContext(null); setActiveTab('table_orders'); } }}
+          />
+        )}
         {activeTab === 'analytics' && isTabAllowed('analytics') && <AnalyticsPanel googleAnalyticsId={googleAnalyticsId} />}
         {activeTab === 'crm' && isTabAllowed('crm') && (
           <CustomerCRM
@@ -1158,6 +1155,7 @@ export default function AdminPanel({
         {((activeTab === 'orders' && isTabAllowed('orders')) || (activeTab === 'surveys' && isTabAllowed('surveys'))) && (
           <OrderManager
             onOpenWhatsApp={isTabAllowed('whatsapp') ? (wa) => { setWaChat(wa); switchTab('whatsapp'); } : undefined}
+            onOpenOrderTaker={isTabAllowed('ordertaker') ? () => { setOrderTakerContext(null); switchTab('ordertaker'); } : undefined}
             focus={ordersFocus}
             orders={orders}
             onUpdateOrders={onUpdateOrders}

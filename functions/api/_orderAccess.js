@@ -30,7 +30,7 @@ export function hasFullOrderScope(user, staffPermissions = {}) {
   const role = orderStaffRole(user);
   if (!role) return false;
   if (role === 'admin') return true;
-  return ['orders', 'operations', 'kds', 'table_orders', 'crm', 'surveys', 'finance', 'stats'].some(mod => staffCanOpen(user, mod, staffPermissions));
+  return ['orders', 'ordertaker', 'operations', 'kds', 'table_orders', 'crm', 'surveys', 'finance', 'stats'].some(mod => staffCanOpen(user, mod, staffPermissions));
 }
 
 export function driverOwnsOrder(user, order) {

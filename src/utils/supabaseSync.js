@@ -99,6 +99,12 @@ export const fetchSyncedData = async (isAdmin = false, activeSession = null) => 
       const operatorOrders = ordersResult.value || null;
       if (rowsError && ordersError) throw ordersError;
       if (operatorOrders) {
+        if (Array.isArray(operatorOrders.staffUsers) && operatorOrders.staffUsers.length > 0) {
+          syncData.staff_users = operatorOrders.staffUsers;
+        }
+        if (operatorOrders.staffPermissions && typeof operatorOrders.staffPermissions === 'object') {
+          syncData.staff_permissions = operatorOrders.staffPermissions;
+        }
         Object.keys(syncData).filter(key => key.startsWith('order_') && !key.startsWith('order_call_')).forEach(key => { delete syncData[key]; });
         syncData.orders = operatorOrders;
         const staffPerms = syncData.staff_permissions && typeof syncData.staff_permissions === 'object' ? syncData.staff_permissions : {};
@@ -167,11 +173,11 @@ export const fetchSyncedData = async (isAdmin = false, activeSession = null) => 
  * Si es administrador mediante credenciales heredadas, usa RPC cifrado.
  * Si es una acción pública (ej: un cliente registrando un pedido), realiza un upsert directo validado por RLS.
  */
-export const updateSyncedData = async (key, value) => {
+export const updateSyncedData = async (key, value, { immediate = false } = {}) => {
   if (!supabase) return false;
 
-  // Si la llave no requiere debouncing (ej: creación de pedidos 'order_'), se ejecuta inmediatamente.
-  const shouldDebounce = !key.startsWith('order_');
+  // Si la llave no requiere debouncing (ej: creación de pedidos 'order_' o guardado inmediato de personal), se ejecuta inmediatamente.
+  const shouldDebounce = !immediate && !key.startsWith('order_');
 
   if (shouldDebounce) {
     return new Promise((resolve) => {

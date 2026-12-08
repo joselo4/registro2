@@ -68,7 +68,7 @@ export const printThermalTicket = ({
         ${order.customer?.phone ? `<div>Tel: ${escapeTicketText(order.customer.phone)}</div>` : ''}
         ${isDelivery && order.customer?.address ? `<div class="address"><b>Dirección:</b> ${escapeTicketText(order.customer.address)}</div>` : ''}
         ${order.customer?.reference ? `<div>Ref: ${escapeTicketText(order.customer.reference)}</div>` : ''}
-        ${isDelivery && gps ? `<div><b>GPS:</b> ${escapeTicketText(gps.label)}</div>` : ''}
+        ${isDelivery && gps ? `<div><b>Ubicación:</b> GPS enviado (abrir mapa en panel)</div>` : ''}
         <div class="divider"></div>
         <div class="bold section-title">PRODUCTOS:</div>
         ${(order.items || []).map((item) => {

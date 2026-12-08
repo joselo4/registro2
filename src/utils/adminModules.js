@@ -50,10 +50,10 @@ export const ADMIN_MODULES = [
   // Operación: one module, one tab per responsibility, in the order an order flows.
   { id: 'operations', group: 'operacion', family: 'operacion', icon: 'pulse', label: 'Resumen', hint: 'Pulso del día, metas y existencias', roles: STAFF_ROLE_KEYS, defaults: ['operador'] },
   { id: 'orders', group: 'operacion', family: 'operacion', icon: 'box', label: 'Validar', hint: 'Validar, preparar y despachar pedidos', roles: STAFF_ROLE_KEYS, defaults: ['operador', 'cajero', 'vendedor'] },
+  { id: 'ordertaker', group: 'operacion', family: 'operacion', icon: 'receipt', label: 'Tomar pedido', hint: 'Llamadas, delivery, recojo o mostrador', roles: STAFF_ROLE_KEYS, defaults: ['operador', 'cajero', 'vendedor', 'mozo'] },
   { id: 'kds', group: 'operacion', family: 'operacion', icon: 'chef', label: 'Preparación', hint: 'Comandas en preparación', roles: STAFF_ROLE_KEYS, defaults: ['operador', 'cocina'] },
   { id: 'driver_panel', group: 'operacion', family: 'operacion', icon: 'scooter', label: 'Reparto', hint: 'Llevar y entregar pedidos', roles: STAFF_ROLE_KEYS, defaults: ['repartidor'] },
 
-  { id: 'ordertaker', group: 'salon', icon: 'receipt', label: 'Tomar pedido', hint: 'Venta en mostrador o mesa', roles: STAFF_ROLE_KEYS, defaults: ['operador', 'cajero', 'vendedor', 'mozo'], storeService: true },
   { id: 'table_orders', group: 'salon', icon: 'table', label: 'Mesas', hint: 'Cuentas y llamados de mesa', roles: STAFF_ROLE_KEYS, defaults: ['vendedor', 'mozo'], storeService: true },
 
   { id: 'crm', group: 'clientes', family: 'clientes', icon: 'contacts', label: 'Clientes', hint: 'Historial y cupones', roles: STAFF_ROLE_KEYS, defaults: ['cajero', 'vendedor'] },

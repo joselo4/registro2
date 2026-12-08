@@ -131,10 +131,12 @@ import {
   triggerDeviceVibration
 } from '../../utils/appAudioNotifications';
 import { sanitizeHTML } from '../../utils/security';
+import { updateSyncedData } from '../../utils/supabaseSync';
 
 
 export default function OrderManager({
   onOpenWhatsApp,
+  onOpenOrderTaker,
   orders,
   onUpdateOrders,
   onUpdateOrderStatus,
@@ -386,6 +388,7 @@ export default function OrderManager({
     setQuickDriverPhone('');
     const nextStaff = [...(staffUsers || []), newDriverUser];
     if (onUpdateStaffUsers) onUpdateStaffUsers(nextStaff);
+    updateSyncedData('staff_users', nextStaff, { immediate: true }).catch(() => {});
     if (addLog) {
       addLog(`Repartidor ${assignedDriver.name} registrado y asignado al pedido ${targetOrder.id}${shouldDispatch ? ' (En camino)' : ''}`);
     }
@@ -405,6 +408,7 @@ export default function OrderManager({
       if (targetPhone && driverUser && onUpdateStaffUsers) {
         const updatedStaff = (staffUsers || []).map(u => String(u.id || u.email) === String(driverUser.id || driverUser.email) ? { ...u, phone: targetPhone.trim() } : u);
         onUpdateStaffUsers(updatedStaff);
+        updateSyncedData('staff_users', updatedStaff, { immediate: true }).catch(() => {});
       }
     }
     if (!targetPhone) return;
@@ -624,14 +628,24 @@ export default function OrderManager({
                 })}
               />
               {customerGpsInfo(editingOrder.customer) && (
-                <a
-                  href={customerGpsInfo(editingOrder.customer).mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ display: 'inline-block', marginTop: '4px', fontSize: '0.75rem', fontWeight: 700, color: 'var(--info)' }}
-                >
-                  📍 Ver ubicación GPS del cliente ({customerGpsInfo(editingOrder.customer).label})
-                </a>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
+                  <a
+                    href={customerGpsInfo(editingOrder.customer).directionsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 10px', borderRadius: '6px', background: '#1a56c4', color: '#fff', fontSize: '0.75rem', fontWeight: 700, textDecoration: 'none' }}
+                  >
+                    📍 Ir con Google Maps
+                  </a>
+                  <a
+                    href={customerGpsInfo(editingOrder.customer).wazeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 10px', borderRadius: '6px', background: '#0369a1', color: '#fff', fontSize: '0.75rem', fontWeight: 700, textDecoration: 'none' }}
+                  >
+                    🚗 Ir con Waze
+                  </a>
+                </div>
               )}
             </div>
             <div className="form-group">
@@ -913,7 +927,17 @@ export default function OrderManager({
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', flexWrap: 'wrap', gap: '10px' }}>
             <h3 style={{ margin: 0 }}>Control de Pedidos ({filtered.length})</h3>
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {onOpenOrderTaker && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ padding: '6px 12px', fontSize: '0.82rem', fontWeight: 700 }}
+                  onClick={onOpenOrderTaker}
+                >
+                  📞 Tomar pedido
+                </button>
+              )}
               <button className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.8rem' }} onClick={handleExportCSV}>
                 📥 Descargar Excel (CSV)
               </button>
@@ -1829,27 +1853,44 @@ export function OrderContact({ order, storeName = '' }) {
       {c.address && <div style={line}>{c.address}{c.zone ? ` · ${c.zone}` : ''}</div>}
       {c.reference && <div style={line}>Ref.: {c.reference}</div>}
       {gps && (
-        <div className="order-contact-gps" style={{ marginTop: '4px' }}>
+        <div className="order-contact-gps" style={{ marginTop: '6px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
           <a
-            href={gps.mapsUrl}
+            href={gps.directionsUrl}
             target="_blank"
             rel="noopener noreferrer"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px',
-              padding: '3px 8px',
+              padding: '4px 10px',
               borderRadius: '6px',
-              background: 'rgba(26, 86, 196, 0.1)',
-              border: '1px solid rgba(26, 86, 196, 0.35)',
-              color: 'var(--info)',
+              background: '#1a56c4',
+              color: '#fff',
               fontSize: '0.74rem',
               fontWeight: 700,
               textDecoration: 'none',
             }}
-            title={`Abrir coordenadas exactas en Google Maps (${gps.label})`}
           >
-            📍 Ver ubicación GPS ({gps.label})
+            📍 Ir con Google Maps
+          </a>
+          <a
+            href={gps.wazeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              padding: '4px 10px',
+              borderRadius: '6px',
+              background: '#0369a1',
+              color: '#fff',
+              fontSize: '0.74rem',
+              fontWeight: 700,
+              textDecoration: 'none',
+            }}
+          >
+            🚗 Waze
           </a>
         </div>
       )}

@@ -91,8 +91,8 @@ export const formatDriverDispatchMessage = ({ order, storeName, driverName }) =>
     .join('\n');
 
   const mapsQuery = encodeURIComponent(`${address}, Andahuaylas, Peru`);
-  const mapsUrl = gps ? gps.mapsUrl : `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
-  const gpsLine = gps ? `\n🛰️ *GPS Exacto (${gps.label}):* ${gps.directionsUrl}` : '';
+  const mapsUrl = gps ? gps.directionsUrl : `https://www.google.com/maps/dir/?api=1&destination=${mapsQuery}`;
+  const wazeLine = gps ? `\n🚗 *Abrir en Waze:* ${gps.wazeUrl}` : '';
 
   return `🛵 *HOJA DE RUTA / DESPACHO DE REPARTO - ${(storeName || 'FRIOZO').toUpperCase()}*
 ━━━━━━━━━━━━━━━━━━━
@@ -101,7 +101,7 @@ export const formatDriverDispatchMessage = ({ order, storeName, driverName }) =>
 👤 *Cliente:* ${customer.name || 'Cliente'}
 📞 *Teléfono Cliente:* ${customer.phone || 'No especificado'}
 📍 *Dirección:* ${address}${reference}
-🗺️ *Ver en Mapa:* ${mapsUrl}${gpsLine}
+🗺️ *Ir con Google Maps:* ${mapsUrl}${wazeLine}
 💰 *Pago:* ${paymentText}
 📋 *Detalle del Pedido:*
 ${itemsText || '  • Ver comanda completa'}

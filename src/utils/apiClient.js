@@ -99,7 +99,14 @@ export async function fetchOperatorOrders(session) {
     const response = await fetch(apiUrl('/api/order?scope=operations'), { headers: { Authorization: `Bearer ${session.access_token}` }, signal: controller.signal, cache: 'no-store' });
     const payload = await response.json().catch(() => null);
     if (!response.ok || !payload?.ok || !Array.isArray(payload.orders)) throw new Error(payload?.error || `El servidor de pedidos no respondió correctamente (código ${response.status}).`);
-    return payload.orders;
+    const orders = payload.orders;
+    if (Array.isArray(payload.staffUsers)) {
+      Object.defineProperty(orders, 'staffUsers', { value: payload.staffUsers, enumerable: false });
+    }
+    if (payload.staffPermissions && typeof payload.staffPermissions === 'object') {
+      Object.defineProperty(orders, 'staffPermissions', { value: payload.staffPermissions, enumerable: false });
+    }
+    return orders;
   } finally { clearTimeout(timer); }
 }
 

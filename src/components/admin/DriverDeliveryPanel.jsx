@@ -352,8 +352,45 @@ export default function DriverDeliveryPanel({
                       📍 <strong>{address}</strong>
                       {reference && <div style={{ fontSize: '0.82rem', marginTop: '2px', color: '#78350f' }}>Ref: {reference}</div>}
                       {gps && (
-                        <div style={{ fontSize: '0.8rem', marginTop: '4px', fontWeight: 700, color: '#1d4ed8' }}>
-                          🛰️ GPS exacto del cliente: {gps.label}
+                        <div style={{ marginTop: '6px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                          <a
+                            href={gps.directionsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              padding: '5px 10px',
+                              borderRadius: '6px',
+                              background: '#1a56c4',
+                              color: '#fff',
+                              fontSize: '0.78rem',
+                              fontWeight: 700,
+                              textDecoration: 'none'
+                            }}
+                          >
+                            📍 Ir a ubicación en Google Maps
+                          </a>
+                          <a
+                            href={gps.wazeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              padding: '5px 10px',
+                              borderRadius: '6px',
+                              background: '#0369a1',
+                              color: '#fff',
+                              fontSize: '0.78rem',
+                              fontWeight: 700,
+                              textDecoration: 'none'
+                            }}
+                          >
+                            🚗 Abrir en Waze
+                          </a>
                         </div>
                       )}
                     </div>
@@ -401,7 +438,7 @@ export default function DriverDeliveryPanel({
                         gap: '6px'
                       }}
                     >
-                      🗺️ {gps ? 'GPS Google Maps' : 'Google Maps'}
+                      🗺️ Ir con Google Maps
                     </a>
                     <a
                       href={wazeUrl}
@@ -409,7 +446,7 @@ export default function DriverDeliveryPanel({
                       rel="noopener noreferrer"
                       style={{
                         background: '#0369a1',
-                        color: '#003366',
+                        color: '#fff',
                         textDecoration: 'none',
                         padding: '8px',
                         borderRadius: '6px',
@@ -422,7 +459,7 @@ export default function DriverDeliveryPanel({
                         gap: '6px'
                       }}
                     >
-                      🚗 Waze
+                      🚗 Ir con Waze
                     </a>
                     {cleanPhone && (
                       <>

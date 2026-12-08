@@ -334,9 +334,22 @@ export default function KitchenDisplaySystem({
                     </div>
                   )}
                   {customerGpsInfo(order.customer) && (
-                    <div style={{ fontSize: '0.74rem', marginBottom: '8px' }}>
-                      <a href={customerGpsInfo(order.customer).mapsUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--info)', fontWeight: 700, textDecoration: 'none' }}>
-                        📍 GPS cliente: {customerGpsInfo(order.customer).label}
+                    <div style={{ fontSize: '0.74rem', marginBottom: '8px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                      <a
+                        href={customerGpsInfo(order.customer).directionsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '6px', background: '#1a56c4', color: '#fff', fontWeight: 700, textDecoration: 'none' }}
+                      >
+                        📍 Ir con Google Maps
+                      </a>
+                      <a
+                        href={customerGpsInfo(order.customer).wazeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '6px', background: '#0369a1', color: '#fff', fontWeight: 700, textDecoration: 'none' }}
+                      >
+                        🚗 Waze
                       </a>
                     </div>
                   )}

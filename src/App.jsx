@@ -910,24 +910,8 @@ export default function App() {
         allowCloudWrite.current = false;
       }
 
-      // 2. Recuperar la lista de personal desde Supabase de forma segura (multidispositivo)
-      if (hasActiveSession) {
-        try {
-          const { data: adminList, error: adminListError } = await supabase.rpc('get_all_admins');
-          if (!adminListError && Array.isArray(adminList) && adminList.length > 0) {
-            console.log("👥 Personal recuperado de Supabase:", adminList.length);
-            setStaffUsers(prev => adminList.map(item => {
-              const prevMatch = (Array.isArray(prev) ? prev : []).find(p =>
-                (p?.email && item?.email && p.email.toLowerCase() === item.email.toLowerCase()) ||
-                (p?.id && item?.id && String(p.id) === String(item.id))
-              );
-              return { ...prevMatch, ...item, phone: item?.phone || prevMatch?.phone || '' };
-            }));
-          }
-        } catch (err) {
-          console.warn("⚠️ No se pudo obtener la lista de personal de Supabase:", err.message);
-        }
-      }
+      // La lista de personal (con teléfono y módulos) llega íntegra en serverData.staff_users
+      // y /api/order?scope=operations; no llamar a get_all_admins() porque esa proyección SQL omite phone.
 
       // La suscripción en tiempo real ahora se maneja de forma reactiva y separada
       // en un useEffect independiente para evitar condiciones de carrera.
@@ -1144,8 +1128,10 @@ export default function App() {
   useSyncEffect('free_delivery_threshold', freeDeliveryThreshold, false);
   useSyncEffect('delivery_campaign_text', deliveryCampaignText, false);
   useSyncEffect('store_phone', storePhone, false);
-  useSyncEffect('staff_users', staffUsers, true);
-  useSyncEffect('staff_permissions', staffPermissions, true);
+  // Personal y permisos se guardan explícitamente desde UserManager / OrderManager (/api/admin-auth-user)
+  // para evitar que lecturas parciales o renders intermedios sobrescriban teléfonos o módulos.
+  useSyncEffect('staff_users', staffUsers, true, false);
+  useSyncEffect('staff_permissions', staffPermissions, true, false);
   useSyncEffect('sound_enabled', soundEnabled, true);
   useSyncEffect('coupons', coupons, true);
   useSyncEffect('sales_goal', salesGoal, false);

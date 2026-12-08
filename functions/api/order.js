@@ -52,11 +52,11 @@ async function checkCustomerPricing(client, order) {
   return validateCustomerPricing(order, Object.fromEntries(entries));
 }
 
-async function validatePaymentAvailability(client, previous, next, { enforceStoreHours = true, skipPayment = false } = {}) {
+async function validatePaymentAvailability(client, previous, next, { enforceStoreHours = true, enforceChannel = true, skipPayment = false } = {}) {
   if (previous && previous.customer?.paymentMethod === next.customer?.paymentMethod) return null;
   const { data, error } = await client.from('helados_sync').select('value').eq('key', 'shop_open').maybeSingle();
   if (error) throw new Error('No se pudo consultar los métodos de pago. Intenta nuevamente.');
-  if (!previous && !isOrderTypeEnabled(data?.value, next.customer?.orderType || 'Barra')) return 'Este canal de atención está desactivado. Elige otro antes de confirmar.';
+  if (!previous && enforceChannel && !isOrderTypeEnabled(data?.value, next.customer?.orderType || 'Barra')) return 'Este canal de atención está desactivado. Elige otro antes de confirmar.';
   if (!previous && enforceStoreHours && !isShopOpenCurrently(data?.value ?? { open: true })) return 'La tienda está cerrada en este momento. Conserva tu carrito e intenta en el horario de atención.';
   if (skipPayment) return null;
   return getEnabledPaymentMethods(data?.value).includes(next.customer?.paymentMethod) ? null : 'Este método de pago ya no está disponible. Selecciona otro método activo.';
@@ -192,7 +192,7 @@ const validateOperatorOrderForCreate = (order) => {
   if (['Mesa', 'Mesa_Llevar'].includes(orderType) && !/^[1-9]\d{0,2}$/.test(String(order.customer.tableNumber || ''))) return 'Número de mesa inválido.';
   if (orderType === 'Delivery' && trimText(order.customer.address, 200).length < 5) return 'Falta la dirección de entrega.';
   if (!trimText(order.customer.paymentMethod, 60)) return 'Selecciona un método de pago.';
-  if (!['Preparando', 'Pendiente', 'Entregado'].includes(order.status)) return 'El pedido del operador debe iniciar en preparación o como venta terminada.';
+  if (!['Por Corroborar', 'Preparando', 'Pendiente', 'Entregado'].includes(order.status)) return 'El pedido del operador debe iniciar validando, en preparación o como venta terminada.';
   if (order.status === 'Entregado' && order.paymentVerified !== true) return 'Una venta terminada requiere cobro confirmado.';
   const subtotal = money(order.items.reduce((sum, item) => sum + money(item.price) * Number(item.quantity), 0));
   const deliveryFee = Number(order.deliveryFee ?? 0);
@@ -225,13 +225,21 @@ export async function onRequestGet({ request, env }, makeClient = createAdminCli
       const rows = await fetchAllSyncRows(client);
       const legacy = rows.find(row => row.key === 'orders')?.value;
       const staffPermissions = rows.find(row => row.key === 'staff_permissions')?.value || {};
+      const rawStaff = rows.find(row => row.key === 'staff_users')?.value;
+      const staffUsers = Array.isArray(rawStaff)
+        ? rawStaff.map(entry => {
+            const copy = { ...(entry || {}), phone: entry?.phone || '' };
+            delete copy.password;
+            return copy;
+          })
+        : undefined;
       let orders = mergeOrders(legacy, rows.filter(row => row.key.startsWith('order_') && !row.key.startsWith('order_call_')).map(row => row.value));
       if (!hasFullOrderScope(user, staffPermissions)) {
         orders = staffCanOpen(user, 'driver_panel', staffPermissions)
           ? orders.filter(order => driverOwnsOrder(user, order))
           : [];
       }
-      return json({ ok: true, orders });
+      return json({ ok: true, orders, staffUsers, staffPermissions });
     }
     const id = cleanOrderId(url.searchParams.get('id'));
     if (!ORDER_ID_RE.test(id)) return fail(400, 'input', 'Codigo de pedido invalido.');
@@ -368,20 +376,24 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
       const id = cleanOrderId(order.id);
       const normalizedStatus = normalizeOrderStatus(order.status);
       const isCourtesy = Number(order.grandTotal) === 0 && order.customer.paymentMethod === 'Cortesía/Gratis';
-      const paymentError = await validatePaymentAvailability(client, null, order, { enforceStoreHours: false, skipPayment: isCourtesy });
+      const paymentError = await validatePaymentAvailability(client, null, order, { enforceStoreHours: false, enforceChannel: false, skipPayment: isCourtesy });
       if (paymentError) return fail(400, 'payment', paymentError);
 
       const now = new Date().toISOString();
       const paymentVerified = order.paymentVerified === true;
+      const submissionKey = RECEIPT_TOKEN_RE.test(String(order.submissionKey || ''))
+        ? String(order.submissionKey)
+        : crypto.randomUUID();
       const nextOrder = {
         id,
         revision: 1,
+        submissionKey,
         contactKey: contactKey(order.customer?.phone),      // lets the WhatsApp bot recognise this customer
-        customer: {
-          ...order.customer,
-          orderType: order.customer.orderType || 'Barra',
-          paymentTiming: orderPaymentTiming({ ...order, paymentVerified }),
-        },
+        customer: sanitizeCustomerForCreate(
+          { ...order.customer, orderType: order.customer.orderType || 'Barra' },
+          orderPaymentTiming({ ...order, paymentVerified })
+        ),
+        ...(order.notes ? { notes: trimText(order.notes, 300) } : {}),
         items: order.items,
         total: money(order.items.reduce((sum, item) => sum + money(item.price) * Number(item.quantity), 0)),
         deliveryFee: Number(order.deliveryFee) || 0,
