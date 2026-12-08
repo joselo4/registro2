@@ -2,41 +2,87 @@ import { useState, useEffect } from 'react';
 import './orders.css';
 import { botChats, botMediaInfo, newSendId } from '../../utils/botChats';
 
+function OrderItemsSummary({ order }) {
+  const items = Array.isArray(order?.items) ? order.items : [];
+  if (items.length === 0) {
+    return <span style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>Sin productos registrados</span>;
+  }
+  const listNames = (arr) => (Array.isArray(arr) ? arr : [])
+    .map(entry => (typeof entry === 'string' ? entry : entry?.name))
+    .filter(Boolean)
+    .join(', ');
+  return (
+    <div>
+      <ul className="order-items-list">
+        {items.map((item, idx) => {
+          const qty = Math.max(1, Number(item.quantity || 1));
+          const unit = Number(item.price || 0);
+          const lineTotal = unit * qty;
+          const details = [];
+          if (item.type === 'custom') {
+            if (item.base?.name) details.push(`Base: ${item.base.name}`);
+            const scoops = listNames(item.scoops);
+            if (scoops) details.push(`Sabores: ${scoops}`);
+            const toppings = listNames(item.toppings);
+            if (toppings) details.push(`Toppings: ${toppings}`);
+            if (item.syrup?.name) details.push(`Salsa: ${item.syrup.name}`);
+          } else if (item.type === 'liter') {
+            const litFlavors = listNames(item.flavors || item.scoops);
+            if (litFlavors) details.push(`Sabores: ${litFlavors}`);
+          } else if (item.items && typeof item.items === 'string') {
+            details.push(item.items);
+          } else if (item.description && typeof item.description === 'string') {
+            details.push(item.description);
+          }
+          if (item.notes && typeof item.notes === 'string') {
+            details.push(`Nota: ${item.notes}`);
+          }
+          const title = item.name || (item.type === 'custom' ? 'Helado personalizado' : item.type === 'liter' ? 'Pote de litro' : 'Producto');
+          return (
+            <li key={item.id || `${idx}-${title}`} className="order-item-row">
+              <div className="order-item-main">
+                <span>
+                  <span className="order-item-qty">{qty}x</span>
+                  <strong>{title}</strong>
+                </span>
+                {lineTotal > 0 && <span className="order-item-price">S/ {lineTotal.toFixed(2)}</span>}
+              </div>
+              {details.length > 0 && <div className="order-item-detail">{details.join(' · ')}</div>}
+            </li>
+          );
+        })}
+      </ul>
+      {order.notes && <div className="order-item-note"><strong>Nota del pedido:</strong> {order.notes}</div>}
+    </div>
+  );
+}
+
 function SendTrackingButton({ order, storeName, onNotify }) {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
-  if (!order?.id || ['Entregado', 'Cancelado'].includes(order.status)) return null;
+  if (!order?.id || order.source !== 'whatsapp' || !order.waId || ['Entregado', 'Cancelado'].includes(order.status)) return null;
   const message = formatTrackingShareMessage({ order, storeName });
   const handleSend = async () => {
-    if (order.waId) {
-      setSending(true);
-      try {
-        await botChats('send', { params: { wa: order.waId }, body: { texto: message, id_envio: newSendId() } });
-        setSent(true);
-        setTimeout(() => setSent(false), 3000);
-      } catch (err) {
-        onNotify?.(err.message || 'No se pudo enviar el enlace por WhatsApp.');
-      } finally {
-        setSending(false);
-      }
-      return;
-    }
-    const href = buildWhatsAppHref(order.customer?.phone, message);
-    if (href) {
-      const win = window.open(href, '_blank', 'noopener,noreferrer');
-      if (win) win.opener = null;
+    setSending(true);
+    try {
+      await botChats('send', { params: { wa: order.waId }, body: { texto: message, id_envio: newSendId() } });
+      setSent(true);
+      setTimeout(() => setSent(false), 3000);
+    } catch (err) {
+      onNotify?.(err.message || 'No se pudo enviar el enlace por WhatsApp.');
+    } finally {
+      setSending(false);
     }
   };
-  if (!order.waId && !order.customer?.phone) return null;
   return (
     <button
       type="button"
       className="wa-source-open"
       disabled={sending}
       onClick={handleSend}
-      title="Enviar enlace de seguimiento en tiempo real al cliente"
+      title="Reenviar enlace de seguimiento en tiempo real por WhatsApp"
     >
-      {sending ? 'Enviando…' : sent ? '✓ Seguimiento enviado' : '📍 Enviar seguimiento'}
+      {sending ? 'Enviando…' : sent ? '✓ Seguimiento enviado' : '📍 Reenviar seguimiento'}
     </button>
   );
 }
@@ -145,14 +191,16 @@ export default function OrderManager({
   const [quickDriverName, setQuickDriverName] = useState('');
   const [quickDriverPhone, setQuickDriverPhone] = useState('');
 
-  const openStatusSms = (order, newStatus) => {
-    if (shopConfig?.smsNotificationsEnabled !== true) return;
+  const openStatusSms = (order, newStatus, { manual = false } = {}) => {
+    if (order?.source === 'whatsapp') return;
+    if (!manual && shopConfig?.smsNotificationsEnabled !== true) return;
+    const targetStatus = newStatus || order?.status;
     const href = buildSmsHref(
       order.customer?.phone,
       formatOrderStatusMessage({
-        template: normalizeSmsTemplates(shopConfig.smsTemplates)[newStatus],
+        template: normalizeSmsTemplates(shopConfig?.smsTemplates)[targetStatus],
         order,
-        status: newStatus,
+        status: targetStatus,
         storeName,
       })
     );
@@ -852,7 +900,7 @@ export default function OrderManager({
           <div style={{ marginBottom: '15px' }}>
             <input
               type="text"
-              className="form-control"
+              className="form-control order-search-input"
               aria-label="Buscar pedido por código o cliente" placeholder="Buscar por código o cliente…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -987,7 +1035,7 @@ export default function OrderManager({
           </details>
 
 
-          <div style={{ display: 'flex', gap: '5px', overflowX: 'auto', paddingBottom: '6px', marginBottom: '15px' }}>
+          <div className="order-stage-bar">
             {[
               { id: 'all', label: 'Todos', count: orders.length },
               { id: 'Por Corroborar', label: 'Por validar', count: kpis.toCorroborate, highlight: kpis.toCorroborate > 0 },
@@ -1009,20 +1057,21 @@ export default function OrderManager({
             ))}
           </div>
 
-          <div className="glass admin-table-container">
+          <div className="glass admin-table-container order-table-container">
             <table className="admin-table order-management-table">
               <thead>
                 <tr>
                   <th>Pedido</th>
                   <th>Cliente</th>
                   <th>Monto y Pago</th>
+                  <th>Productos</th>
                   <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan="4" className="order-empty-cell" style={{ textAlign: 'center', color: 'var(--text-light)', padding: '20px' }}>
+                    <td colSpan="5" className="order-empty-cell" style={{ textAlign: 'center', color: 'var(--text-light)', padding: '20px' }}>
                       No se encontraron pedidos.
                     </td>
                   </tr>
@@ -1223,10 +1272,8 @@ export default function OrderManager({
                             <SendTrackingButton order={order} storeName={storeName} onNotify={alert} />
                           </div>
                         )}
-                        {order.source !== 'whatsapp' && !['Entregado', 'Cancelado'].includes(order.status) && order.customer?.phone && (
-                          <div className="wa-order-source">
-                            <SendTrackingButton order={order} storeName={storeName} onNotify={alert} />
-                          </div>
+                        {order.source === 'whatsapp' && !['Entregado', 'Cancelado'].includes(order.status) && (
+                          <div className="order-channel-note">El bot avisa cambios de estado por WhatsApp.</div>
                         )}
                       </td>
                       <td data-label="Monto y pago">
@@ -1313,6 +1360,9 @@ export default function OrderManager({
                           )}
                           {order.paymentProof?.mediaId && !order.paymentVerified && <PaymentProofButton order={order} />}
                         </div>
+                      </td>
+                      <td data-label="Productos" className="order-items-cell">
+                        <OrderItemsSummary order={order} />
                       </td>
                       <td data-label="Acciones" className="order-actions-cell">
                         <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -1409,6 +1459,17 @@ export default function OrderManager({
                             </a>
                           )}
 
+                          {order.source !== 'whatsapp' && order.customer?.phone && (
+                            <button
+                              type="button"
+                              className="admin-action-btn"
+                              title="Abrir SMS en tu teléfono para notificar el estado actual con el enlace de seguimiento"
+                              onClick={() => openStatusSms(order, order.status, { manual: true })}
+                            >
+                              📱 Notificar por SMS
+                            </button>
+                          )}
+
                           {order.status !== 'Cancelado' && (
                             <button
                               type="button"
@@ -1420,174 +1481,20 @@ export default function OrderManager({
                               Editar pedido
                             </button>
                           )}
-                          <a 
-                            href={`https://wa.me/${String(order.customer.phone || '').replace(/\D/g, '')}`} 
-                            target="_blank" 
-                            rel="noopener noreferrer" 
-                            className="admin-action-btn" 
-                            style={{ textDecoration: 'none', color: 'var(--success)', textAlign: 'center' }}
-                          >
-                            Chat de WhatsApp
-                          </a>
-                          {shopConfig?.escposPrintEnabled !== false && (
-                            <button
-                              type="button"
-                              className="admin-action-btn"
-                              style={{ color: 'var(--delivery-ink)', fontWeight: 600 }}
-                              title="Imprimir ticket térmico ESC/POS (58mm / 80mm)"
-                              onClick={() => {
-                                printThermalTicket({
-                                  type: isDelivery ? 'delivery' : 'comanda',
-                                  order,
-                                  storeName: storeName || 'Friozo',
-                                  storePhone: storePhone || '',
-                                  ticketCustomMessage: ticketCustomMessage || ''
-                                });
-                              }}
-                            >
-                              Ticket térmico
-                            </button>
-                          )}
                           <button
                             type="button"
                             className="admin-action-btn"
                             style={{ color: 'var(--warning)' }}
-                            title="Imprimir ticket de comanda para la cocina"
+                            title="Imprimir comanda / ticket térmico"
                             onClick={() => {
-                              const dateStr = new Date(order.date).toLocaleString('es-PE', { 
-                                day: '2-digit', month: '2-digit', year: 'numeric', 
-                                hour: '2-digit', minute: '2-digit', second: '2-digit' 
+                              printThermalTicket({
+                                type: isDelivery ? 'delivery' : 'comanda',
+                                order,
+                                storeName: storeName || 'Friozo',
+                                storePhone: storePhone || '',
+                                ticketCustomMessage: ticketCustomMessage || ''
                               });
-                              
-                              const itemsHtml = order.items.map((item, idx) => {
-                                const itemPrice = parseFloat(item.price || 0);
-                                const itemQuantity = item.quantity || 1;
-                                const itemTotal = itemPrice * itemQuantity;
-                                if (item.type === 'custom') {
-                                  const scoopsStr = item.scoops ? item.scoops.map(s => typeof s === 'string' ? s : s.name).join(', ') : 'Ninguno';
-                                  const toppingsStr = item.toppings && item.toppings.length > 0 ? item.toppings.map(t => typeof t === 'string' ? t : t.name).join(', ') : 'Ninguno';
-                                  const syrupStr = item.syrup ? item.syrup.name : 'Ninguna';
-                                  return `
-                                    <div style="border-bottom: 1px dashed #333; padding: 6px 0; font-family: 'Courier New', Courier, monospace;">
-                                      <div style="font-size: 1.05rem; font-weight: bold;">[${idx + 1}] HELADO PERSONALIZADO x ${itemQuantity}</div>
-                                      <div style="margin-left: 10px; font-size: 0.9rem; line-height: 1.3;">
-                                        • <b>Base:</b> ${item.base ? item.base.name : 'No especificada'}<br/>
-                                        • <b>Sabores:</b> ${scoopsStr}<br/>
-                                        • <b>Toppings:</b> ${toppingsStr}<br/>
-                                        • <b>Salsa:</b> ${syrupStr}<br/>
-                                        • <b>Precio:</b> S/ ${itemPrice.toFixed(2)} c/u (Total: S/ ${itemTotal.toFixed(2)})
-                                      </div>
-                                    </div>
-                                  `;
-                                } else {
-                                  return `
-                                    <div style="border-bottom: 1px dashed #333; padding: 6px 0; font-family: 'Courier New', Courier, monospace;">
-                                      <div style="font-size: 1.05rem; font-weight: bold;">[${idx + 1}] COMBO/PACK x ${itemQuantity}</div>
-                                      <div style="margin-left: 10px; font-size: 0.9rem; line-height: 1.3;">
-                                        • <b>Nombre:</b> ${item.name}<br/>
-                                        • <b>Contenido:</b> ${item.items || 'Pack promocional'}<br/>
-                                        • <b>Precio:</b> S/ ${itemPrice.toFixed(2)} c/u (Total: S/ ${itemTotal.toFixed(2)})
-                                      </div>
-                                    </div>
-                                  `;
-                                }
-                              }).join('');
-
-                              const printFrame = document.createElement('iframe');
-                              printFrame.style.position = 'fixed';
-                              printFrame.style.left = '-9999px';
-                              printFrame.style.width = '0px';
-                              printFrame.style.height = '0px';
-                              printFrame.style.border = 'none';
-                              document.body.appendChild(printFrame);
-
-                              const doc = printFrame.contentWindow.document;
-                              doc.open();
-                              doc.write(`
-                                <html>
-                                  <head>
-                                    <title>Comanda - ${order.id}</title>
-                                    <style>
-                                      @media print {
-                                        @page { size: auto; margin: 0mm; }
-                                        body { margin: 0; }
-                                      }
-                                      body { 
-                                        font-family: 'Courier New', Courier, monospace; 
-                                        width: 260px; 
-                                        margin: 0 auto; 
-                                        padding: 8px; 
-                                        color: #000;
-                                        background: #fff;
-                                        font-size: 11px;
-                                        line-height: 1.3;
-                                      }
-                                      .header { text-align: center; border-bottom: 2px double #000; padding-bottom: 6px; margin-bottom: 8px; }
-                                      .title { font-size: 1.3rem; font-weight: bold; margin: 3px 0; letter-spacing: 1px; }
-                                      .section-title { font-size: 0.95rem; font-weight: bold; border-bottom: 1px solid #000; border-top: 1px solid #000; padding: 4px 0; margin-top: 8px; text-align: center; }
-                                      .totals-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-family: 'Courier New', Courier, monospace; font-size: 0.9rem; }
-                                      .totals-table td { padding: 2px 0; }
-                                      .footer { text-align: center; margin-top: 15px; border-top: 1px dashed #000; padding-top: 8px; font-size: 0.8rem; }
-                                    </style>
-                                  </head>
-                                  <body>
-                                    <div class="header">
-                                      <div style="font-size: 1.15rem; font-weight: bold;">🍦 ${storeName.toUpperCase()} 🍦</div>
-                                      <div class="title">PEDIDO: ${order.id}</div>
-                                      <div style="font-size: 0.8rem;">Fecha: ${dateStr}</div>
-                                    </div>
-
-                                    <div style="margin-bottom: 8px; font-size: 0.9rem; border-bottom: 1px dashed #000; padding-bottom: 6px;">
-                                      <b>CLIENTE:</b> ${order.customer.name}<br/>
-                                      <b>TELÉFONO:</b> ${order.customer.phone}<br/>
-                                      <b>PAGO:</b> ${order.customer.paymentMethod || 'Yape/Plin'}<br/>
-                                      <b>DIRECCIÓN:</b> ${order.customer.address}
-                                    </div>
-
-                                    <div class="section-title">🍨 DETALLE DEL PEDIDO 🍨</div>
-                                    <div style="margin-top: 4px;">
-                                      ${itemsHtml}
-                                    </div>
-
-                                    <table class="totals-table">
-                                      <tr>
-                                        <td>Subtotal:</td>
-                                        <td style="text-align: right;">S/ ${(order.total || 0).toFixed(2)}</td>
-                                      </tr>
-                                      ${(order.discount && order.discount > 0) ? `
-                                      <tr>
-                                        <td>Descuento ${order.couponCode ? `(${order.couponCode})` : ''}:</td>
-                                        <td style="text-align: right;">-S/ ${(order.discount || 0).toFixed(2)}</td>
-                                      </tr>
-                                      ` : ''}
-                                      <tr>
-                                        <td>Envío:</td>
-                                        <td style="text-align: right;">S/ ${(order.deliveryFee || 0).toFixed(2)}</td>
-                                      </tr>
-                                      <tr style="font-weight: bold; border-top: 1px double #000; font-size: 1rem;">
-                                        <td style="padding-top: 4px;">TOTAL A PAGAR:</td>
-                                        <td style="text-align: right; padding-top: 4px;">S/ ${(order.grandTotal || 0).toFixed(2)}</td>
-                                      </tr>
-                                    </table>
-
-                                    <div class="footer">
-                                      <div style="font-weight: bold; font-size: 0.85rem; margin-bottom: 4px;">⚠️ ¡ATENCIÓN COCINA / REPARTO!</div>
-                                      <div style="margin-bottom: 8px; font-size: 0.75rem;">Mantener cadena de frío. Entregar con máxima higiene.</div>
-                                      ${ticketCustomMessage ? `<div style="margin-top: 6px; font-size: 0.8rem; font-style: italic; font-weight: bold; border-top: 1px dashed #000; padding-top: 6px; color: #111;">${sanitizeHTML(ticketCustomMessage)}</div>` : ''}
-                                      <div style="margin-top: 8px; font-size: 0.7rem; color: #555;">Impreso desde el panel de Friozo.</div>
-                                    </div>
-                                  </body>
-                                </html>
-                              `);
-                              doc.close();
-
-                              printFrame.contentWindow.focus();
-                              printFrame.contentWindow.print();
-                              setTimeout(() => {
-                                document.body.removeChild(printFrame);
-                              }, 1000);
-
-                              addLog(`Comanda de Cocina impresa para el pedido ${order.id}.`);
+                              addLog(`Comanda impresa para el pedido ${order.id}.`);
                             }}
                           >
                             Imprimir comanda

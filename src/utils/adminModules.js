@@ -63,8 +63,7 @@ export const ADMIN_MODULES = [
   { id: 'stats', group: 'caja', family: 'caja', icon: 'trend', label: 'Metas e ingresos', menuLabel: 'Caja y ventas', hint: 'Avance de ventas', roles: ['cajero', 'vendedor'], defaults: [] },
   { id: 'analytics', group: 'caja', family: 'caja', icon: 'funnel', label: 'Embudo', menuLabel: 'Caja y ventas', hint: 'Conversiones de la web', adminOnly: true },
 
-  { id: 'inventory', group: 'ajustes', icon: 'icecream', label: 'Carta', hint: 'Sabores, envases y precios', roles: ['cajero', 'vendedor'], defaults: ['vendedor'] },
-  { id: 'packs', group: 'ajustes', icon: 'gift', label: 'Packs y combos', hint: 'Combos de la carta', roles: ['cajero', 'vendedor'], defaults: [] },
+  { id: 'inventory', group: 'ajustes', icon: 'icecream', label: 'Carta', hint: 'Sabores, envases, paletas y packs', roles: ['cajero', 'vendedor'], defaults: ['vendedor'] },
   { id: 'locations', group: 'ajustes', icon: 'pin', label: 'Carritos y ubicación', hint: 'Dónde está cada carrito', roles: ['cajero', 'vendedor', 'repartidor', 'mozo'], defaults: ['vendedor', 'repartidor'] },
   { id: 'users', group: 'ajustes', icon: 'users', label: 'Personal', hint: 'Cuentas y permisos', adminOnly: true },
   { id: 'settings', group: 'ajustes', icon: 'gear', label: 'Todos los ajustes', hint: 'Tienda, pagos y avisos', roles: ['cajero', 'vendedor'], defaults: [] },

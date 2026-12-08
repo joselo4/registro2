@@ -19,25 +19,31 @@ const READ_ONLY_GROUPS = new Set(['integracion']);
 // What an owner changes week to week; everything else stays under «Todos los ajustes».
 const ESSENTIALS = ['marca', 'asistente_nombre', 'nombre_dueno', 'tono', 'trato', 'emojis', 'mensaje_bienvenida', 'sobre_negocio',
   'promociones', 'aceptar_fuera_horario', 'ultimo_pedido_min', 'nota_horario', 'vender_mas', 'recordar_clientes', 'invitar_web',
-  'recordatorio_min', 'seguimiento_activo', 'seguimiento_a', 'seguimiento_horas', 'seguimiento_plantilla', 'modo_ahorro',
+  'aviso_todos_mensajes', 'tienda_nueva',
+  'recordatorio_min', 'msj_recordatorio', 'seguimiento_activo', 'seguimiento_a', 'seguimiento_horas', 'seguimiento_plantilla',
+  'msj_seguimiento', 'msj_seguimiento_carrito', 'msj_pedido_registrado', 'modo_ahorro',
   'palabras_derivar', 'mensaje_pausa'];
 const LAUNCH_MODE_KEY = 'friozo_bot_launch_mode';
 const isQuietHoursAlert = text => /no llegan mensajes de clientes|hace más de \d+\s*h que nadie escribe/i.test(String(text || ''));
 
-// Sales-focused copy pack tailored for Friozo: warm intro, effortless 2-step ordering, and non-pushy follow-up.
+// Sales-focused copy pack matching exact bot config.py keys: warm intro, effortless 2-step ordering, tracking link, and follow-up.
 const SALES_COPY_PRESETS = {
   asistente_nombre: 'Frida',
   vender_mas: true,
   recordar_clientes: true,
   seguimiento_activo: true,
+  seguimiento_a: 'todos',
+  aviso_todos_mensajes: true,
   mensaje_bienvenida: '¡Hola! Soy {asistente}, tu asistente de *{negocio}* 🍦✨\nPreparamos helados artesanales, paletas de fruta y litros al momento con delivery rápido.\n\nPedir es súper fácil: dime qué sabor o combo se te antoja hoy, o elige una opción abajo 👇',
-  sobre_negocio: 'Preséntate siempre con tu nombre en el primer mensaje de cada conversación nueva. Haz que pedir sea rapidísimo (en 2 pasos: elegir sabor/pack y dar dirección o recojo). Sugiere con calidez el combo más pedido o agregar un topping/paleta para llegar al delivery gratis, sin insistir si el cliente dice que no.',
-  promociones: 'Destaca nuestros packs ahorro, litros familiares de hasta 3 sabores y el envío gratis al superar el monto mínimo. Invita a probar el sabor de temporada.',
-  mensaje_confirmar: '¡Qué buena elección! 😋 ¿Confirmas tu pedido así para empezar a prepararlo al instante? ✅',
-  pregunta_confirmar: '¡Qué buena elección! 😋 ¿Confirmas tu pedido así para empezar a prepararlo al instante? ✅',
-  mensaje_pedido_registrado: '¡Gracias, {cliente}! 🎉 Tu pedido *#{numero}* ya está en marcha:\n\n{resumen}\n\n{dueno} lo valida en minutos ({pagos}).\n📍 Sigue tu pedido en vivo aquí: https://www.pideanda.com/#rastrear 🍦',
-  mensaje_seguimiento: '¡Hola {cliente}! 👋 Soy {asistente} de *{negocio}* 🍦\nVi que estuviste mirando nuestros helados artesanales. Si aún te provoca algo rico hoy, dime qué sabor quieres y te lo preparamos en minutos 😋✨',
-  mensaje_recordatorio: '¡Hola {cliente}! Tu pedido de *{negocio}* quedó a un paso 🍦 ¿Te ayudo a completarlo o prefieres cambiar algún sabor? Responde y lo alistamos al instante.',
+  sobre_negocio: 'Preséntate siempre con tu nombre en el primer mensaje de cada conversación nueva. Haz que pedir sea rapidísimo (en 2 pasos: elegir sabor/pack y dar dirección o recojo). Sugiere con calidez el combo más pedido o agregar una paleta/topping para llegar al delivery gratis, sin insistir si el cliente dice que no.',
+  promociones: 'Destaca nuestros packs ahorro, litros familiares de hasta 3 sabores y el envío gratis al superar el monto mínimo. Invita a probar los sabores más pedidos del día.',
+  msj_confirmar: '¡Qué buena elección! 😋 ¿Confirmas tu pedido así para empezar a prepararlo al instante? ✅',
+  msj_pedido_registrado: '¡Gracias, {cliente}! 🎉 Tu pedido *{codigo}* ya está registrado:\n\n{resumen}\n\n{dueno} lo valida en minutos ({pagos}).\n📍 Sigue tu pedido en vivo aquí: {seguimiento}',
+  msj_recordatorio: '¡Hola {cliente}! Soy {asistente} de *{negocio}* 🍦 Tu pedido quedó a un pasito:\n{resumen}\n¿Lo confirmamos ahora para prepararlo al instante o prefieres cambiar algún sabor? 😋',
+  msj_seguimiento: '¡Hola {cliente}! 👋 Soy {asistente} de *{negocio}* 🍦\nVi que estuviste mirando nuestros helados artesanales. Si aún te provoca algo rico hoy, dime qué sabor o combo te gustaría y te lo preparamos en minutos 😋✨',
+  msj_seguimiento_carrito: '¡Hola {cliente}! Soy {asistente} de *{negocio}* 🍦\nAún tenemos fresquito lo que elegiste ({productos}). ¿Te lo enviamos hoy o quieres ajustar algún sabor? Solo dime y lo alistamos al momento 😋',
+  msj_estado_confirmado: '¡Listo, {cliente}! ✅ Tu pedido *{codigo}* fue confirmado y ya estamos preparándolo 🍦\n📍 Síguelo en vivo aquí: {seguimiento}',
+  msj_estado_en_camino: '🛵 ¡Tu pedido *{codigo}* ya va en camino! Llega en unos minutos.\n📍 Sigue el estado en vivo aquí: {seguimiento}',
   mensaje_pausa: '¡Hola! Ahora mismo estamos descansando 🌙, pero puedes dejarme tu pedido listo y serás de los primeros en recibirlo apenas abramos ({horario}) 🍦✨',
 };
 
@@ -53,13 +59,13 @@ function buildSalesPresetDraft(visibleGroups) {
     } else if (/bienvenida|saludo/.test(lower) && field.tipo === 'largo') {
       next[key] = SALES_COPY_PRESETS.mensaje_bienvenida;
     } else if (/confirmar.*pedido|pregunta.*confirm/.test(lower)) {
-      next[key] = SALES_COPY_PRESETS.mensaje_confirmar;
+      next[key] = SALES_COPY_PRESETS.msj_confirmar;
     } else if (/registrar.*pedido|pedido.*registrado/.test(lower)) {
-      next[key] = SALES_COPY_PRESETS.mensaje_pedido_registrado;
+      next[key] = SALES_COPY_PRESETS.msj_pedido_registrado;
+    } else if (/seguimiento.*carrito|carrito.*abandon|inconclus/.test(lower) && field.tipo === 'largo') {
+      next[key] = SALES_COPY_PRESETS.msj_seguimiento_carrito;
     } else if (/seguimiento.*mensaje|mensaje.*seguimiento/.test(lower) && field.tipo === 'largo') {
-      next[key] = SALES_COPY_PRESETS.mensaje_seguimiento;
-    } else if (/recordatorio.*mensaje|carrito.*abandon|inconclus/.test(lower) && field.tipo === 'largo') {
-      next[key] = SALES_COPY_PRESETS.mensaje_recordatorio;
+      next[key] = SALES_COPY_PRESETS.msj_seguimiento;
     }
   }
   return next;
@@ -105,9 +111,16 @@ function Summary({ isAdmin, onOpenChats, setNotice }) {
   const [launchMode, setLaunchMode] = useState(() => {
     try { return localStorage.getItem(LAUNCH_MODE_KEY) === 'true'; } catch { return false; }
   });
-  const toggleLaunchMode = (next) => {
+  const toggleLaunchMode = async (next) => {
     setLaunchMode(next);
     try { localStorage.setItem(LAUNCH_MODE_KEY, String(next)); } catch { /* sin almacenamiento */ }
+    if (isAdmin && settings?.avisos?.campos?.some(f => f.nombre === 'tienda_nueva')) {
+      try {
+        await botAdmin('PUT', '/api/ajustes', { body: { tienda_nueva: Boolean(next) } });
+        setNotice({ text: next ? 'Modo tienda nueva activado en el bot (sin alertas de 6 h sin mensajes).' : 'Modo tienda nueva desactivado en el bot.' });
+        await load();
+      } catch { /* fallback local ya aplicado */ }
+    }
   };
 
   const load = useCallback(async () => {

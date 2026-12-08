@@ -36,7 +36,7 @@ const preloadModule = (key) => {
 };
 const lazyModule = (key) => lazy(() => preloadModule(key));
 // Tabs whose screen is built from more than one module.
-const TAB_MODULES = { finance: ['cash', 'finance'], packs: ['inventory'], surveys: ['orders'] };
+const TAB_MODULES = { finance: ['cash', 'finance'], surveys: ['orders'] };
 
 const SettingsManager = lazyModule('settings');
 const InventoryManager = lazyModule('inventory');
@@ -1168,7 +1168,7 @@ export default function AdminPanel({
           />
         )}
         
-        {(activeTab === 'inventory' || activeTab === 'packs') && (
+        {activeTab === 'inventory' && (
           <InventoryManager
             flavors={flavors}
             onUpdateFlavors={onUpdateFlavors}
@@ -1186,7 +1186,7 @@ export default function AdminPanel({
             addLog={addLog}
             currentUser={currentUser}
             showAlert={showAlert}
-            subTab={activeTab === 'inventory' ? 'flavors' : 'packs'}
+            subTab="flavors"
           />
         )}
         {activeTab === 'inventory' && isTabAllowed('inventory') && (

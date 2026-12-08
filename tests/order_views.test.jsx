@@ -136,3 +136,34 @@ test('a digital advance payment is validated with its amount before it can be ac
   assert.ok(html.includes('class="order-more"'));
   assert.ok(html.indexOf('Cancelar pedido') > html.indexOf('Imprimir comanda'), 'cancel stays last, away from the main action');
 });
+
+test('OrderManager displays product details across all statuses and separates web SMS from WhatsApp bot', () => {
+  const webOrder = {
+    ...order('Preparando'),
+    notes: 'Sin maní',
+    items: [
+      { type: 'custom', name: 'Copa Artesanal', quantity: 2, price: 8, base: { name: 'Vaso' }, scoops: [{ name: 'Lúcuma' }, { name: 'Fresa' }], toppings: [{ name: 'Oreo' }] },
+      { type: 'pack', name: 'Pack Familiar', quantity: 1, price: 25, items: '1 Litro + 2 Paletas' },
+    ],
+  };
+  const waOrder = {
+    ...order('En camino'),
+    id: 'PED-WA-123',
+    source: 'whatsapp',
+    waId: '51987654321',
+    items: [{ type: 'liter', name: 'Litro Friozo', quantity: 1, price: 28, flavors: [{ name: 'Mango' }] }],
+  };
+  const htmlWeb = renderToStaticMarkup(<OrderManager {...props} orders={[webOrder]} />);
+  assert.ok(htmlWeb.includes('Copa Artesanal'));
+  assert.ok(htmlWeb.includes('Sabores: Lúcuma, Fresa'));
+  assert.ok(htmlWeb.includes('Pack Familiar'));
+  assert.ok(htmlWeb.includes('Sin maní'));
+  assert.ok(htmlWeb.includes('Notificar por SMS'));
+  assert.ok(!htmlWeb.includes('Reenviar seguimiento'));
+
+  const htmlWa = renderToStaticMarkup(<OrderManager {...props} orders={[waOrder]} />);
+  assert.ok(htmlWa.includes('Litro Friozo'));
+  assert.ok(htmlWa.includes('Sabores: Mango'));
+  assert.ok(htmlWa.includes('Reenviar seguimiento'));
+  assert.ok(!htmlWa.includes('Notificar por SMS'));
+});

@@ -1767,7 +1767,7 @@ export default function SettingsManager({
             <div>
               <strong style={{ display: 'block', fontSize: '0.9rem' }}>SMS al cliente por cambio de estado</strong>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>
-                Abre la app SMS del teléfono del operador con el mensaje listo para enviar.
+                Abre la app SMS del teléfono del operador con el mensaje listo para enviar en pedidos web (los pedidos hechos por el bot de WhatsApp se avisan solos por WhatsApp).
               </span>
             </div>
             <label className="toggle-switch" htmlFor="sms-notifications-enabled-input">
@@ -1805,7 +1805,7 @@ export default function SettingsManager({
             })}
           </div>
           <p style={{ fontSize: '0.7rem', color: 'var(--text-light)', marginTop: '10px', marginBottom: 0 }}>
-            Variables disponibles: {'{cliente}'}, {'{pedido}'}, {'{estado}'}, {'{tienda}'}, {'{total}'}, {'{direccion}'}.
+            Variables disponibles: {'{cliente}'}, {'{pedido}'}, {'{estado}'}, {'{tienda}'}, {'{total}'}, {'{direccion}'}, {'{seguimiento}'}.
           </p>
         </div>
 
