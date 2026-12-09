@@ -1916,7 +1916,14 @@ export default function App() {
       </nav>
 
       {/* Contenido Principal */}
-      <main className="container" style={{ paddingBottom: '80px', flex: 1 }}>
+      <main
+        className="container"
+        style={{
+          paddingBottom: '80px',
+          flex: 1,
+          ...(view === 'admin' ? { maxWidth: '1440px', width: '100%' } : {}),
+        }}
+      >
         {!effectiveShopOpen && view !== 'admin' && (
           <div className="glass" style={{
             background: 'rgba(231, 76, 60, 0.15)',

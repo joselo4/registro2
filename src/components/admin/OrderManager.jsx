@@ -29,6 +29,9 @@ function OrderItemsSummary({ order }) {
           } else if (item.type === 'liter') {
             const litFlavors = listNames(item.flavors || item.scoops);
             if (litFlavors) details.push(`Sabores: ${litFlavors}`);
+            const litToppings = listNames(item.toppings);
+            if (litToppings) details.push(`Toppings: ${litToppings}`);
+            if (item.syrup?.name) details.push(`Salsa: ${item.syrup.name}`);
           } else if (item.items && typeof item.items === 'string') {
             details.push(item.items);
           } else if (item.description && typeof item.description === 'string') {

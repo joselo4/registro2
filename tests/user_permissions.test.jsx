@@ -16,6 +16,6 @@ test('la lista de personal muestra los módulos que abre cada persona y permite 
     />
   );
   assert.match(html, /Reparto · Carritos y ubicación \(según rol\)/);
-  assert.match(html, /Validar · Tomar pedido · Reparto/);
+  assert.match(html, /Tomar pedido · Validar · Reparto/);
   assert.match(html, /987654321/);
 });

@@ -80,8 +80,10 @@ export const printThermalTicket = ({
           } else if (item.type === 'pack') {
             desc = `Pack: ${item.items || ''}`;
           } else if (item.type === 'liter') {
-            const flavors = (item.flavors || []).map(f => typeof f === 'string' ? f : f.name).join(', ');
-            desc = `Sabores: ${flavors}`;
+            const flavors = (item.flavors || item.scoops || []).map(f => typeof f === 'string' ? f : f.name).join(', ');
+            const toppings = (item.toppings || []).map(t => typeof t === 'string' ? t : t.name).join(', ');
+            const syrup = item.syrup?.name || '';
+            desc = `${flavors ? `Sabores: ${flavors}` : ''}${toppings ? ` | Top: ${toppings}` : ''}${syrup ? ` | Salsa: ${syrup}` : ''}`;
           }
           return `
             <div class="item-row">

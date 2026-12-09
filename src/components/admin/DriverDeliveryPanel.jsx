@@ -349,51 +349,29 @@ export default function DriverDeliveryPanel({
                       fontSize: '0.9rem',
                       color: '#92400e'
                     }}>
-                      📍 <strong>{address}</strong>
+                      📍 <strong>{address}{customer.zone ? ` · ${customer.zone}` : ''}</strong>
                       {reference && <div style={{ fontSize: '0.82rem', marginTop: '2px', color: '#78350f' }}>Ref: {reference}</div>}
                       {gps && (
-                        <div style={{ marginTop: '6px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                          <a
-                            href={gps.directionsUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              padding: '5px 10px',
-                              borderRadius: '6px',
-                              background: '#1a56c4',
-                              color: '#fff',
-                              fontSize: '0.78rem',
-                              fontWeight: 700,
-                              textDecoration: 'none'
-                            }}
-                          >
-                            📍 Ir a ubicación en Google Maps
-                          </a>
-                          <a
-                            href={gps.wazeUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              padding: '5px 10px',
-                              borderRadius: '6px',
-                              background: '#0369a1',
-                              color: '#fff',
-                              fontSize: '0.78rem',
-                              fontWeight: 700,
-                              textDecoration: 'none'
-                            }}
-                          >
-                            🚗 Abrir en Waze
-                          </a>
+                        <div style={{ fontSize: '0.76rem', marginTop: '4px', fontWeight: 700, color: '#1e40af' }}>
+                          ✓ Ubicación GPS adjunta (usa los botones Google Maps o Waze abajo)
                         </div>
                       )}
                     </div>
+                    {(Array.isArray(order.items) && order.items.length > 0) && (
+                      <div style={{ marginTop: '8px', padding: '8px 12px', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: '6px', fontSize: '0.82rem' }}>
+                        <strong style={{ display: 'block', marginBottom: '4px', fontSize: '0.78rem', color: 'var(--text-light)' }}>📦 Productos a entregar:</strong>
+                        {order.items.map((it, idx) => (
+                          <div key={idx} style={{ color: 'var(--text-dark)', lineHeight: 1.4 }}>
+                            <b>{it.quantity || 1}x</b> {it.name || 'Producto'}
+                          </div>
+                        ))}
+                        {(order.notes || customer.notes) && (
+                          <div style={{ marginTop: '5px', paddingTop: '5px', borderTop: '1px dashed var(--border-color)', color: '#b45309', fontWeight: 700 }}>
+                            ⚠️ Nota: {order.notes || customer.notes}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div role="status" style={{ padding: '14px', borderRadius: '8px', marginBottom: '12px', background: needsCollection ? '#fff7ed' : '#f0fdf4', border: needsCollection ? '2px solid #c2410c' : '2px solid #047857', color: needsCollection ? '#9a3412' : '#166534' }}>

@@ -222,13 +222,13 @@ export default function AdminPanel({
   };
 
   // --- Estados de UI ---
-  const [activeTab, setActiveTab] = useState('operations');
+  const [activeTab, setActiveTab] = useState('ordertaker');
   const [waWaiting, setWaWaiting] = useState(0);
   const [waChat, setWaChat] = useState('');
   // A transition keeps the current module on screen while the next one finishes loading,
   // instead of blanking the panel with a loading message.
   const [isSwitchingTab, startTabTransition] = useTransition();
-  const [requestedTab, setRequestedTab] = useState('operations');
+  const [requestedTab, setRequestedTab] = useState('ordertaker');
   const switchTab = useCallback((tab) => {
     (TAB_MODULES[tab] || [tab]).forEach(preloadModule);
     setRequestedTab(tab);
@@ -1054,7 +1054,7 @@ export default function AdminPanel({
             ))}
           </nav>
         )}
-        {(toValidateCount > 0 || overdueCount > 0) && isTabAllowed('orders') && ['operations', 'orders'].includes(activeTab) && (
+        {(toValidateCount > 0 || overdueCount > 0) && isTabAllowed('orders') && ['ordertaker', 'operations', 'orders'].includes(activeTab) && (
           <section className="attention-bar" role="status" aria-live="polite" aria-label="Pedidos que requieren atención">
             {toValidateCount > 0 && (
               <div className="attention-item attention-validate">
@@ -1098,7 +1098,7 @@ export default function AdminPanel({
           {activeTab === 'operations' && isTabAllowed('operations') && <OperationsCenter orders={orders} salesGoal={salesGoal} shopOpen={shopOpen} onNavigate={switchTab} canOpen={isTabAllowed} onUpdateOrderStatus={onUpdateOrderStatus} groups={catalogGroups} />}
         {activeTab === 'ordertaker' && isTabAllowed('ordertaker') && (
           <OrderTaker
-            catalog={{ bases, flavors, toppings, packs, popsicles, literConfig }}
+            catalog={{ bases, flavors, toppings, packs, popsicles, literConfig, recommendations }}
             onPlaceOrder={onPlaceOrder}
             showAlert={showAlert}
             shopConfig={shopConfig}

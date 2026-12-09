@@ -168,7 +168,7 @@ test('OrderManager displays product details across all statuses and separates we
     id: 'PED-WA-123',
     source: 'whatsapp',
     waId: '51987654321',
-    items: [{ type: 'liter', name: 'Litro Friozo', quantity: 1, price: 28, flavors: [{ name: 'Mango' }] }],
+    items: [{ type: 'liter', name: 'Litro Friozo', quantity: 1, price: 29, flavors: [{ name: 'Mango' }], toppings: [{ name: 'Oreo' }], syrup: { name: 'Fudge' } }],
   };
   const htmlWeb = renderToStaticMarkup(<OrderManager {...props} orders={[webOrder]} />);
   assert.ok(htmlWeb.includes('Copa Artesanal'));
@@ -181,18 +181,21 @@ test('OrderManager displays product details across all statuses and separates we
   const htmlWa = renderToStaticMarkup(<OrderManager {...props} orders={[waOrder]} />);
   assert.ok(htmlWa.includes('Litro Friozo'));
   assert.ok(htmlWa.includes('Sabores: Mango'));
+  assert.ok(htmlWa.includes('Toppings: Oreo'));
+  assert.ok(htmlWa.includes('Salsa: Fudge'));
   assert.ok(htmlWa.includes('Reenviar seguimiento'));
   assert.ok(!htmlWa.includes('Notificar por SMS'));
 });
 
-test('OrderTaker supports phone-call Delivery and pickup orders even when salon/barra are disabled', () => {
+test('OrderTaker supports phone-call Delivery, starts empty ticket at S/ 0.00, prices toppings, and never labels everything Incluido', () => {
   const html = renderToStaticMarkup(
     <OrderTaker
       catalog={{
         bases: [{ id: 'cono', name: 'Cono', price: 2 }],
         flavors: [{ id: 'lucuma', name: 'Lúcuma', price: 4 }],
+        toppings: [{ id: 'oreo', name: 'Galleta Oreo', price: 0.5 }],
         packs: [{ id: 'p1', name: 'Pack Dúo', price: 18 }],
-        literConfig: { active: true, price: 28, maxFlavors: 3 },
+        literConfig: { active: true, price: 16, maxFlavors: 4 },
       }}
       shopConfig={{ tableOrdersEnabled: false, barOrdersEnabled: false, deliveryOrdersEnabled: true }}
       orders={[]}
@@ -205,4 +208,9 @@ test('OrderTaker supports phone-call Delivery and pickup orders even when salon/
   assert.ok(html.includes('Teléfono / Celular de quien llama'));
   assert.ok(html.includes('Dirección de entrega'));
   assert.ok(html.includes('Armar 1 Litro'));
+  assert.ok(html.includes('Litro Favoritos'));
+  assert.ok(html.includes('TOTAL A COBRAR:'));
+  assert.ok(html.includes('S/ 0.00'));
+  assert.ok(!html.includes('>S/ 4.00<'));
+  assert.ok(!html.includes('>Incluido<'));
 });

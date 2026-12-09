@@ -288,13 +288,13 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
 
   const renderItemDetails = (item) => {
     if (item.type === 'custom') {
-      const scoopsText = item.scoops.map(s => typeof s === 'string' ? s : s.name).join(', ');
-      const toppingsText = item.toppings.map(t => typeof t === 'string' ? t : t.name).join(', ');
-      const syrupText = item.syrup ? item.syrup.name : '';
+      const scoopsText = (item.scoops || []).map(s => typeof s === 'string' ? s : s?.name).filter(Boolean).join(', ');
+      const toppingsText = (item.toppings || []).map(t => typeof t === 'string' ? t : t?.name).filter(Boolean).join(', ');
+      const syrupText = item.syrup?.name || '';
       
       return (
         <span style={{ fontSize: '0.8rem', color: 'var(--text-light)', display: 'block', marginTop: '2px' }}>
-          Base: {item.base.name} | Sabores: {scoopsText}
+          {item.base?.name ? `Base: ${item.base.name} | ` : ''}{scoopsText ? `Sabores: ${scoopsText}` : ''}
           {toppingsText && ` | Toppings: ${toppingsText}`}
           {syrupText && ` | Salsa: ${syrupText}`}
         </span>

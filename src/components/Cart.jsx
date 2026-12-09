@@ -556,11 +556,15 @@ export default function Cart({
         </span>
       );
     } else if (item.type === 'liter') {
-      const scoopsText = (item.scoops || []).map(s => typeof s === 'string' ? s : s?.name).filter(Boolean).join(', ');
+      const scoopsText = (item.scoops || item.flavors || []).map(s => typeof s === 'string' ? s : s?.name).filter(Boolean).join(', ');
+      const toppingsText = (item.toppings || []).map(t => typeof t === 'string' ? t : t?.name).filter(Boolean).join(', ');
+      const syrupText = item.syrup ? (typeof item.syrup === 'string' ? item.syrup : item.syrup?.name) : '';
       return (
         <span style={{ fontSize: '0.8rem', color: 'var(--text-light)', display: 'block', marginTop: '4px' }}>
           Pote de 1 litro <br />
-          Sabores: {scoopsText}
+          {scoopsText && <>Sabores: {scoopsText}</>}
+          {toppingsText && <><br />Toppings: {toppingsText}</>}
+          {syrupText && <><br />Salsa: {syrupText}</>}
         </span>
       );
     } else if (item.type === 'extra') {

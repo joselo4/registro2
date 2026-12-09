@@ -2,19 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ADMIN_MODULES, MODULE_GROUPS, canOpenModule, defaultModulesForRole, cleanModuleList, roleKey } from '../src/utils/adminModules.js';
 
-test('Operación reúne Resumen, Validar, Tomar pedido, Preparación y Reparto en orden', () => {
+test('Operación coloca Tomar pedido adelante seguido de Validar, Preparación, Reparto y Resumen', () => {
   const operacion = ADMIN_MODULES.filter(m => m.family === 'operacion').map(m => [m.id, m.label]);
-  assert.deepEqual(operacion, [['operations', 'Resumen'], ['orders', 'Validar'], ['ordertaker', 'Tomar pedido'], ['kds', 'Preparación'], ['driver_panel', 'Reparto']]);
+  assert.deepEqual(operacion, [['ordertaker', 'Tomar pedido'], ['orders', 'Validar'], ['kds', 'Preparación'], ['driver_panel', 'Reparto'], ['operations', 'Resumen']]);
   assert.equal(MODULE_GROUPS[0].label, 'Operación');
   assert.ok(ADMIN_MODULES.every(m => MODULE_GROUPS.some(g => g.id === m.group)));
 });
 
 test('cada rol entra por defecto solo a su parte de la operación', () => {
   const op = (role) => defaultModulesForRole(role).filter(id => ADMIN_MODULES.find(m => m.id === id).family === 'operacion');
-  assert.deepEqual(op('Cajero'), ['orders', 'ordertaker']);
+  assert.deepEqual(op('Cajero'), ['ordertaker', 'orders']);
   assert.deepEqual(op('Cocina'), ['kds']);
   assert.deepEqual(op('Repartidor'), ['driver_panel']);
-  assert.deepEqual(op('Operador'), ['operations', 'orders', 'ordertaker', 'kds']);
+  assert.deepEqual(op('Operador'), ['ordertaker', 'orders', 'kds', 'operations']);
   assert.equal(defaultModulesForRole('Administrador').length, ADMIN_MODULES.length);
 });
 
