@@ -32,7 +32,7 @@ export async function businessAccess(context, authenticate) {
 }
 
 export function businessError(error, migration) {
-  if (['42P01', 'PGRST202', 'PGRST205'].includes(error?.code)) return fail(503, 'storage', `Aplica la migración de ${migration} en este entorno.`);
+  if (['42P01', 'PGRST202', 'PGRST205'].includes(error?.code)) return fail(503, 'migration', `No está disponible el esquema de ${migration}.`);
   if (error?.code === '22023') return fail(422, 'input', error.message);
   if (['23503', '23514', '22003', '22P02'].includes(error?.code)) return fail(422, 'input', 'Comprueba los datos y referencias de la operación.');
   if (error?.code === '23505') return fail(409, 'conflict', 'Ya existe un registro con esa referencia, código o identificador.');

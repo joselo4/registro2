@@ -70,6 +70,8 @@ La línea base se registró antes de calificar los requisitos de entrega.
 
 ## Registro de cambios
 
+- La portada pública estrena una presentación granate con acceso directo a la carta, al personalizador y a las categorías visibles. La interfaz inicial y React comparten los textos predeterminados. Probado con el catálogo público y Chrome a 1440, 393 y 320 px. Pasaron 246 pruebas de código, 46 de vistas y la compilación con 15 páginas públicas.
+- Los paneles identifican el proyecto Supabase configurado cuando falta un esquema. Rutas de reparto muestra una sola vez el aviso si la configuración y el listado devuelven el mismo error.
 - La portada incorpora navegación visual por categoría con los recursos de FRIOZO. Los accesos usan el catálogo disponible y abren el filtro correspondiente. El prerender incluye las mismas categorías y el enlace de eventos cuando está habilitado.
 - El Centro de gestión abre al ingresar como administrador. Sus accesos llevan a los módulos y a las secciones internas de Kardex, Compras, Recetas, Producción, Cuentas por pagar, Tarifas, Turnos y Equipos. El acceso directo `/#admin` admite recarga y exige autenticación.
 - Ventas con inventario incorpora tarifas minoristas y mayoristas por cantidad, salidas valorizadas del Kardex, costo por venta, ventas a crédito, cobros vinculados al turno y arqueo. Los pedidos web existentes conservan su circuito operativo.
@@ -94,6 +96,7 @@ La línea base se registró antes de calificar los requisitos de entrega.
 
 ## Bloqueos
 
+- La tienda en producción apunta al proyecto Supabase `thalyjewinfnatwntsqi`. Las migraciones 001–010 aparecen en `dbzcehxtivhirfoagbtz`. La sesión disponible de Supabase carece de acceso al proyecto de producción. Sigue pendiente comprobar el esquema allí y habilitar los módulos afectados.
 - Instancia Supabase de preproducción y cuentas de roles para probar Auth, PostgREST, RLS y Realtime integrados. El prerender usa los datos comerciales públicos leídos mediante GET.
 - Hace falta un dispositivo o emulador Android con aceleración habilitada para verificar el WebView.
 - Quedan por definir las reglas operativas de asociación de variantes y presentaciones web a SKU, y de la conciliación contable de ventas de ambos circuitos. Esas funciones permanecen pendientes en la matriz, junto con la revisión manual WCAG 2.2 AA y la habilitación y programación de copias de infraestructura.

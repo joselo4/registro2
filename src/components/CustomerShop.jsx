@@ -13,7 +13,7 @@ import { sanitizeHTML } from '../utils/security';
 import { categoryForPath, productPath } from '../utils/catalogRoutes';
 import { quickScoopItem } from '../utils/dessert';
 import { normalizeSearchValue, selectCatalogItems } from '../utils/catalogSearch';
-import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES } from '../utils/storefrontHero';
+import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES, HOME_HERO_TITLE, HOME_HERO_DESCRIPTION } from '../utils/storefrontHero';
 import { normalizeStoreLayout } from '../utils/storeLayout';
 import { storeCollections } from '../utils/storeCollections';
 
@@ -1006,9 +1006,9 @@ export default function CustomerShop({
             </div>
           )}
           {hasCollections && <p className="storefront-origin">Helados artesanales en Andahuaylas</p>}
-          <h1>{layout.title || <>Qué rico <span>caer en <br />la tentación.</span></>}</h1>
+          <h1>{layout.title || (hasCollections ? HOME_HERO_TITLE : <>Qué rico <span>caer en <br />la tentación.</span></>)}</h1>
           <p className="hero-description">
-            {layout.description || <>En <strong>{storeName || 'Friozo'}</strong> eliges el sabor y nosotros lo hacemos al momento. Pide tu favorito o crea una mezcla solo tuya.</>}
+            {layout.description || (hasCollections ? HOME_HERO_DESCRIPTION : <>En <strong>{storeName || 'Friozo'}</strong> eliges el sabor y nosotros lo hacemos al momento. Pide tu favorito o crea una mezcla solo tuya.</>)}
           </p>
           <div className="hero-cta">
             <a
@@ -1019,7 +1019,7 @@ export default function CustomerShop({
                 document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
               }}
             >
-              Pedir ahora <Icon name="arrow" size={18} />
+              {hasCollections ? 'Ver la carta' : 'Pedir ahora'} <Icon name="arrow" size={18} />
             </a>
             <button type="button" className="btn btn-secondary" onClick={() => setView('customizer')}>
               <Icon name="sparkle" size={18} /> Arma tu helado
@@ -1084,6 +1084,7 @@ export default function CustomerShop({
             <a href={path} className={`shop-collection shop-collection-${id}`} onClick={event => openCollection(event, id)}>
               <div className="shop-collection-art"><img src={image} alt="" width="224" height="128" loading="lazy" decoding="async" /></div>
               <div className="shop-collection-copy"><strong>{label}</strong><span>{text}</span></div>
+              <Icon name="arrow" size={17} />
             </a>
           </li>)}
         </ul>

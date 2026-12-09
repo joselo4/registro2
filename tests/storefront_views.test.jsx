@@ -8,11 +8,11 @@ import LiterCustomizer from '../src/components/LiterCustomizer.jsx';
 import OrderTracker from '../src/components/OrderTracker.jsx';
 
 const shop = { onAddToCart() {}, setView() {}, shopConfig: { popupPromotion: { enabled: false } } };
-test('storefront uses the requested pink hero, ice cream image and purchase actions', () => {
+test('storefront renders the public headline, ice cream image and shopping actions', () => {
   const html = renderToStaticMarkup(<CustomerShop {...shop} />);
-  assert.ok(html.includes('Qué rico <span>caer en <br/>la tentación.</span>'));
+  assert.ok(html.includes('Tu antojo, a tu manera.'));
   assert.ok(html.includes('src="/hero-friozo-v2.webp"'));
-  assert.ok(html.includes('Pedir ahora'));
+  assert.ok(html.includes('Ver la carta'));
   assert.ok(html.includes('Arma tu helado'));
   assert.ok(html.includes('hero-price-seal'));
   assert.ok(html.includes('value-strip'));

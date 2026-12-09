@@ -22,7 +22,7 @@ async function inventoryClient(context, authenticate) {
 
 function storageError(error) {
   if (['42P01', 'PGRST202', 'PGRST205'].includes(error?.code)) {
-    return fail(503, 'storage', 'El módulo requiere la migración de almacenes.');
+    return fail(503, 'migration', 'No está disponible el esquema de almacenes.');
   }
   if (error?.code === '23505') return fail(409, 'conflict', 'El código o identificador ya está en uso.');
   if (error?.code === '22023') return fail(422, 'validation', error.message);

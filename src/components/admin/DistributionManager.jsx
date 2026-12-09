@@ -86,7 +86,7 @@ export default function DistributionManager({ orders=[] }) {
       <details><summary>Planificar ruta</summary><RoutePlan data={setup.data} {...{orders,onSave:save}}/></details>
       <CartLinks data={setup.data} onSave={save}/>
     </>}
-    {list?.error && <p role="alert">{list.error}</p>}
+    {list?.error && list.error !== setup?.error && <p role="alert">{list.error}</p>}
     {list?.data && <>
       {list.data.rows.length ? list.data.rows.map(route=><RouteCard key={route.id} {...{route,orders,revision,onSave:save}} admin/>)
         : <p>Todavía no hay rutas registradas.</p>}

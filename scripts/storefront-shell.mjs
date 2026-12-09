@@ -1,4 +1,4 @@
-import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES } from '../src/utils/storefrontHero.js';
+import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES, HOME_HERO_TITLE, HOME_HERO_DESCRIPTION } from '../src/utils/storefrontHero.js';
 
 // Static first paint that uses the same markup and CSS classes as the React
 // storefront (navbar, hero and tab bar). The app CSS loads in <head>, so the
@@ -29,8 +29,8 @@ const safeLogo = value => typeof value === 'string' && (/^\/(?!\/)[\w./-]+$/.tes
 
 export function storefrontShellTop({ startingPrice = '1.50', priceText = '', heading = '', intro = '', whatsapp = 'https://wa.me/51989466466', storeName = 'Friozo', storeLogo = '', reservations = false, isHome = false } = {}) {
   const name = escapeHtml(String(storeName || 'Friozo').trim() || 'Friozo');
-  const title = heading ? escapeHtml(heading) : 'Qué rico <span>caer en <br>la tentación.</span>';
-  const description = intro ? escapeHtml(intro) : `En <strong>${name}</strong> eliges el sabor y nosotros lo hacemos al momento. Pide tu favorito o crea una mezcla solo tuya.`;
+  const title = heading ? escapeHtml(heading) : isHome ? HOME_HERO_TITLE : 'Qué rico <span>caer en <br>la tentación.</span>';
+  const description = intro ? escapeHtml(intro) : isHome ? HOME_HERO_DESCRIPTION : `En <strong>${name}</strong> eliges el sabor y nosotros lo hacemos al momento. Pide tu favorito o crea una mezcla solo tuya.`;
   return `<nav class="navbar glass" aria-label="Principal"><div class="container nav-container">`
     + `<a href="/" class="logo" style="cursor:pointer;display:flex;align-items:center;gap:8px"><img src="${escapeHtml(safeLogo(storeLogo))}" alt="Logo" width="38" height="38" style="width:38px;height:38px;object-fit:contain;border-radius:50%"><span>${name}</span></a>`
     + `<div class="nav-links desktop-only">${navLink('#tienda', 'store', 'Tienda', true)}${navLink('#personalizar', 'sparkle', 'Crear el mío')}${navLink('#carrito', 'bag', 'Mi pedido')}${navLink('#ubicacion', 'pin', 'Ubicación')}${navLink('#rastrear', 'search', 'Rastrear')}<span class="nav-btn theme-toggle">${icon('moon')}<span>Noche</span></span></div>`
@@ -41,7 +41,7 @@ export function storefrontShellTop({ startingPrice = '1.50', priceText = '', hea
     + (isHome ? '<p class="storefront-origin">Helados artesanales en Andahuaylas</p>' : '')
     + `<h1 id="startup-title">${title}</h1>`
     + `<p class="hero-description">${description}</p>`
-    + `<div class="hero-cta"><a class="btn btn-primary hero-primary-cta" href="#catalog">Pedir ahora ${icon('arrow')}</a><a class="btn btn-secondary" href="#personalizar">${icon('sparkle')} Arma tu helado</a></div>`
+    + `<div class="hero-cta"><a class="btn btn-primary hero-primary-cta" href="#catalog">${isHome ? 'Ver la carta' : 'Pedir ahora'} ${icon('arrow')}</a><a class="btn btn-secondary" href="#personalizar">${icon('sparkle')} Arma tu helado</a></div>`
     + `<div class="hero-quick-links" aria-label="Acciones rápidas">${reservations ? '<a class="hero-text-link" href="/#reservas">Reservar para un evento</a>' : ''}<a class="hero-text-link whatsapp-link" href="${escapeHtml(whatsapp)}" rel="noopener noreferrer"><span>Preguntar por WhatsApp</span></a><a class="hero-text-link" href="#ubicacion">${icon('pin', 16)} Ver carritos cercanos</a></div></div>`
     + `<div class="hero-image-container"><div class="hero-circle-bg" aria-hidden="true"></div>`
     + `<div class="hero-graphic-premium"><img src="${HERO_IMAGE}" srcset="${HERO_SRCSET}" sizes="${HERO_SIZES}" alt="Cono Friozo con tres bolas de helado artesanal, frutas y chocolate" fetchpriority="high" decoding="async" width="600" height="600"></div>`
@@ -55,7 +55,7 @@ export function storefrontCollections(collections, reservations) {
     + (reservations ? `<a class="shop-event-link" href="/#reservas">Reservar para un evento ${icon('arrow', 17)}</a>` : '')
     + `</div><ul>${collections.map(({ id, label, text, path, image }) => `<li><a href="${escapeHtml(path)}" class="shop-collection shop-collection-${escapeHtml(id)}">`
       + `<div class="shop-collection-art"><img src="${escapeHtml(image)}" alt="" width="224" height="128" loading="lazy" decoding="async"></div>`
-      + `<div class="shop-collection-copy"><strong>${escapeHtml(label)}</strong><span>${escapeHtml(text)}</span></div></a></li>`).join('')}</ul></section>`;
+      + `<div class="shop-collection-copy"><strong>${escapeHtml(label)}</strong><span>${escapeHtml(text)}</span></div>${icon('arrow', 17)}</a></li>`).join('')}</ul></section>`;
 }
 
 export function storefrontShellBottom() {

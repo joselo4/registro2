@@ -3,6 +3,7 @@ import { checkoutStorage } from './checkout.js';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_KEY;
+export const supabaseProjectRef = /^https:\/\/([a-z0-9]{20})\.supabase\.co\/?$/i.exec(supabaseUrl?.trim() ?? '')?.[1];
 
 // Opciones optimizadas para persistencia y tiempo real en aplicaciones móviles (Capacitor/APK) y navegadores web
 const clientOptions = {

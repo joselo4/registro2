@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { requestLayout } from '../../utils/inventoryClient.js';
 import { normalizeStoreLayout,storeSections } from '../../utils/storeLayout.js';
-import { HERO_IMAGE } from '../../utils/storefrontHero.js';
+import { HERO_IMAGE, HOME_HERO_TITLE, HOME_HERO_DESCRIPTION } from '../../utils/storefrontHero.js';
 import { Pagination } from './BusinessForms.jsx';
 import { useAdminListing } from './useAdminListing.js';
 import './warehouse.css';
@@ -9,8 +9,8 @@ import './storeLayout.css';
 
 const labels=Object.fromEntries(storeSections.map(section=>[section.id,section.label]));
 const labelFields={
-  title:['Título de portada',72,'Qué rico caer en la tentación.'],
-  description:['Descripción de portada',180,'Elige el sabor y lo preparamos al momento.'],
+  title:['Título de portada',72,HOME_HERO_TITLE],
+  description:['Descripción de portada',180,HOME_HERO_DESCRIPTION],
   catalogTitle:['Título de la carta',70,'La carta de Friozo'],
   catalogDescription:['Descripción de la carta',160,'Elige tus favoritos y arma tu pedido en minutos.'],
 };

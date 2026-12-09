@@ -1,5 +1,5 @@
 import { apiUrl, currentSession } from './apiClient.js';
-import { supabase } from './supabaseClient.js';
+import { supabase, supabaseProjectRef } from './supabaseClient.js';
 
 export async function requestAdminResource(resource, params = {}, body) {
   if (!supabase) throw new Error('Configura Supabase para consultar o guardar la operación.');
@@ -14,6 +14,10 @@ export async function requestAdminResource(resource, params = {}, body) {
     signal: AbortSignal.timeout(15000),
   });
   const payload = await response.json().catch(() => null);
+  if (payload?.step === 'migration') {
+    const project = supabaseProjectRef ? `Supabase (${supabaseProjectRef})` : 'Supabase conectado a la tienda';
+    throw new Error(`${payload.error} Revisa las migraciones en el proyecto ${project}.`);
+  }
   if (!response.ok || !payload?.ok) throw new Error(payload?.error || 'El servicio no respondió.');
   return payload;
 }
