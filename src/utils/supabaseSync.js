@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient';
 import { fetchAllSyncRows } from './orderRepository.js';
 import { apiUrl, currentSession, fetchOperatorOrders } from './apiClient.js';
-import { PUBLIC_STORE_KEYS, readPublicCatalog, savePublicCatalog } from './publicCatalogCache.js';
+import { PUBLIC_STORE_KEYS, PUBLIC_PRODUCT_KEYS, publicCatalogData, readPublicCatalog, savePublicCatalog } from './publicCatalogCache.js';
 import { canOpenModule } from './adminModules.js';
 
 // ─── Caché en memoria para reducir egress de Supabase ───────────────────────
@@ -43,7 +43,7 @@ async function fetchEdgeCatalog(timeoutMs = 5000) {
     const response = await fetch(apiUrl('/api/catalog'), { signal: controller?.signal });
     if (!response.ok) return null;
     const payload = await response.json();
-    return payload?.ok && payload.data && typeof payload.data === 'object' ? payload.data : null;
+    return payload?.ok && payload.data && typeof payload.data === 'object' ? publicCatalogData(payload.data) : null;
   } catch {
     return null;
   } finally {
@@ -126,22 +126,16 @@ export const fetchSyncedData = async (isAdmin = false, activeSession = null) => 
       // Caso de uso público (Clientes): cargar únicamente la configuración general no sensible.
       // First from the edge-cached catalog, so crowds do not reach the database;
       // the direct query remains as a fallback.
-      const cached = await fetchEdgeCatalog();
-      if (cached) {
-        Object.assign(syncData, cached);
+      const edgeCatalog = await fetchEdgeCatalog();
+      if (edgeCatalog) {
+        Object.assign(syncData, edgeCatalog);
       } else {
-        const { data, error } = await supabase
-          .from('helados_sync')
-          .select('*')
-          .in('key', PUBLIC_STORE_KEYS);
-
-        if (error) throw error;
-
-        if (data && data.length > 0) {
-          data.forEach(row => {
-            syncData[row.key] = row.value;
-          });
+        let { data, error } = await supabase.from('friozo_public_catalog').select('key,value');
+        if (['42P01', 'PGRST205'].includes(error?.code)) {
+          ({ data, error } = await supabase.from('helados_sync').select('key,value').in('key', PUBLIC_STORE_KEYS));
         }
+        if (error) throw error;
+        Object.assign(syncData, publicCatalogData(Object.fromEntries((data || []).map(row => [row.key, row.value]))));
       }
       savePublicCatalog(syncData);
     }
@@ -334,6 +328,23 @@ export const subscribeToSync = (onUpdateCallback, isAdmin = false, tableNumber =
   let isUnsubscribed = false;
   let reconnectTimer = null;
   let retryCount = 0;
+  let refreshing = false;
+  const refreshProducts = async () => {
+    if (isUnsubscribed || refreshing || document.hidden) return;
+    refreshing = true;
+    try {
+      const catalog = await fetchSyncedData();
+      if (!isUnsubscribed && catalog && !catalog.__fromCache) {
+        for (const key of PUBLIC_PRODUCT_KEYS) {
+          if (Object.hasOwn(catalog, key)) onUpdateCallback(key, catalog[key]);
+        }
+      }
+    } finally {
+      refreshing = false;
+    }
+  };
+  const catalogTimer = !isAdmin ? window.setInterval(refreshProducts, 90000) : null;
+  if (catalogTimer !== null) document.addEventListener('visibilitychange', refreshProducts);
 
   const publicKeys = [
     'store_name', 
@@ -424,7 +435,7 @@ export const subscribeToSync = (onUpdateCallback, isAdmin = false, tableNumber =
                 const isMyTableCall = tableNumber && key === `order_call_Mesa_${tableNumber}`;
                 if (isPublicKey || isMyTableCall) {
                   invalidateSyncCache();
-                  onUpdateCallback(key, val);
+                  onUpdateCallback(key, PUBLIC_PRODUCT_KEYS.has(key) ? publicCatalogData({ [key]: val })[key] : val);
                 }
               }
             }
@@ -460,6 +471,10 @@ export const subscribeToSync = (onUpdateCallback, isAdmin = false, tableNumber =
   return {
     unsubscribe: () => {
       isUnsubscribed = true;
+      if (catalogTimer !== null) {
+        window.clearInterval(catalogTimer);
+        document.removeEventListener('visibilitychange', refreshProducts);
+      }
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
         reconnectTimer = null;

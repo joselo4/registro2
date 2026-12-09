@@ -8,8 +8,23 @@ export const PUBLIC_STORE_KEYS = [
   'delivery_campaign_text', 'sound_enabled', 'whatsapp_greeting',
   'whatsapp_footer', 'qr_custom_url', 'recommendations', 'cart_recommended_pack',
   'liter_config', 'ticket_custom_message', 'cart_locations',
-  'store_hero_image', 'meta_pixel_id', 'google_analytics_id'
+  'store_hero_image', 'meta_pixel_id', 'google_analytics_id',
+  'trends_interval', 'trends_display_time'
 ];
+export const PUBLIC_PRODUCT_KEYS = new Set(['flavors', 'toppings', 'bases', 'packs', 'popsicles', 'liter_config']);
+const PRIVATE_PRODUCT_FIELDS = new Set(['cost', 'stock', 'lowStockThreshold', 'unitCost', 'supplier', 'supplierId']);
+
+function publicProduct(value) {
+  if (Array.isArray(value)) return value.map(publicProduct);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !PRIVATE_PRODUCT_FIELDS.has(key))
+    .map(([key, field]) => [key, publicProduct(field)]));
+}
+
+export function publicCatalogData(data) {
+  return Object.fromEntries(PUBLIC_STORE_KEYS.filter(key => Object.hasOwn(data, key))
+    .map(key => [key, PUBLIC_PRODUCT_KEYS.has(key) ? publicProduct(data[key]) : data[key]]));
+}
 const CACHED_STORE_KEYS = [
   'store_name', 'store_logo', 'store_title', 'store_favicon', 'store_phone',
   'shop_open', 'catalog_order', 'flavors', 'toppings', 'bases', 'packs',
@@ -19,7 +34,7 @@ const CACHED_STORE_KEYS = [
 
 export function savePublicCatalog(data, storage = globalThis.localStorage, now = Date.now()) {
   if (!storage || !data || typeof data !== 'object') return false;
-  const publicData = Object.fromEntries(CACHED_STORE_KEYS.filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]]));
+  const publicData = publicCatalogData(Object.fromEntries(CACHED_STORE_KEYS.filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]])));
   if (!Array.isArray(publicData.flavors) || !Array.isArray(publicData.packs)) return false;
   try {
     storage.setItem(KEY, JSON.stringify({ savedAt: now, data: publicData }));
@@ -33,7 +48,7 @@ export function readPublicCatalog(storage = globalThis.localStorage, now = Date.
     if (!saved || !Number.isFinite(saved.savedAt) || saved.savedAt > now || now - saved.savedAt > MAX_AGE_MS) return null;
     const data = saved.data;
     if (!data || !Array.isArray(data.flavors) || !Array.isArray(data.packs)) return null;
-    return Object.fromEntries(CACHED_STORE_KEYS.filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]]));
+    return publicCatalogData(Object.fromEntries(CACHED_STORE_KEYS.filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]])));
   } catch { return null; }
 }
 
@@ -42,6 +57,6 @@ export function readEmbeddedCatalog(documentRef = globalThis.document) {
     const raw = documentRef?.getElementById('friozo-initial-catalog')?.textContent;
     if (!raw) return null;
     const data = JSON.parse(raw);
-    return Array.isArray(data?.flavors) && Array.isArray(data?.packs) ? data : null;
+    return Array.isArray(data?.flavors) && Array.isArray(data?.packs) ? publicCatalogData(data) : null;
   } catch { return null; }
 }

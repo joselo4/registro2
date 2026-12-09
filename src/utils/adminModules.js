@@ -66,6 +66,7 @@ export const ADMIN_MODULES = [
   { id: 'analytics', group: 'caja', family: 'caja', icon: 'funnel', label: 'Embudo', menuLabel: 'Caja y ventas', hint: 'Conversiones de la web', adminOnly: true },
 
   { id: 'inventory', group: 'ajustes', icon: 'icecream', label: 'Carta', hint: 'Sabores, envases, paletas y packs', roles: STAFF_ROLE_KEYS, defaults: ['vendedor'] },
+  { id: 'warehouse', group: 'ajustes', icon: 'box', label: 'Almacenes y Kardex', hint: 'Existencias, lotes, traslados y mermas', adminOnly: true },
   { id: 'locations', group: 'ajustes', icon: 'pin', label: 'Carritos y ubicación', hint: 'Dónde está cada carrito', roles: STAFF_ROLE_KEYS, defaults: ['vendedor', 'repartidor'] },
   { id: 'users', group: 'ajustes', icon: 'users', label: 'Personal', hint: 'Cuentas y permisos', adminOnly: true },
   { id: 'settings', group: 'ajustes', icon: 'gear', label: 'Todos los ajustes', hint: 'Tienda, pagos y avisos', roles: STAFF_ROLE_KEYS, defaults: [] },

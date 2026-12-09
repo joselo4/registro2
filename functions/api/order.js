@@ -222,10 +222,10 @@ export async function onRequestGet({ request, env }, makeClient = createAdminCli
       const client = await makeClient(env);
       const user = await staffSession(request, client);
       if (!user) return fail(403, 'auth', 'Inicia sesión con una cuenta de operador.');
-      const rows = await fetchAllSyncRows(client);
-      const legacy = rows.find(row => row.key === 'orders')?.value;
-      const staffPermissions = rows.find(row => row.key === 'staff_permissions')?.value || {};
-      const rawStaff = rows.find(row => row.key === 'staff_users')?.value;
+      const { data: staffRows, error: staffError } = await client.from('helados_sync').select('key,value').in('key', ['staff_permissions', 'staff_users']);
+      if (staffError) return fail(503, 'read', 'No se pudieron verificar los permisos del personal.');
+      const staffPermissions = staffRows.find(row => row.key === 'staff_permissions')?.value || {};
+      const rawStaff = staffRows.find(row => row.key === 'staff_users')?.value;
       const staffUsers = Array.isArray(rawStaff)
         ? rawStaff.map(entry => {
             const copy = { ...(entry || {}), phone: entry?.phone || '' };
@@ -233,12 +233,18 @@ export async function onRequestGet({ request, env }, makeClient = createAdminCli
             return copy;
           })
         : undefined;
-      let orders = mergeOrders(legacy, rows.filter(row => row.key.startsWith('order_') && !row.key.startsWith('order_call_')).map(row => row.value));
-      if (!hasFullOrderScope(user, staffPermissions)) {
-        orders = staffCanOpen(user, 'driver_panel', staffPermissions)
-          ? orders.filter(order => driverOwnsOrder(user, order))
-          : [];
+      const fullScope = hasFullOrderScope(user, staffPermissions);
+      if (!fullScope && !staffCanOpen(user, 'driver_panel', staffPermissions)) {
+        return json({ ok: true, orders: [], staffUsers, staffPermissions });
       }
+      const [rows, oldOrders] = await Promise.all([
+        fetchAllSyncRows(client, 'order\\_%'),
+        client.from('helados_sync').select('value').eq('key', 'orders').maybeSingle(),
+      ]);
+      if (oldOrders.error) return fail(503, 'read', 'No se pudo consultar el historial de pedidos.');
+      let orders = mergeOrders(oldOrders.data?.value, rows
+        .filter(row => row.key.startsWith('order_') && !row.key.startsWith('order_call_')).map(row => row.value));
+      if (!fullScope) orders = orders.filter(order => driverOwnsOrder(user, order));
       return json({ ok: true, orders, staffUsers, staffPermissions });
     }
     const id = cleanOrderId(url.searchParams.get('id'));

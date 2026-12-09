@@ -51,12 +51,13 @@ export async function saveOrderChange(client, previous, proposed) {
   return data.value;
 }
 
-export async function fetchAllSyncRows(client) {
+export async function fetchAllSyncRows(client, keyPattern = null) {
   const rows = [];
   const pageSize = 500;
   let after = null;
   while (true) {
     let query = client.from('helados_sync').select('*').order('key').limit(pageSize);
+    if (keyPattern) query = query.like('key', keyPattern);
     if (after !== null) query = query.gt('key', after);
     const { data, error } = await query;
     if (error) throw error;

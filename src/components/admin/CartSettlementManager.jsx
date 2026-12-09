@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { printThermalTicket } from '../../utils/escposTicket';
+import { csvDocument } from '../../utils/operations';
 
 export default function CartSettlementManager({
   settlements = [],
@@ -412,29 +413,22 @@ export default function CartSettlementManager({
       return;
     }
 
-    let csvContent = '\uFEFF'; // UTF-8 BOM
-    csvContent += 'ID Liquidación,Fecha,Hora,Carrito,Ruta,Vendedor,Unidades Vendidas,Total a Rendir,Efectivo Rendido,Yape Rendido,Diferencia,Notas\n';
-
-    settlements.forEach(sq => {
-      const d = new Date(sq.date);
-      const dateStr = d.toLocaleDateString('es-PE');
-      const timeStr = d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
-      const row = [
-        sq.id,
-        `"${dateStr}"`,
-        `"${timeStr}"`,
-        `"${(sq.cartLabel || '').replace(/"/g, '""')}"`,
-        `"${(sq.routeName || '').replace(/"/g, '""')}"`,
-        `"${(sq.vendorName || '').replace(/"/g, '""')}"`,
-        sq.totalUnits || 0,
-        (sq.totalAmount || 0).toFixed(2),
-        (sq.paymentDetails?.cash || 0).toFixed(2),
-        (sq.paymentDetails?.yape || 0).toFixed(2),
-        (sq.paymentDetails?.diff || 0).toFixed(2),
-        `"${(sq.notes || '').replace(/"/g, '""')}"`
-      ];
-      csvContent += row.join(',') + '\n';
-    });
+    const csvContent = csvDocument([
+      ['ID Liquidación', 'Fecha', 'Hora', 'Carrito', 'Ruta', 'Vendedor', 'Unidades Vendidas', 'Total a Rendir', 'Efectivo Rendido', 'Yape Rendido', 'Diferencia', 'Notas'],
+      ...settlements.map(sq => {
+        const date = new Date(sq.date);
+        const valid = Number.isFinite(date.getTime());
+        return [
+          sq.id,
+          valid ? date.toLocaleDateString('es-PE', { timeZone: 'America/Lima' }) : '',
+          valid ? date.toLocaleTimeString('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit' }) : '',
+          sq.cartLabel, sq.routeName, sq.vendorName, sq.totalUnits || 0,
+          Number(sq.totalAmount || 0).toFixed(2), Number(sq.paymentDetails?.cash || 0).toFixed(2),
+          Number(sq.paymentDetails?.yape || 0).toFixed(2), Math.round(Number(sq.paymentDetails?.diff || 0) * 100) / 100,
+          sq.notes
+        ];
+      })
+    ]);
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -444,6 +438,7 @@ export default function CartSettlementManager({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   // Filtrado de Historial

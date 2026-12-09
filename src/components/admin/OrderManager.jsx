@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import './orders.css';
+import { csvDocument } from '../../utils/operations';
 import { botChats, botMediaInfo, newSendId } from '../../utils/botChats';
 
 function OrderItemsSummary({ order }) {
@@ -442,25 +443,21 @@ export default function OrderManager({
       return;
     }
     
-    let csvContent = "\uFEFF"; // BOM para UTF-8 en Excel
-    csvContent += "ID Pedido,Fecha,Cliente,WhatsApp,Dirección,Forma Pago,Monto Pedido,Delivery,Monto Total,Estado\n";
-    
-    orders.forEach(o => {
-      const dateStr = new Date(o.date).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-      const row = [
+    const csvContent = csvDocument([
+      ['ID Pedido', 'Fecha', 'Cliente', 'WhatsApp', 'Dirección', 'Forma Pago', 'Monto Pedido', 'Delivery', 'Monto Total', 'Estado'],
+      ...orders.map(o => [
         o.id,
-        `"${dateStr}"`,
-        `"${o.customer.name.replace(/"/g, '""')}"`,
-        `"${o.customer.phone}"`,
-        `"${o.customer.address.replace(/"/g, '""')}"`,
-        o.customer.paymentMethod,
+        Number.isFinite(Date.parse(o.date)) ? new Date(o.date).toLocaleString('es-PE', { timeZone: 'America/Lima', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '',
+        o.customer?.name,
+        o.customer?.phone,
+        o.customer?.address,
+        o.customer?.paymentMethod,
         Number(o.total || 0).toFixed(2),
         Number(o.deliveryFee || 0).toFixed(2),
         Number(o.grandTotal || 0).toFixed(2),
         o.status
-      ].join(",");
-      csvContent += row + "\n";
-    });
+      ])
+    ]);
     
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -470,6 +467,7 @@ export default function OrderManager({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     addLog(`Base de datos de pedidos exportada a archivo CSV por ${currentUser?.name}.`);
   };
 

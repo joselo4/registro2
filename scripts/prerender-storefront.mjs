@@ -4,7 +4,9 @@ import { pathToFileURL } from 'node:url';
 import { loadEnv } from 'vite';
 import { INITIAL_FLAVORS, INITIAL_PACKS, INITIAL_POPSICLES } from '../src/utils/mockData.js';
 import { productPath } from '../src/utils/catalogRoutes.js';
+import { publicCatalogData } from '../src/utils/publicCatalogCache.js';
 import { storefrontShellBottom, storefrontShellTop } from './storefront-shell.mjs';
+import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES } from '../src/utils/storefrontHero.js';
 
 const ORIGIN = 'https://www.pideanda.com';
 const CATEGORIES = [
@@ -19,22 +21,42 @@ const available = item => item && item.active !== false && item.id != null && it
 const money = value => Number(value).toFixed(2);
 
 async function publicCatalog(env, fetchImpl) {
+  if (env.STATIC_CATALOG_URL) {
+    const endpoint = new URL(env.STATIC_CATALOG_URL);
+    if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password) {
+      throw new Error('STATIC_CATALOG_URL debe ser una URL pública HTTPS.');
+    }
+    const response = await fetchImpl(endpoint, { signal: AbortSignal.timeout(10000), redirect: 'error' });
+    if (!response.ok) throw new Error(`No se pudo leer el catálogo público (${response.status}).`);
+    const payload = await response.json();
+    if (!payload?.ok) throw new Error('El servidor no confirmó la lectura del catálogo.');
+    return validatedCatalog(payload.data);
+  }
   const url = env.VITE_SUPABASE_URL;
   const key = env.VITE_SUPABASE_ANON_KEY || env.VITE_SUPABASE_KEY;
   if (!url || !key) {
     if (env.STATIC_CATALOG_ALLOW_SAMPLE === '1') return { flavors: INITIAL_FLAVORS, packs: INITIAL_PACKS, popsicles: INITIAL_POPSICLES, delivery_fee: 4, free_delivery_threshold: 10, store_phone: '51989466466' };
     throw new Error('Faltan las credenciales públicas de Supabase; se cancela la compilación para evitar publicar un catálogo de ejemplo.');
   }
-  const endpoint = new URL('/rest/v1/helados_sync', url);
+  const endpoint = new URL('/rest/v1/friozo_public_catalog', url);
   endpoint.searchParams.set('select', 'key,value');
   endpoint.searchParams.set('key', 'in.(flavors,packs,popsicles,bases,toppings,liter_config,delivery_fee,free_delivery_threshold,store_phone,store_name,store_logo,shop_open)');
-  const response = await fetchImpl(endpoint, { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10000) });
+  const options = { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10000) };
+  let response = await fetchImpl(endpoint, options);
+  if (response.status === 404) {
+    endpoint.pathname = '/rest/v1/helados_sync';
+    response = await fetchImpl(endpoint, options);
+  }
   if (!response.ok) throw new Error(`No se pudo leer el catálogo público (${response.status}).`);
   const rows = await response.json();
   if (!Array.isArray(rows)) throw new Error('Respuesta inválida del catálogo público.');
-  const data = Object.fromEntries(rows.map(row => [row.key, row.value]));
-  if (!Array.isArray(data.flavors) || !Array.isArray(data.packs)) throw new Error('Falta el catálogo público; se cancela la compilación para evitar publicar precios antiguos.');
-  return { ...data, popsicles: Array.isArray(data.popsicles) ? data.popsicles : INITIAL_POPSICLES };
+  return validatedCatalog(Object.fromEntries(rows.map(row => [row.key, row.value])));
+}
+
+function validatedCatalog(data) {
+  if (!Array.isArray(data?.flavors) || !Array.isArray(data?.packs)) throw new Error('Falta el catálogo público; se cancela la compilación para evitar publicar precios antiguos.');
+  const projected = publicCatalogData(data);
+  return { ...projected, popsicles: Array.isArray(projected.popsicles) ? projected.popsicles : [] };
 }
 
 function productCard(item, kind) {
@@ -44,9 +66,9 @@ function productCard(item, kind) {
 }
 
 export function staticContent({ heading, intro, sections, deliveryText, phone, productName = '', status = true, isHome = false, startingPrice, priceText, storeName, storeLogo }) {
-  const cleanPhone = String(phone || '').replace(/D/g, '');
+  const cleanPhone = String(phone || '').replace(/\D/g, '');
   const message = productName ? `Hola Friozo, quiero pedir ${productName}. Confírmenme precio y disponibilidad.` : 'Hola Friozo, quiero hacer un pedido de helados.';
-  const whatsapp = /^51d{9}$/.test(cleanPhone) ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}` : `https://wa.me/51989466466?text=${encodeURIComponent(message)}`;
+  const whatsapp = /^51\d{9}$/.test(cleanPhone) ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}` : `https://wa.me/51989466466?text=${encodeURIComponent(message)}`;
   // The top mirrors the live storefront; the crawlable catalogue follows below.
   const top = storefrontShellTop({ startingPrice, priceText, whatsapp, storeName, storeLogo, ...(isHome ? {} : { heading, intro }) });
   const catalog = `<div class="static-catalog">${isHome ? `<h2 class="static-catalog-title">${escapeHtml(heading)}</h2><p>${escapeHtml(intro)}</p>` : ''}<p class="static-delivery">${escapeHtml(deliveryText)}</p><div class="static-actions"><a class="static-primary" href="/#catalog">Explorar la carta</a><a href="${escapeHtml(whatsapp)}" rel="noopener noreferrer">Pedir por WhatsApp</a></div>${sections.map((section, index) => `<section class="static-section"${index === 0 ? ' id="catalog"' : ''}><h2><a href="${escapeHtml(section.path)}">${escapeHtml(section.label)}</a></h2><p>${escapeHtml(section.intro)}</p><div class="static-grid">${section.items.map(item => productCard(item, section.kind)).join('')}</div></section>`).join('')}<footer class="static-footer"><p>Los precios y la disponibilidad se confirman al completar el pedido.</p>${status ? '<p id="startup-status" role="status">La compra interactiva se está activando. Puedes ver la carta y pedir por WhatsApp.</p><button id="startup-retry" type="button" hidden>Volver a cargar la tienda</button>' : ''}</footer></div>`;
@@ -55,6 +77,7 @@ export function staticContent({ heading, intro, sections, deliveryText, phone, p
 
 function pageHtml(base, page) {
   let html = base.replace(/<div id="root">[\s\S]*?<\/div>\s*<script src="\/startup\.js"><\/script>/, `<div id="root">${page.content}</div>\n    <script id="friozo-initial-catalog" type="application/json">${safeJson(page.bootstrap)}</script>\n    <script src="/startup.js"></script>`);
+  html = html.replace(`<link rel="preload" as="image" href="${HERO_IMAGE}"`, `<link rel="preload" as="image" imagesrcset="${HERO_SRCSET}" imagesizes="${HERO_SIZES}"`);
   if (!html.includes(page.content)) throw new Error('No se encontró la raíz de la tienda para prerenderizar.');
   const replaceTag = (pattern, value) => { html = html.replace(pattern, value); };
   replaceTag(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(page.title)}</title>`);
@@ -70,7 +93,7 @@ function pageHtml(base, page) {
 
 export async function prerenderStorefront(directory = 'dist', options = {}) {
   const root = resolve(directory);
-  const env = options.env || loadEnv('production', process.cwd(), 'VITE_');
+  const env = options.env || loadEnv('production', process.cwd(), ['VITE_', 'STATIC_CATALOG_URL']);
   const catalog = await publicCatalog(env, options.fetchImpl || fetch);
   const sections = CATEGORIES.map(category => ({ ...category, items: catalog[category.key].filter(available) }));
   const fee = Number(catalog.delivery_fee);

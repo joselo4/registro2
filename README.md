@@ -1,5 +1,7 @@
 # Don Helado
 
+La [entrega técnica de PIDEANDA–FRIOZO](ENTREGA-TECNICA.md) documenta la instalación, las migraciones y la recuperación. [PROGRESO.md](PROGRESO.md) registra la evidencia de pruebas y el estado de los 30 requisitos.
+
 Tienda y panel de operaciones con React, Vite, Supabase y Cloudflare Pages Functions.
 
 ## Desarrollo

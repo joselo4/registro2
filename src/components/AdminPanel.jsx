@@ -9,6 +9,7 @@ import { apiUrl } from '../utils/apiClient';
 const moduleLoaders = {
   settings: () => import('./admin/SettingsManager'),
   inventory: () => import('./admin/InventoryManager'),
+  warehouse: () => import('./admin/WarehouseManager'),
   finance: () => import('./admin/FinanceManager'),
   cash: () => import('./admin/CashRegisterManager'),
   orders: () => import('./admin/OrderManager'),
@@ -40,6 +41,7 @@ const TAB_MODULES = { finance: ['cash', 'finance'], surveys: ['orders'] };
 
 const SettingsManager = lazyModule('settings');
 const InventoryManager = lazyModule('inventory');
+const WarehouseManager = lazyModule('warehouse');
 const FinanceManager = lazyModule('finance');
 const CashRegisterManager = lazyModule('cash');
 const OrderManager = lazyModule('orders');
@@ -1203,6 +1205,7 @@ export default function AdminPanel({
           </div>
         )}
 
+        {activeTab === 'warehouse' && isTabAllowed('warehouse') && <WarehouseManager />}
         {activeTab === 'users' && isTabAllowed('users') && (
           <UserManager
             currentUser={currentUser}

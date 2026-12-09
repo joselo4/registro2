@@ -19,6 +19,7 @@ import { onRequestPost as handleBotPanelPost } from './functions/api/bot-panel.j
 import { onRequestPost as handleBotAdminPost } from './functions/api/bot-admin.js'
 import { onRequestGet as handleAppReleaseGet, onRequestPost as handleAppReleasePost } from './functions/api/app-release.js'
 import { onRequestGet as handleAuditLogGet, onRequestPost as handleAuditLogPost } from './functions/api/audit-log.js'
+import { onRequestGet as handleInventoryGet, onRequestPost as handleInventoryPost } from './functions/api/inventory.js'
 
 const apiRoutes = {
   '/api/admin-auth-user': { POST: handleAdminAuthUser },
@@ -39,6 +40,7 @@ const apiRoutes = {
   '/api/bot-admin': { POST: handleBotAdminPost },
   '/api/app-release': { GET: handleAppReleaseGet, POST: handleAppReleasePost },
   '/api/audit-log': { GET: handleAuditLogGet, POST: handleAuditLogPost },
+  '/api/inventory': { GET: handleInventoryGet, POST: handleInventoryPost },
 }
 
 function localPagesApiPlugin(env) {
@@ -183,7 +185,7 @@ export default defineConfig(({ mode }) => {
               if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
                 return 'react';
               }
-              return 'vendor';
+              // Let Rollup keep dependencies of lazy screens off the storefront.
             }
           }
         }

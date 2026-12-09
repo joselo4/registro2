@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useCallback, Component } from 'react';
 import { sanitizeText } from '../../utils/security';
 import { isRecognizedSale, orderPaymentMethod } from '../../utils/orderLifecycle';
+import { csvDocument } from '../../utils/operations';
 
 
 /**
@@ -495,22 +496,14 @@ function CustomerCRMContent({
       return;
     }
 
-    let csv = '\uFEFF'; // BOM para soporte de tildes y caracteres en Excel
-    csv += 'Nombre,Teléfono,Segmento,Pedidos,LTV Total (S/.),Ticket Promedio (S/.),Última Compra,Dirección,Favorito,Cumpleaños,Etiquetas,Notas\n';
-
-    customers.forEach(c => {
-      const cleanName = `"${(c.name || '').replace(/"/g, '""')}"`;
-      const phone = `"${c.phone || ''}"`;
-      const seg = `"${c.segmentLabel || ''}"`;
-      const addr = `"${(c.address || '').replace(/"/g, '""')}"`;
-      const fav = `"${(c.favoriteItem || '').replace(/"/g, '""')}"`;
-      const date = `"${safeFormatDate(c.lastOrderDate)}"`;
-      const bday = `"${c.birthday || ''}"`;
-      const tagsStr = `"${(c.tags || []).join('; ').replace(/"/g, '""')}"`;
-      const noteStr = `"${(c.note || '').replace(/"/g, '""')}"`;
-
-      csv += `${cleanName},${phone},${seg},${c.totalOrders},${c.totalSpent.toFixed(2)},${c.avgTicket.toFixed(2)},${date},${addr},${fav},${bday},${tagsStr},${noteStr}\n`;
-    });
+    const csv = csvDocument([
+      ['Nombre', 'Teléfono', 'Segmento', 'Pedidos', 'LTV Total (S/.)', 'Ticket Promedio (S/.)', 'Última Compra', 'Dirección', 'Favorito', 'Cumpleaños', 'Etiquetas', 'Notas'],
+      ...customers.map(c => [
+        c.name, c.phone, c.segmentLabel, c.totalOrders, c.totalSpent.toFixed(2),
+        c.avgTicket.toFixed(2), safeFormatDate(c.lastOrderDate), c.address,
+        c.favoriteItem, c.birthday, (c.tags || []).join('; '), c.note
+      ])
+    ]);
 
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -518,7 +511,7 @@ function CustomerCRMContent({
     link.href = url;
     link.download = `directorio_clientes_${storeName.toLowerCase()}_${new Date().toISOString().split('T')[0]}.csv`;
     link.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     showAlert?.('Descarga Lista', 'Se descargó el archivo CSV compatible con Excel.', 'success');
   };
 

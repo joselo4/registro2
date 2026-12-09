@@ -1,3 +1,5 @@
+import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES } from '../src/utils/storefrontHero.js';
+
 // Static first paint that uses the same markup and CSS classes as the React
 // storefront (navbar, hero and tab bar). The app CSS loads in <head>, so the
 // page already looks final before JavaScript starts, and React replaces it
@@ -41,7 +43,7 @@ export function storefrontShellTop({ startingPrice = '1.50', priceText = '', hea
     + `<div class="hero-cta"><a class="btn btn-primary hero-primary-cta" href="#catalog">Pedir ahora ${icon('arrow')}</a><a class="btn btn-secondary" href="#personalizar">${icon('sparkle')} Arma tu helado</a></div>`
     + `<div class="hero-quick-links" aria-label="Acciones rápidas"><a class="hero-text-link whatsapp-link" href="${escapeHtml(whatsapp)}" rel="noopener noreferrer"><span>Preguntar por WhatsApp</span></a><a class="hero-text-link" href="#ubicacion">${icon('pin', 16)} Ver carritos cercanos</a></div></div>`
     + `<div class="hero-image-container"><div class="hero-circle-bg" aria-hidden="true"></div>`
-    + `<div class="hero-graphic-premium"><img src="/hero-friozo-v2.webp" alt="Cono Friozo con tres bolas de helado artesanal, frutas y chocolate" fetchpriority="high" decoding="async" width="600" height="600"></div>`
+    + `<div class="hero-graphic-premium"><img src="${HERO_IMAGE}" srcset="${HERO_SRCSET}" sizes="${HERO_SIZES}" alt="Cono Friozo con tres bolas de helado artesanal, frutas y chocolate" fetchpriority="high" decoding="async" width="600" height="600"></div>`
     + `<div class="hero-price-seal">${priceText ? `<strong>${escapeHtml(priceText)}</strong>` : `<span>Desde</span><strong>S/ ${escapeHtml(startingPrice)}</strong>`}</div></div>`
     + `</section>`;
 }

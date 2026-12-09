@@ -1,6 +1,7 @@
 import { readFile, access } from 'node:fs/promises';
 import { resolve, relative, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { HERO_SRCSET } from '../src/utils/storefrontHero.js';
 
 export async function verifyBuild(directory) {
   const root = resolve(directory);
@@ -8,7 +9,8 @@ export async function verifyBuild(directory) {
   if (/src=["']\/src\//.test(html)) throw new Error('El HTML aún apunta a código fuente: publica el resultado compilado.');
   const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(match => match[1]);
   if (!scripts.some(path => /^\/assets\/.+\.js$/.test(path))) throw new Error('Falta la aplicación compilada en index.html.');
-  const resources = [...scripts, ...[...html.matchAll(/<link[^>]+href="(\/[^"?#]+\.css)"/g)].map(match => match[1]), '/hero-friozo-v2.webp'];
+  const heroResources = HERO_SRCSET.split(', ').map(entry => entry.split(' ')[0]);
+  const resources = [...scripts, ...[...html.matchAll(/<link[^>]+href="(\/[^"?#]+\.css)"/g)].map(match => match[1]), ...heroResources];
   for (const resource of resources.filter(path => path.startsWith('/'))) {
     const target = resolve(root, resource.slice(1));
     const location = relative(root, target);

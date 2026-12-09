@@ -12,18 +12,14 @@ import { updateSyncedData } from '../utils/supabaseSync';
 import { sanitizeHTML } from '../utils/security';
 import { categoryForPath, productPath } from '../utils/catalogRoutes';
 import { quickScoopItem } from '../utils/dessert';
+import { normalizeSearchValue, selectCatalogItems } from '../utils/catalogSearch';
+import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES } from '../utils/storefrontHero';
 
 // Price text typed in the panel follows the house format "S/ 1.00".
 const houseMoney = value => String(value ?? '').replace(/S\/\.\s?/g, 'S/ ');
 import './ProductQuickView.css';
 
 const isAvailableProduct = item => item && item.active !== false && Number.isFinite(Number(item.price)) && Number(item.price) >= 0;
-const normalizeSearchValue = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es-PE');
-const matchesCatalogSearch = (item, term) => !term || normalizeSearchValue([
-  item?.name,
-  item?.description,
-  ...(Array.isArray(item?.items) ? item.items.map(part => typeof part === 'string' ? part : part?.name) : [item?.items])
-].join(' ')).includes(term);
 
 
 export default function CustomerShop({ 
@@ -80,6 +76,8 @@ export default function CustomerShop({
     return categoryForPath(typeof window === 'undefined' ? '/' : window.location.pathname);
   });
   const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogBudget, setCatalogBudget] = useState('');
+  const [catalogSort, setCatalogSort] = useState('featured');
   const [quickView, setQuickView] = useState(null);
   const [quickQty, setQuickQty] = useState(1);
   const quickDialogRef = useRef(null);
@@ -139,11 +137,15 @@ export default function CustomerShop({
     }
   }, [catalogReady, tableNumber, activeFlavors, activePopsicles, activePacks, openQuickView]);
   const visibleCategories = useMemo(() => [...new Set((tableNumber ? tableCategories : catalogOrder).filter(category => ['popsicles', 'classic', 'liter', 'packs'].includes(category)))], [tableNumber, tableCategories, catalogOrder]);
-  const searchTerm = normalizeSearchValue(catalogSearch.trim());
-  const catalogFlavors = useMemo(() => activeFlavors.filter(item => matchesCatalogSearch(item, searchTerm)), [activeFlavors, searchTerm]);
-  const catalogPacks = useMemo(() => activePacks.filter(item => matchesCatalogSearch(item, searchTerm)), [activePacks, searchTerm]);
-  const catalogPopsicles = useMemo(() => activePopsicles.filter(item => matchesCatalogSearch(item, searchTerm)), [activePopsicles, searchTerm]);
-  const literMatches = !searchTerm || normalizeSearchValue('helado familiar de 1 litro pote para compartir').includes(searchTerm);
+  const catalogOptions = useMemo(() => ({ query: catalogSearch, budget: catalogBudget, sort: catalogSort }), [catalogSearch, catalogBudget, catalogSort]);
+  const catalogFlavors = useMemo(() => selectCatalogItems(activeFlavors, {
+    ...catalogOptions, price: item => quickScoopItem(item, bases).price,
+  }), [activeFlavors, catalogOptions, bases]);
+  const catalogPacks = useMemo(() => selectCatalogItems(activePacks, catalogOptions), [activePacks, catalogOptions]);
+  const catalogPopsicles = useMemo(() => selectCatalogItems(activePopsicles, catalogOptions), [activePopsicles, catalogOptions]);
+  const literMatches = selectCatalogItems([{
+    name: 'Helado familiar de 1 litro', description: 'Pote para compartir', price: literConfig?.price ?? 15,
+  }], catalogOptions).length > 0;
   const categoryCounts = { classic: catalogFlavors.length, packs: catalogPacks.length, popsicles: catalogPopsicles.length, liter: literConfig?.active !== false && literMatches ? 1 : 0 };
   const visibleCount = visibleCategories.reduce((count, category) => count + (filter === 'all' || filter === category ? categoryCounts[category] : 0), 0);
   const deliveryPrice = Math.max(0, Number(deliveryFee) || 0);
@@ -844,7 +846,7 @@ export default function CustomerShop({
     );
   }, [tableNumber, catalogOrder, filter, literConfig, literMatches, catalogFlavors, catalogPacks, catalogPopsicles, setView, handleAddClassicToCart, handleAddPackToCart, handleAddPopsicleToCart, openQuickView, shopConfig, bases, renderAddControl, onStartCustomWithFlavor]);
 
-  const resolvedHeroImage = storeHeroImage || '/hero-friozo-v2.webp';
+  const resolvedHeroImage = storeHeroImage || HERO_IMAGE;
   // The four guarantees: right under the hero on wide screens, after the favourites on phones.
   const renderValueStrip = (variant) => (
     <ul className={`value-strip ${variant}`} aria-label={`Por qué ${storeName || 'Friozo'}`}>
@@ -1033,6 +1035,8 @@ export default function CustomerShop({
           <div className="hero-graphic-premium">
             <img 
               src={resolvedHeroImage}
+              srcSet={resolvedHeroImage === HERO_IMAGE ? HERO_SRCSET : undefined}
+              sizes={resolvedHeroImage === HERO_IMAGE ? HERO_SIZES : undefined}
               alt="Cono Friozo con tres bolas de helado artesanal, frutas y chocolate"
               width="600"
               height="600"
@@ -1210,13 +1214,35 @@ export default function CustomerShop({
         </div>
 
         <div className="catalog-search-row">
-          <label htmlFor="catalog-search">Busca tu sabor</label>
+          <label htmlFor="catalog-search">Busca en la carta</label>
           <div className="catalog-search-field">
             <span aria-hidden="true"><Icon name="search" size={18} /></span>
             <input id="catalog-search" type="search" value={catalogSearch} onChange={event => setCatalogSearch(event.target.value)} placeholder="Prueba con chocolate, fresa o un pack…" autoComplete="off" />
             {catalogSearch && <button type="button" aria-label="Limpiar búsqueda" onClick={() => setCatalogSearch('')}>×</button>}
           </div>
           <span role="status">{visibleCount} {visibleCount === 1 ? 'opción' : 'opciones'}</span>
+        </div>
+
+        <div className="catalog-options">
+          <label htmlFor="catalog-budget">
+            Precio máximo
+            <select id="catalog-budget" value={catalogBudget} onChange={event => setCatalogBudget(event.target.value)}>
+              <option value="">Cualquier precio</option>
+              <option value="3">Hasta S/ 3</option>
+              <option value="8">Hasta S/ 8</option>
+              <option value="15">Hasta S/ 15</option>
+              <option value="25">Hasta S/ 25</option>
+            </select>
+          </label>
+          <label htmlFor="catalog-sort">
+            Orden por categoría
+            <select id="catalog-sort" value={catalogSort} onChange={event => setCatalogSort(event.target.value)}>
+              <option value="featured">Orden de la carta</option>
+              <option value="price-asc">Menor precio</option>
+              <option value="price-desc">Mayor precio</option>
+              <option value="name">Nombre de la A a la Z</option>
+            </select>
+          </label>
         </div>
 
         {(activeFlavors.length > 0 || activePacks.length > 0 || !tableNumber) && (
@@ -1311,7 +1337,7 @@ export default function CustomerShop({
         )}
 
         {/* Grid de Productos */}
-        {visibleCount > 0 ? renderedCatalog : <div className="catalog-empty" role="status"><h3>{catalogSearch ? 'No encontramos ese antojo' : 'No hay productos disponibles en esta categoría'}</h3><p>{catalogSearch ? 'Prueba otro sabor o explora todas las categorías.' : 'Explora otras categorías para encontrar tu próximo favorito.'}</p><button className="btn btn-secondary" onClick={() => { setFilter('all'); setCatalogSearch(''); }}>Ver toda la carta</button></div>}
+        {visibleCount > 0 ? renderedCatalog : <div className="catalog-empty"><h3>{catalogSearch || catalogBudget ? 'No hay productos que coincidan' : 'No hay productos disponibles en esta categoría'}</h3><p>{catalogSearch || catalogBudget ? 'Cambia la búsqueda o el precio máximo.' : 'Explora otras categorías para encontrar tu próximo favorito.'}</p><button className="btn btn-secondary" onClick={() => { setFilter('all'); setCatalogSearch(''); setCatalogBudget(''); }}>Ver toda la carta</button></div>}
       </section>
 
       <section className="order-paths" aria-label="Formas de elegir tu helado">

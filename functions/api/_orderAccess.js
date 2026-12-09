@@ -11,12 +11,9 @@ export function orderStaffRole(user) {
 
 export async function readStaffPermissions(client) {
   if (!client) return {};
-  try {
-    const { data } = await client.from('helados_sync').select('value').eq('key', 'staff_permissions').maybeSingle();
-    return data?.value && typeof data.value === 'object' && !Array.isArray(data.value) ? data.value : {};
-  } catch {
-    return {};
-  }
+  const { data, error } = await client.from('helados_sync').select('value').eq('key', 'staff_permissions').maybeSingle();
+  if (error) throw new Error('No se pudieron verificar los permisos del personal.', { cause: error });
+  return data?.value && typeof data.value === 'object' && !Array.isArray(data.value) ? data.value : {};
 }
 
 export function staffCanOpen(user, moduleId, staffPermissions = {}) {

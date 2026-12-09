@@ -10,7 +10,12 @@ const fixture = overrides => ({ id: 'PED-TEST0001', submissionKey: '95f62394-a72
 
 // Resolves PostgREST JSON paths such as value->customer->>phone.
 const field = (row, key) => key.split(/->>?/).reduce((value, part) => value?.[part], row);
-const likePattern = pattern => new RegExp(`^${pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.')}$`);
+const likePattern = pattern => new RegExp(`^${pattern.replace(/\\.|[%_]|[.*+?^${}()|[\]]/g, token => {
+  if (token === '%') return '.*';
+  if (token === '_') return '.';
+  if (token === '\\_') return '_';
+  return `\\${token}`;
+})}$`);
 
 // Models PostgREST conditional updates and unique inserts, including races.
 function database(initial = [], options = {}) {
@@ -33,19 +38,29 @@ function database(initial = [], options = {}) {
       return { data: structuredClone(p_order) };
     },
     from() {
-      let mode = 'read', record, conditions = [], limit = Infinity, countOnly = false;
+      let mode = 'read', record, conditions = [], limit = Infinity, countOnly = false, checkingPermissions = false;
       const query = {
         select(_columns, config) { countOnly = Boolean(config?.head); return query; },
         like(key, pattern) { conditions.push(row => likePattern(pattern).test(String(field(row, key) ?? ''))); return query; },
+        in(key, values) {
+          checkingPermissions = key === 'key' && values.includes('staff_permissions');
+          conditions.push(row => values.includes(field(row, key)));
+          return query;
+        },
         gte(key, value) { conditions.push(row => field(row, key) != null && String(field(row, key)) >= value); return query; },
         order() { return query; },
         limit(n) { limit = n; return query; },
-        eq(key, value) { conditions.push(row => key === 'value' ? JSON.stringify(row.value) === value : field(row, key) === value); return query; },
+        eq(key, value) {
+          if (key === 'key' && value === 'staff_permissions') checkingPermissions = true;
+          conditions.push(row => key === 'value' ? JSON.stringify(row.value) === value : field(row, key) === value);
+          return query;
+        },
         is(key, value) { return query.eq(key, value); },
         gt(key, value) { conditions.push(row => row[key] > value); return query; },
         insert(value) { mode = 'insert'; record = value; return query; },
         update(value) { mode = 'update'; record = value; return query; },
         async execute(single) {
+          if (checkingPermissions && options.permissionsUnavailable) return { error: { code: 'read_failed' } };
           if (mode !== 'read' && options.failWrite) return { error: { message: 'network write failed' } };
           if (mode !== 'read' && options.beforeWrite) options.beforeWrite(rows);
           if (mode === 'insert') {
@@ -67,6 +82,17 @@ function database(initial = [], options = {}) {
 }
 const post = (client, order, extra = {}) => onRequestPost({ request: new Request('https://shop.test/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer mock-token' }, body: JSON.stringify({ id: order.id, order, ...extra }) }), env: {} }, async () => client);
 const get = (client, query) => onRequestGet({ request: new Request(`https://shop.test/api/order?${query}`, { headers: { Authorization: 'Bearer mock-token' } }), env: {} }, async () => client);
+
+test('the order API does not return or change orders when staff permissions cannot be verified', async () => {
+  const user = { id: 'cashier', email: 'staff@example.test', app_metadata: { role: 'Cajero' } };
+  const order = fixture();
+  const key = `order_${order.id}`;
+  const client = database([{ key, value: order }], { user, permissionsUnavailable: true });
+  assert.equal((await get(client, 'scope=operations')).status, 503);
+  const update = await post(client, { ...order, status: 'Preparando' }, { action: 'update', previous: order });
+  assert.ok(update.status >= 500);
+  assert.equal(client.rows.get(key).value.status, 'Por Corroborar');
+});
 
 test('new orders reject inconsistent totals, missing delivery details and closed stores', async () => {
   for (const changes of [{ grandTotal: 1 }, { total: 1 }, { deliveryFee: -1 }, { discount: 20 }, { customer: { ...fixture().customer, address: '' } }]) {

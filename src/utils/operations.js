@@ -35,11 +35,17 @@ export function catalogHealth(groups) {
   return {rows, measured, lowStock, missingCost, lowMargin};
 }
 export function csvCell(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) return `"${value}"`;
   let text = String(value ?? '');
-  if (/^[\s]*[=+@-]/.test(text)) text = `'${text}`;
+  if (/^[\s\u200B-\u200F\u202A-\u202E\u2060-\u206F]*[=+@\-＝＋＠－]|^[\t\r\n]/u.test(text)) text = `'${text}`;
   return `"${text.replace(/"/g,'""')}"`;
 }
+
+export function csvDocument(rows, separator = ',') {
+  return '\uFEFF' + rows.map(row => row.map(csvCell).join(separator)).join('\r\n');
+}
+
 export function ordersCSV(orders) {
   const rows = [['Pedido','Fecha de creación (Lima)','Estado','Cliente','Método de pago','Total (PEN)'], ...orders.map(o => [o.id, Number.isFinite(Date.parse(o.date)) ? new Date(o.date).toLocaleString('es-PE',{timeZone:'America/Lima'}) : '', o.status, o.customer?.name || '', o.customer?.paymentMethod || '', Number(o.grandTotal)||0])];
-  return '\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n');
+  return csvDocument(rows, ';');
 }

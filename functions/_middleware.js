@@ -47,7 +47,8 @@ export async function onRequest(context) {
       '/api/bot-panel',
       '/api/bot-admin',
       '/api/app-release',
-      '/api/audit-log'
+      '/api/audit-log',
+      '/api/inventory'
     ];
 
     if (!validApiRoutes.includes(path)) {
@@ -87,6 +88,7 @@ export async function onRequest(context) {
           status: 204,
           headers: {
             'Access-Control-Allow-Origin': origin,
+            'Vary': 'Origin',
             'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, PUT, DELETE',
             'Access-Control-Allow-Headers': 'Content-Type, Authorization',
             'Access-Control-Max-Age': '86400',
@@ -102,6 +104,7 @@ export async function onRequest(context) {
         return new Response(null, { 
           status: 204,
           headers: {
+            'Vary': 'Origin',
             'X-XSS-Protection': '0',
             'X-Content-Type-Options': 'nosniff',
             'X-Frame-Options': 'DENY',
@@ -133,6 +136,7 @@ export async function onRequest(context) {
     if (isAllowedOrigin) {
       newResponse.headers.set('Access-Control-Allow-Origin', origin);
     }
+    newResponse.headers.append('Vary', 'Origin');
 
     return newResponse;
   }

@@ -11,12 +11,12 @@ test('public pages contain escaped live products, canonical URLs and a real site
   try {
     await writeFile(join(folder, 'index.html'), await readFile(new URL('../index.html', import.meta.url), 'utf8'));
     const data = [
-      { key: 'flavors', value: [{ id: 'chocolate', name: 'Chocolate <script>alert(1)</script>', description: '</script><img src=x onerror=alert(1)>', price: 2, active: true }] },
+      { key: 'flavors', value: [{ id: 'chocolate', name: 'Chocolate <script>alert(1)</script>', description: '</script><img src=x onerror=alert(1)>', price: 2, cost: 1, active: true }] },
       { key: 'packs', value: [{ id: 'oferta', name: 'Pack & oferta', price: 10, active: true }] },
       { key: 'popsicles', value: [{ id: 'fresa', name: 'Fresa', price: 3, active: true }] },
       { key: 'delivery_fee', value: 4 },
       { key: 'free_delivery_threshold', value: 10 },
-      { key: 'store_phone', value: '51989466466' },
+      { key: 'store_phone', value: '+51 999 123 456' },
     ];
     const paths = await prerenderStorefront(folder, {
       env: { VITE_SUPABASE_URL: 'https://example.supabase.co', VITE_SUPABASE_ANON_KEY: 'public-key' },
@@ -33,6 +33,9 @@ test('public pages contain escaped live products, canonical URLs and a real site
     const embedded = root.match(/<script id="friozo-initial-catalog" type="application\/json">([^<]+)<\/script>/)?.[1];
     assert.ok(embedded);
     assert.equal(JSON.parse(embedded).flavors[0].price, 2);
+    assert.equal(Object.hasOwn(JSON.parse(embedded).flavors[0], 'cost'), false);
+    assert.match(root, /https:\/\/wa\.me\/51999123456\?text=/);
+    assert.match(root, /imagesrcset="\/hero-friozo-256\.webp 256w/);
     assert.equal(readEmbeddedCatalog({ getElementById: () => ({ textContent: embedded }) }).flavors[0].name, 'Chocolate <script>alert(1)</script>');
     assert.match(product, /rel="canonical" href="https:\/\/www\.pideanda\.com\/producto\/classic-chocolate\/"/);
     assert.match(product, /"@type":"Product"/);
