@@ -100,11 +100,11 @@ function pageTable(view, rows, warehouses, today) {
   };
 }
 
-export default function WarehouseManager() {
+export default function WarehouseManager({ initialView } = {}) {
   const [setup, setSetup] = useState(emptySetup);
   const [loadState, setLoadState] = useState('Cargando almacenes y artículos…');
   const [revision, setRevision] = useState(0);
-  const [selection, setSelection] = useState({ warehouse: '', view: 'balances', page: 0 });
+  const [selection, setSelection] = useState({ warehouse: '', view: initialView === 'ledger' ? 'ledger' : 'balances', page: 0 });
   const [result, setResult] = useState(null);
   const [issue, setIssue] = useState('');
   const [message, setMessage] = useState('');

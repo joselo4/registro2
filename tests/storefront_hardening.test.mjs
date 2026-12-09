@@ -29,6 +29,8 @@ test('customer screens map to shareable URLs and back', () => {
   assert.equal(viewFromHash('#carrito'), 'cart');
   assert.equal(viewFromHash('#TIENDA'), 'shop');
   assert.equal(viewFromHash('#catalog'), null);
+  assert.equal(viewFromHash('#admin'), 'admin');
+  assert.equal(urlForView('admin', location), '/helados/?mesa=4#admin');
   assert.equal(isKnownView('tracker'), true);
   assert.equal(isKnownView('constructor'), false);
   assert.equal(isKnownView('__proto__'), false);

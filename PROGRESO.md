@@ -60,7 +60,8 @@ La línea base se registró antes de calificar los requisitos de entrega.
 | Navegador | Chrome de escritorio a 1440 px y Chrome móvil emulado a 393 y 320 px. Pasaron búsqueda, precio, orden, compra rápida, detalle, restauración de foco y ancho de página. |
 | Almacenes en navegador | Se registró una entrada a través de la interfaz a 393 px, pasando por el handler HTTP y PostgreSQL local. El Kardex devolvió el movimiento y descargó un CSV, un XLSX y un PDF válidos. Fixtures aisladas de pruebas. |
 | Operaciones nuevas en navegador | Chrome emulado a 393 px. Pasaron compra y elaboración, cuentas por pagar con conciliación e historial, agenda, créditos y editor visual con publicación y recuperación. Las escrituras utilizaron los handlers HTTP de la aplicación sobre PostgreSQL local. La tienda compilada aplicó el orden recuperado y ocultó la sección deshabilitada. |
-| Lighthouse móvil en la portada local compilada | Rendimiento 99, accesibilidad automatizada 100, buenas prácticas 100 y SEO 100. LCP 2,06 s, TBT 60,5 ms y CLS 0. |
+| Lighthouse móvil en la portada local compilada | Tras el rediseño de portada, rendimiento 98, accesibilidad automatizada 100, buenas prácticas 100 y SEO 100. LCP 2,00 s, TBT 91,5 ms y CLS 0,003. |
+| Navegación de tienda y centro de gestión | Chrome de escritorio a 1.440 px y móvil a 393 y 320 px. Pasaron categorías, foco, filtro, carrito y acceso `/#admin`. En una sesión local de prueba se verificaron seis accesos a subsecciones reales y que el rol de Cocina conserva su entrada habitual. |
 | Compilación con catálogo comercial | `npm run build` y `npm run build:sites` aprobadas. Se generaron 15 páginas públicas y se verificaron recursos. |
 | Lint | 0 errores y 3 advertencias heredadas, en `public/sw.js` y `AdminPanel.jsx`. |
 | Android | Sincronización de Capacitor y `assembleDebug --offline --no-daemon` correctos. ADB respondió con cero dispositivos conectados. |
@@ -69,6 +70,8 @@ La línea base se registró antes de calificar los requisitos de entrega.
 
 ## Registro de cambios
 
+- La portada incorpora navegación visual por categoría con los recursos de FRIOZO. Los accesos usan el catálogo disponible y abren el filtro correspondiente. El prerender incluye las mismas categorías y el enlace de eventos cuando está habilitado.
+- El Centro de gestión abre al ingresar como administrador. Sus accesos llevan a los módulos y a las secciones internas de Kardex, Compras, Recetas, Producción, Cuentas por pagar, Tarifas, Turnos y Equipos. El acceso directo `/#admin` admite recarga y exige autenticación.
 - Ventas con inventario incorpora tarifas minoristas y mayoristas por cantidad, salidas valorizadas del Kardex, costo por venta, ventas a crédito, cobros vinculados al turno y arqueo. Los pedidos web existentes conservan su circuito operativo.
 - Fidelización y referidos incorpora socios por celular, puntos por pedidos entregados y cobrados, canjes vinculados al titular, vencimiento, comisiones y reversos. La liquidación registra pagos efectuados por el equipo.
 - Rutas de reparto guarda el orden de paradas, lo muestra al repartidor autorizado y concilia el cierre con los estados de los pedidos. Los carritos físicos pueden vincularse al mapa existente.

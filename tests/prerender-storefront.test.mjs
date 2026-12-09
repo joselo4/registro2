@@ -17,6 +17,7 @@ test('public pages contain escaped live products, canonical URLs and a real site
       { key: 'delivery_fee', value: 4 },
       { key: 'free_delivery_threshold', value: 10 },
       { key: 'store_phone', value: '+51 999 123 456' },
+      { key: 'catalog_order', value: ['packs','classic','popsicles','liter'] },
     ];
     const paths = await prerenderStorefront(folder, {
       env: { VITE_SUPABASE_URL: 'https://example.supabase.co', VITE_SUPABASE_ANON_KEY: 'public-key' },
@@ -27,6 +28,8 @@ test('public pages contain escaped live products, canonical URLs and a real site
     const product = await readFile(join(folder, 'producto/classic-chocolate/index.html'), 'utf8');
     const sitemap = await readFile(join(folder, 'sitemap.xml'), 'utf8');
     assert.match(root, /id="catalog"/);
+    assert.match(root, /Compra por categoría.*shop-collection-packs.*shop-collection-classic.*shop-collection-popsicles.*shop-collection-liter/s);
+    assert.doesNotMatch(product, /id="shop-collections-title"/);
     assert.match(root, /Delivery S\/\. 4\.00 · Gratis desde S\/\. 10\.00/);
     assert.match(root, /Chocolate &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
     assert.doesNotMatch(root, /<script>alert\(1\)<\/script>/);

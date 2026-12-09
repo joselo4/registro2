@@ -47,6 +47,7 @@ export const MODULE_GROUPS = [
 //   adminOnly: only the administrator, never assignable to other roles.
 //   All non-adminOnly modules can be freely enabled or disabled per collaborator by the admin.
 export const ADMIN_MODULES = [
+  { id: 'management', group: 'operacion', icon: 'store', label: 'Centro de gestión', hint: 'Acceso a las áreas de FRIOZO', adminOnly: true },
   // Operación: Tomar pedido adelante, seguido del flujo natural Validar → Preparación → Reparto y Resumen.
   { id: 'ordertaker', group: 'operacion', family: 'operacion', icon: 'receipt', label: 'Tomar pedido', hint: 'Llamadas, delivery, recojo o mostrador', roles: STAFF_ROLE_KEYS, defaults: ['operador', 'cajero', 'vendedor', 'mozo'] },
   { id: 'orders', group: 'operacion', family: 'operacion', icon: 'box', label: 'Validar', hint: 'Validar, preparar y despachar pedidos', roles: STAFF_ROLE_KEYS, defaults: ['operador', 'cajero', 'vendedor'] },

@@ -16,6 +16,7 @@ test('cada rol entra por defecto solo a su parte de la operación', () => {
   assert.deepEqual(op('Repartidor'), ['driver_panel']);
   assert.deepEqual(op('Operador'), ['ordertaker', 'orders', 'kds', 'operations']);
   assert.equal(defaultModulesForRole('Administrador').length, ADMIN_MODULES.length);
+  assert.equal(defaultModulesForRole('Administrador')[0], 'management');
 });
 
 test('el administrador puede delimitar módulos de un operador o asignar funciones extra a un repartidor', () => {
@@ -24,6 +25,7 @@ test('el administrador puede delimitar módulos de un operador o asignar funcion
   assert.equal(canOpenModule(cajero, 'operations', {}), false);
   assert.equal(canOpenModule(cajero, 'operations', { 'caja@x.com': ['operations'] }), true);
   assert.equal(canOpenModule(cajero, 'orders', { 'caja@x.com': ['operations'] }), false);
+  assert.equal(canOpenModule(cajero, 'management', { 'caja@x.com': ['management'] }), false);
 
   const repartidor = { email: 'rep@x.com', role: 'Repartidor' };
   assert.equal(canOpenModule(repartidor, 'orders', {}), false);

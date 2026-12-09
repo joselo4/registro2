@@ -8,6 +8,7 @@ import './sorbet.css'
 import App from './App.jsx'
 import './storefront-refresh.css'
 import './storefront-classic.css'
+import './storefront-collections.css'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import { reloadForNewDeploy } from './utils/staleDeploy'
 

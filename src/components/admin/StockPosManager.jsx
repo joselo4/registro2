@@ -219,8 +219,8 @@ function Sales({ revision,today,notifyError }) {
   </>;
 }
 
-export default function StockPosManager() {
-  const [view,setView] = useState('shifts');
+export default function StockPosManager({ initialView } = {}) {
+  const [view,setView] = useState(() => Object.hasOwn(viewLabels, initialView) ? initialView : 'shifts');
   const [revision,setRevision] = useState(0);
   const [notice,setNotice] = useState(null);
   const setup = useAdminListing(requestPos,{ view:'setup' },revision);

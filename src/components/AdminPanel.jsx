@@ -80,6 +80,7 @@ import { sanitizeHTML } from '../utils/security';
 import { triggerDeviceVibration } from '../utils/appAudioNotifications';
 import { orderAttention, formatWait } from '../utils/orderAttention';
 import PushAlertsToggle from './admin/PushAlertsToggle';
+import ManagementHome from './admin/ManagementHome';
 import Icon from './Icon';
 import UpdateBanner from './admin/UpdateBanner';
 import { botChats } from '../utils/botChats';
@@ -238,17 +239,21 @@ export default function AdminPanel({
   };
 
   // --- Estados de UI ---
-  const [activeTab, setActiveTab] = useState('ordertaker');
+  const [activeTab, setActiveTab] = useState(null);
+  const [moduleSection, setModuleSection] = useState('');
   const [waWaiting, setWaWaiting] = useState(0);
   const [waChat, setWaChat] = useState('');
   // A transition keeps the current module on screen while the next one finishes loading,
   // instead of blanking the panel with a loading message.
   const [isSwitchingTab, startTabTransition] = useTransition();
-  const [requestedTab, setRequestedTab] = useState('ordertaker');
-  const switchTab = useCallback((tab) => {
+  const [requestedTab, setRequestedTab] = useState(null);
+  const switchTab = useCallback((tab, section = '') => {
     (TAB_MODULES[tab] || [tab]).forEach(preloadModule);
     setRequestedTab(tab);
-    startTabTransition(() => setActiveTab(tab));
+    startTabTransition(() => {
+      setActiveTab(tab);
+      setModuleSection(section);
+    });
   }, []);
   // The menu answers the tap right away, even while the module is still rendering.
   const navTab = isSwitchingTab ? requestedTab : activeTab;
@@ -592,14 +597,13 @@ export default function AdminPanel({
     return () => { alive = false; clearInterval(timer); };
   }, [currentUser, isTabAllowed]);
 
-  // Each person lands on the first module of their job, in menu order
-  // (cashier → Corroborar, cook → Preparación, driver → Reparto).
+  // Staff start at the first allowed module. Administrators start at their module directory.
   useEffect(() => {
-    if (currentUser && !isTabAllowed(activeTab)) {
+    if (isLoggedIn && currentUser && !isTabAllowed(activeTab)) {
       const fallbackTab = MODULE_IDS.find((tabId) => isTabAllowed(tabId));
-      if (fallbackTab) setActiveTab(fallbackTab);
+      if (fallbackTab) switchTab(fallbackTab);
     }
-  }, [currentUser, activeTab, isTabAllowed]);
+  }, [currentUser, activeTab, isLoggedIn, isTabAllowed, switchTab]);
 
   // --- Manejo del Inicio de Sesión ---
   const handleLogin = async (e) => {
@@ -1058,6 +1062,14 @@ export default function AdminPanel({
 
       {/* Contenido de pestaña activa */}
       <div className={`admin-content${isSwitchingTab ? ' is-switching' : ''}`} aria-busy={isSwitchingTab}>
+        {navTab && navTab !== 'management' && isTabAllowed('management') && <button type="button" className="btn btn-secondary management-back" onClick={() => switchTab('management')}>
+          <Icon name="store" size={17} /> Centro de gestión
+        </button>}
+        {activeTab === 'management' && isTabAllowed('management') && <ManagementHome
+          canOpen={isTabAllowed}
+          onNavigate={(tab, subsection) => { if (tab === 'ordertaker') setOrderTakerContext(null); switchTab(tab, subsection); }}
+          toValidate={toValidateCount} preparing={moduleBadges.kds.count} delivering={orders.filter(order => order?.status === 'En camino').length}
+        />}
         {familyTabs.length > 1 && (
           <nav className="admin-subtabs" aria-label="Partes de esta sección">
             {familyTabs.map(tab => (
@@ -1219,11 +1231,11 @@ export default function AdminPanel({
           </div>
         )}
 
-        {activeTab === 'warehouse' && isTabAllowed('warehouse') && <WarehouseManager />}
-        {activeTab === 'supply' && isTabAllowed('supply') && <SupplyManager />}
-        {activeTab === 'agenda' && isTabAllowed('agenda') && <AgendaManager />}
+        {activeTab === 'warehouse' && isTabAllowed('warehouse') && <WarehouseManager key={moduleSection} initialView={moduleSection} />}
+        {activeTab === 'supply' && isTabAllowed('supply') && <SupplyManager key={moduleSection} initialView={moduleSection} />}
+        {activeTab === 'agenda' && isTabAllowed('agenda') && <AgendaManager key={moduleSection} initialView={moduleSection} />}
         {activeTab === 'credit' && isTabAllowed('credit') && <CreditManager />}
-        {activeTab === 'stock_pos' && isTabAllowed('stock_pos') && <StockPosManager />}
+        {activeTab === 'stock_pos' && isTabAllowed('stock_pos') && <StockPosManager key={moduleSection} initialView={moduleSection} />}
         {activeTab === 'growth' && isTabAllowed('growth') && <GrowthManager />}
         {activeTab === 'routes' && isTabAllowed('routes') && <DistributionManager orders={orders} />}
         {activeTab === 'store_layout' && isTabAllowed('store_layout') && <StoreLayoutManager {...{storeName,flavors,packs}} />}

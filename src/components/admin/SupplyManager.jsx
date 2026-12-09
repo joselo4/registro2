@@ -196,8 +196,8 @@ function SupplyList({ view, data, revision, onSave }) {
   </>;
 }
 
-export default function SupplyManager() {
-  const [view, setView] = useState('purchases');
+export default function SupplyManager({ initialView } = {}) {
+  const [view, setView] = useState(() => tabs.some(([id]) => id === initialView) ? initialView : 'purchases');
   const [revision, setRevision] = useState(0);
   const [alert, setAlert] = useState(null);
   const setup = useSupply({ view: 'setup' }, revision);

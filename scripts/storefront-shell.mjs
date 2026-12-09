@@ -27,7 +27,7 @@ const tabLink = (href, iconName, label, active = false) =>
 // Only same-site paths or https images, matching what the app would render.
 const safeLogo = value => typeof value === 'string' && (/^\/(?!\/)[\w./-]+$/.test(value) || /^https:\/\/[\w.-]+\/[\w./%-]+$/.test(value)) ? value : '/favicon.svg';
 
-export function storefrontShellTop({ startingPrice = '1.50', priceText = '', heading = '', intro = '', whatsapp = 'https://wa.me/51989466466', storeName = 'Friozo', storeLogo = '', reservations = false } = {}) {
+export function storefrontShellTop({ startingPrice = '1.50', priceText = '', heading = '', intro = '', whatsapp = 'https://wa.me/51989466466', storeName = 'Friozo', storeLogo = '', reservations = false, isHome = false } = {}) {
   const name = escapeHtml(String(storeName || 'Friozo').trim() || 'Friozo');
   const title = heading ? escapeHtml(heading) : 'Qué rico <span>caer en <br>la tentación.</span>';
   const description = intro ? escapeHtml(intro) : `En <strong>${name}</strong> eliges el sabor y nosotros lo hacemos al momento. Pide tu favorito o crea una mezcla solo tuya.`;
@@ -36,8 +36,9 @@ export function storefrontShellTop({ startingPrice = '1.50', priceText = '', hea
     + `<div class="nav-links desktop-only">${navLink('#tienda', 'store', 'Tienda', true)}${navLink('#personalizar', 'sparkle', 'Crear el mío')}${navLink('#carrito', 'bag', 'Mi pedido')}${navLink('#ubicacion', 'pin', 'Ubicación')}${navLink('#rastrear', 'search', 'Rastrear')}<span class="nav-btn theme-toggle">${icon('moon')}<span>Noche</span></span></div>`
     + `<div class="mobile-header-actions" style="align-items:center;gap:8px"><span class="nav-btn-icon theme-toggle" aria-hidden="true">${icon('moon', 20)}</span></div>`
     + `</div></nav>`
-    + `<main class="container" style="padding-bottom:80px;flex:1"><div class="customer-shop"><section class="hero">`
+    + `<main class="container" style="padding-bottom:80px;flex:1"><div class="customer-shop"><section class="hero${isHome ? ' storefront-cover' : ''}">`
     + `<div class="hero-text">`
+    + (isHome ? '<p class="storefront-origin">Helados artesanales en Andahuaylas</p>' : '')
     + `<h1 id="startup-title">${title}</h1>`
     + `<p class="hero-description">${description}</p>`
     + `<div class="hero-cta"><a class="btn btn-primary hero-primary-cta" href="#catalog">Pedir ahora ${icon('arrow')}</a><a class="btn btn-secondary" href="#personalizar">${icon('sparkle')} Arma tu helado</a></div>`
@@ -46,6 +47,15 @@ export function storefrontShellTop({ startingPrice = '1.50', priceText = '', hea
     + `<div class="hero-graphic-premium"><img src="${HERO_IMAGE}" srcset="${HERO_SRCSET}" sizes="${HERO_SIZES}" alt="Cono Friozo con tres bolas de helado artesanal, frutas y chocolate" fetchpriority="high" decoding="async" width="600" height="600"></div>`
     + `<div class="hero-price-seal">${priceText ? `<strong>${escapeHtml(priceText)}</strong>` : `<span>Desde</span><strong>S/ ${escapeHtml(startingPrice)}</strong>`}</div></div>`
     + `</section>`;
+}
+
+export function storefrontCollections(collections, reservations) {
+  if (!collections.length) return '';
+  return `<section class="shop-collections" aria-labelledby="shop-collections-title"><div class="shop-collections-heading"><h2 id="shop-collections-title">Compra por categoría</h2>`
+    + (reservations ? `<a class="shop-event-link" href="/#reservas">Reservar para un evento ${icon('arrow', 17)}</a>` : '')
+    + `</div><ul>${collections.map(({ id, label, text, path, image }) => `<li><a href="${escapeHtml(path)}" class="shop-collection shop-collection-${escapeHtml(id)}">`
+      + `<div class="shop-collection-art"><img src="${escapeHtml(image)}" alt="" width="224" height="128" loading="lazy" decoding="async"></div>`
+      + `<div class="shop-collection-copy"><strong>${escapeHtml(label)}</strong><span>${escapeHtml(text)}</span></div></a></li>`).join('')}</ul></section>`;
 }
 
 export function storefrontShellBottom() {

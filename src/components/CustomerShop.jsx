@@ -15,6 +15,7 @@ import { quickScoopItem } from '../utils/dessert';
 import { normalizeSearchValue, selectCatalogItems } from '../utils/catalogSearch';
 import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES } from '../utils/storefrontHero';
 import { normalizeStoreLayout } from '../utils/storeLayout';
+import { storeCollections } from '../utils/storeCollections';
 
 // Price text typed in the panel follows the house format "S/ 1.00".
 const houseMoney = value => String(value ?? '').replace(/S\/\.\s?/g, 'S/ ');
@@ -158,6 +159,22 @@ export default function CustomerShop({
       ? `Delivery S/ ${deliveryPrice.toFixed(2)} · Gratis desde S/ ${Number(freeDeliveryThreshold).toFixed(2)}`
       : `Delivery S/ ${deliveryPrice.toFixed(2)}`;
   const catalogRef = useRef(null);
+  const hasCollections = !tableNumber && (typeof window === 'undefined' || window.location.pathname === '/');
+  const collections = hasCollections ? storeCollections(visibleCategories, {
+    classic: activeFlavors.length > 0,
+    popsicles: activePopsicles.length > 0,
+    liter: literConfig?.active !== false,
+    packs: activePacks.length > 0,
+  }) : [];
+  const openCollection = (event, category) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setCatalogSearch('');
+    setCatalogBudget('');
+    setFilter(category);
+    catalogRef.current?.focus({ preventScroll: true });
+    catalogRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  };
   const catalogViewedRef = useRef(false);
   const catalogItems = useMemo(() => !trackEvent ? [] : visibleCategories
     .filter(category => filter === 'all' || filter === category)
@@ -927,7 +944,7 @@ export default function CustomerShop({
               <span>Ver estado en vivo →</span>
             </button>
           )}
-          <section className="hero">
+          <section className={`hero${hasCollections ? ' storefront-cover' : ''}`}>
         <div className="hero-text">
           {tableOrdersEnabled && tableNumber && occupiedTables.includes(String(tableNumber)) && checkoutStorage.getItem('helados_active_order_table') === String(tableNumber) && (
             <div 
@@ -988,6 +1005,7 @@ export default function CustomerShop({
               </button>
             </div>
           )}
+          {hasCollections && <p className="storefront-origin">Helados artesanales en Andahuaylas</p>}
           <h1>{layout.title || <>Qué rico <span>caer en <br />la tentación.</span></>}</h1>
           <p className="hero-description">
             {layout.description || <>En <strong>{storeName || 'Friozo'}</strong> eliges el sabor y nosotros lo hacemos al momento. Pide tu favorito o crea una mezcla solo tuya.</>}
@@ -1008,7 +1026,7 @@ export default function CustomerShop({
             </button>
           </div>
           <div className="hero-quick-links" aria-label="Acciones rápidas">
-            {layout.reservations && <button type="button" className="hero-text-link" onClick={() => setView('reservations')}>Reservar para un evento</button>}
+            {layout.reservations && !collections.length && <button type="button" className="hero-text-link" onClick={() => setView('reservations')}>Reservar para un evento</button>}
             {storePhone && (
             <button 
               type="button"
@@ -1053,6 +1071,23 @@ export default function CustomerShop({
           </div>
         </div>
       </section>
+
+      {collections.length > 0 && <section className="shop-collections" aria-labelledby="shop-collections-title">
+        <div className="shop-collections-heading">
+          <h2 id="shop-collections-title">Compra por categoría</h2>
+          {layout.reservations && <button type="button" className="shop-event-link" onClick={() => setView('reservations')}>
+            Reservar para un evento <Icon name="arrow" size={17} />
+          </button>}
+        </div>
+        <ul>
+          {collections.map(({ id, label, text, path, image }) => <li key={id}>
+            <a href={path} className={`shop-collection shop-collection-${id}`} onClick={event => openCollection(event, id)}>
+              <div className="shop-collection-art"><img src={image} alt="" width="224" height="128" loading="lazy" decoding="async" /></div>
+              <div className="shop-collection-copy"><strong>{label}</strong><span>{text}</span></div>
+            </a>
+          </li>)}
+        </ul>
+      </section>}
 
       {renderValueStrip('value-strip--wide')}
 
@@ -1208,10 +1243,10 @@ export default function CustomerShop({
       {webPromotion.enabled && webPromotion.position === 'above-catalog' && (
         <PromotionBanner promotion={webPromotion} tableNumber={tableNumber} onAction={handlePromotionAction} />
       )}
-      <section id="catalog" ref={catalogRef} className="catalog-section">
+      <section id="catalog" ref={catalogRef} className="catalog-section" tabIndex={-1} aria-labelledby="catalog-title">
         <div className="catalog-heading">
           <div>
-            <h2 className="section-title">{layout.catalogTitle || `La carta de ${storeName || 'Friozo'}`}</h2>
+            <h2 id="catalog-title" className="section-title">{layout.catalogTitle || `La carta de ${storeName || 'Friozo'}`}</h2>
             <p className="section-subtitle">{layout.catalogDescription || 'Elige tus favoritos y arma tu pedido en minutos.'}</p>
           </div>
         </div>

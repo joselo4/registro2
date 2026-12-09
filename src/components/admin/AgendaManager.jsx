@@ -160,8 +160,8 @@ function Calendar({ data,onSave,revision }) {
   </>;
 }
 
-export default function AgendaManager() {
-  const [view,setView] = useState('bookings');
+export default function AgendaManager({ initialView } = {}) {
+  const [view,setView] = useState(initialView === 'assets' ? 'assets' : 'bookings');
   const [revision,setRevision] = useState(0);
   const [notice,setNotice] = useState(null);
   const setup = useAdminListing(requestAgenda,{ view:'setup' },revision);

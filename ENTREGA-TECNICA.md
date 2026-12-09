@@ -74,7 +74,7 @@ Se aprobaron 246 pruebas de código y SQL, 46 pruebas de vistas y ambos builds w
 
 La organización de Artika por familias, la compra por categorías y packs de la tienda de D’Onofrio y la consulta de zonas de Ice Cream Factory orientaron la jerarquía del catálogo de FRIOZO. La carta conserva la marca, productos e imágenes propios. [Artika](https://heladosartika.com.pe/) · [Tienda D’Onofrio](https://tiendadonofrio.com.pe/) · [Ice Cream Factory](https://icecreamfactory.com.pe/)
 
-Shopify y MiTienda.pe sirvieron de referencia para organizar búsqueda y filtros junto a la compra rápida y mantener la gestión del catálogo separada del checkout. La entrega usa la configuración y el servicio de pedidos existentes. Los flujos avanzados de variantes de inventario, mayorista y facturación se detallan en la matriz de progreso. [Shopify](https://help.shopify.com/en/manual/products/variants/searching-filtering) · [MiTienda.pe](https://ayuda.mitienda.pe/)
+Shopify y MiTienda.pe sirvieron de referencia para organizar búsqueda y filtros junto a la compra rápida. Siberia Gelato y Dolce Capriccio orientaron la navegación editorial por familias, el precio visible y el acceso a presentaciones. La portada usa los recursos de FRIOZO y abre directamente el filtro de la categoría escogida. [Shopify](https://help.shopify.com/en/manual/products/variants/searching-filtering) · [MiTienda.pe](https://ayuda.mitienda.pe/) · [Siberia Gelato](https://siberiagelato.com/tienda/) · [Dolce Capriccio](https://dolcecapriccio.pe/categoria-producto/helados-artesanales/)
 
 ## Reversión y recuperación
 

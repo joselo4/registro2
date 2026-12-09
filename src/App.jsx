@@ -253,7 +253,8 @@ export default function App() {
 
   // --- NUEVO: Estado de Ordenamiento del Catálogo de la Carta (Sincronizado) ---
   const [catalogOrder, setCatalogOrder] = useState(() => {
-    return safeStorage.getJSON('helados_catalog_order', ['popsicles', 'classic', 'liter', 'packs']);
+    const initialOrder = Array.isArray(initialPublicCatalog?.catalog_order) ? initialPublicCatalog.catalog_order : ['popsicles', 'classic', 'liter', 'packs'];
+    return safeStorage.getJSON('helados_catalog_order', initialOrder);
   });
 
   // --- Estados de Marca de la Heladería (Sincronizado con LocalStorage) ---

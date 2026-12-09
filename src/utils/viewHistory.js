@@ -8,7 +8,7 @@ const VIEW_HASHES = {
   tracker: '#rastrear',
   locations: '#ubicacion',
   reservations: '#reservas',
-  admin: '',
+  admin: '#admin',
 };
 
 const HASH_ALIASES = { '#tienda': 'shop' };
