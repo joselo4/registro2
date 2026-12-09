@@ -18,6 +18,10 @@ import { onRequestPost as botAdminPost } from '../functions/api/bot-admin.js';
 import { onRequestGet as appReleaseGet, onRequestPost as appReleasePost } from '../functions/api/app-release.js';
 import { onRequestGet as auditLogGet, onRequestPost as auditLogPost } from '../functions/api/audit-log.js';
 import { onRequestGet as inventoryGet, onRequestPost as inventoryPost } from '../functions/api/inventory.js';
+import { onRequestGet as supplyGet, onRequestPost as supplyPost } from '../functions/api/supply.js';
+import { onRequestGet as agendaGet, onRequestPost as agendaPost } from '../functions/api/agenda.js';
+import { onRequestGet as creditGet, onRequestPost as creditPost } from '../functions/api/credit.js';
+import { onRequestGet as reservationsGet, onRequestPost as reservationsPost } from '../functions/api/reservas.js';
 import { json } from '../functions/api/_security.js';
 
 const routes = {
@@ -40,6 +44,10 @@ const routes = {
   '/api/app-release': { GET: appReleaseGet, POST: appReleasePost },
   '/api/audit-log': { GET: auditLogGet, POST: auditLogPost },
   '/api/inventory': { GET: inventoryGet, POST: inventoryPost },
+  '/api/supply': { GET: supplyGet, POST: supplyPost },
+  '/api/agenda': { GET: agendaGet, POST: agendaPost },
+  '/api/credit': { GET: creditGet, POST: creditPost },
+  '/api/reservas': { GET: reservationsGet, POST: reservationsPost },
 };
 
 export default {

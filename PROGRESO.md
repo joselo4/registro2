@@ -16,7 +16,7 @@ La línea base se registró antes de calificar los requisitos de entrega.
 
 ## Avance por requisito
 
-**Avance global 45,8 %**. Se acreditaron 55 de 120 comprobaciones. Cada requisito vale cuatro comprobaciones de igual peso. La tabla indica las capacidades verificadas, incluidas las heredadas cuando tienen evidencia, y lo que falta para completar cada requisito. **Dos de los 30 requisitos se verificaron al 100 % en el entorno local**.
+**Avance global 61,7 %**. Se acreditaron 74 de 120 comprobaciones, frente a 55 en la entrega anterior. Cada requisito vale cuatro comprobaciones de igual peso. La tabla indica las capacidades verificadas, incluidas las heredadas cuando tienen evidencia, y lo que falta para completar cada requisito. Tres requisitos llegaron al 100 % en el entorno local.
 
 | N.º | Requisito | Avance | Comprobado | Pendiente |
 | --- | --- | ---: | --- | --- |
@@ -28,19 +28,19 @@ La línea base se registró antes de calificar los requisitos de entrega.
 | 6 | Búsqueda, filtros y compra rápida | 100 % | Búsqueda por palabras y tildes; filtros combinados; orden por categoría; agregar al carrito verificado en escritorio y móvil emulado. | |
 | 7 | Carrito y checkout | 75 % | Carrito y cantidades; validaciones de precios y envío; idempotencia y persistencia de pedidos en pruebas del servidor. | Compra de extremo a extremo con Supabase de preproducción y canal de pago habilitado. |
 | 8 | Personalización | 75 % | Sabores; toppings; envases y litros verificados por las pruebas existentes. | Recorrido completo con persistencia y comprobante en preproducción. |
-| 9 | Panel avanzado | 50 % | Navegación por módulos y roles; módulo administrativo de almacenes conectado a API y SQL local. | Integración autenticada con Supabase; recorridos de los módulos pendientes. |
-| 10 | Inventario multialmacén y Kardex | 75 % | Almacenes y artículos; entradas, salidas y traslados transaccionales; saldos, historial y autor. | Conciliación automática con compras, producción y ventas. |
+| 9 | Panel avanzado | 75 % | Navegación por roles, almacenes y Kardex, tres módulos administrativos nuevos con recorridos de navegador y persistencia comprobada. | Integración autenticada con Supabase en preproducción y recorridos de los módulos pendientes. |
+| 10 | Inventario multialmacén y Kardex | 75 % | Almacenes y artículos; movimientos transaccionales; saldos, historial, autor y enlace con compras y producción. | Consumo de inventario al vender y conciliación con pedidos. |
 | 11 | Lotes, vencimientos y mermas | 100 % | Identificación por SKU y lote; fecha local y prioridad de consulta; bloqueo de salida vencida; merma transaccional comprobada. | |
-| 12 | Producción, recetas e insumos | 0 % | | Recetas versionadas, consumo y conversión de insumos, órdenes de producción y trazabilidad. |
-| 13 | Costos y rentabilidad | 25 % | Cálculo de margen del catálogo probado. | Costeo de recetas, costo real por lote y rentabilidad conciliada. |
-| 14 | Compras y proveedores | 0 % | | Maestro de proveedores, órdenes, recepciones y conciliación. |
+| 12 | Producción, recetas e insumos | 75 % | Recetas versionadas, órdenes planificadas y elaboración con rendimiento real, consumo por vencimiento y Kardex transaccional. | Sustituciones y conversiones de unidades de insumos en preproducción. |
+| 13 | Costos y rentabilidad | 75 % | Margen del catálogo, costo de insumos consumidos y costo real de elaboración por lote. | Costos indirectos distribuidos por período y rentabilidad conciliada por venta. |
+| 14 | Compras y proveedores | 75 % | Alta de proveedores, órdenes multítem y recepción parcial de lotes con costo y referencia documental. | Conciliación de factura contra compra, devoluciones y cuentas por pagar. |
 | 15 | Ventas mayoristas y minoristas | 25 % | Recorrido minorista heredado probado. | Tarifas, reglas y canal mayorista, y conciliación de ambos canales. |
 | 16 | Punto de venta y caja | 50 % | Toma de pedido de operador y cobro; cálculo de arqueo y diferencias. | Cierre integrado por turno y pruebas de periféricos. |
 | 17 | Facturación electrónica SUNAT | 0 % | | Proveedor autorizado y cuenta de homologación, integración, aceptación y tratamiento de errores. |
-| 18 | Créditos y cobranzas | 0 % | | Límites, saldo, aplicación de abonos y reporte de vencidos. |
+| 18 | Créditos y cobranzas | 75 % | Límite por cuenta, deuda documentada, abonos en céntimos y reporte de vencidos con exportación. | Originación desde pedidos y conciliación con los turnos de caja. |
 | 19 | Distribución y rutas | 50 % | Asignación de pedidos y alcance de repartidor; estados de entrega y avisos. | Planificación de rutas y seguimiento operativo integrado. |
-| 20 | Congeladoras y carritos | 25 % | Control heredado de carritos, ubicación y liquidación. | Inventario de congeladoras, custodia e historial de movimientos y mantenimiento. |
-| 21 | Reservas y eventos | 0 % | | Agenda, capacidad, reservas y flujo de confirmación. |
+| 20 | Congeladoras y carritos | 75 % | Inventario de equipos, custodia y devolución, mantenimiento e historial vinculable a la agenda. | Enlace con la geolocalización, el recorrido de reparto y la liquidación heredados. |
+| 21 | Reservas y eventos | 100 % | Agenda en hora de Lima, aforo y bloqueo de solapamientos, formulario público y confirmación administrativa verificados localmente. | |
 | 22 | Promociones, cupones y combos | 75 % | Ventanas de campañas; validación y concurrencia de cupones; packs en catálogo. | Recorrido comercial completo con reglas y catálogo de preproducción. |
 | 23 | Referidos y comisiones | 0 % | | Atribución, devengo, reversos y liquidación. |
 | 24 | Fidelización | 25 % | Segmentación e historial del CRM. | Identidad del cliente, puntos, canjes y reglas de vencimiento. |
@@ -48,24 +48,29 @@ La línea base se registró antes de calificar los requisitos de entrega.
 | 26 | Excel, CSV y PDF | 75 % | Descarga real de los tres formatos de inventario y Kardex; pruebas de contenido y protección CSV. | Extender formatos y rangos completos a los informes restantes. |
 | 27 | Editor visual de tienda | 50 % | Ajustes de identidad existentes; editor de campañas y validación de sus recursos. | Editor de secciones, vista previa y publicación con historial de versiones. |
 | 28 | Usuarios, roles y permisos | 75 % | Usuarios activos, roles del servidor y permisos por módulo; rechazos en API local. | Mapa completo de roles y permisos, incluida interacción de Auth, RLS y Realtime en un proyecto aislado. |
-| 29 | Auditoría de operaciones | 50 % | Bitácora existente probada; registro transaccional de autor y fecha en Kardex. | Cobertura integral de compras, cobros, cambios críticos y retención de eventos. |
+| 29 | Auditoría de operaciones | 75 % | Bitácora y Kardex, trazas de compras y producción, e historial de reservas, custodia, abonos y límites de crédito. | Retención, consulta consolidada y cobertura de operaciones pendientes. |
 | 30 | Copias de seguridad y recuperación | 25 % | Procedimiento de devolución de versión, conservación de datos y restauración aislada. | Copia configurada, ensayo de restauración y comprobación de objetivos de recuperación. |
 
 ## Pruebas de la rama
 
 | Comprobación | Resultado |
 | --- | --- |
-| Código y SQL | 231 pruebas aprobadas. Incluyen migraciones en PostgreSQL embebido, alcance del servidor, concurrencia simulada de pedidos, regresiones y archivos PDF. |
+| Código y SQL | 239 pruebas aprobadas. Las 8 nuevas cubren permisos, costos y reversión de inventario, solapamientos, solicitud pública, límites, abonos y reportes de saldos. |
 | Vistas | 46 pruebas aprobadas. |
 | Navegador | Chrome de escritorio a 1440 px y Chrome móvil emulado a 393 y 320 px. Pasaron búsqueda, precio, orden, compra rápida, detalle, restauración de foco y ancho de página. |
 | Almacenes en navegador | Se registró una entrada a través de la interfaz a 393 px, pasando por el handler HTTP y PostgreSQL local. El Kardex devolvió el movimiento y descargó un CSV, un XLSX y un PDF válidos. Fixtures aisladas de pruebas. |
-| Lighthouse móvil local | 98 y 99 de rendimiento en dos pasadas posteriores a la optimización. Accesibilidad 100, buenas prácticas 96, SEO 100. Antes de la optimización gráfica se observaron 83 y 88. |
+| Operaciones nuevas en navegador | Chrome emulado a 393 px. Pasaron compra y elaboración con costo por lote, custodia y devolución, confirmación de agenda, solicitud pública y registro de deuda con abono y descarga CSV. Las escrituras utilizaron los handlers HTTP de la aplicación sobre PostgreSQL local. |
+| Lighthouse móvil local anterior | 98 y 99 de rendimiento en dos pasadas posteriores a la optimización de la portada. Accesibilidad 100, buenas prácticas 96, SEO 100. Antes de la optimización gráfica se observaron 83 y 88. |
 | Compilación con catálogo comercial | `npm run build` y `npm run build:sites` aprobadas. Se generaron 15 páginas públicas y se verificaron recursos. |
 | Lint | 0 errores y 3 advertencias heredadas, en `public/sw.js` y `AdminPanel.jsx`. |
 | Android | Sincronización de Capacitor y compilación final de APK de depuración correctas. ADB sin dispositivo conectado y sin configuración de emulador lista. |
 | Dependencias | 0 avisos en la auditoría de npm del árbol final. |
 
 ## Registro de cambios
+
+- Compras y producción incorpora proveedores, órdenes con recepción parcial al Kardex, recetas versionadas, planificación, consumo por fecha de vencimiento y costo por lote.
+- Reservas y equipos añade agenda, aforo, control de solapamientos, custodia, devoluciones y mantenimiento. El formulario en `/#reservas` muestra solo recursos publicados y registra solicitudes pendientes de confirmación.
+- Créditos y cobranzas incorpora registro documental de deudas, límite por cuenta, abonos, saldos vencidos y exportación. La conciliación automática con caja y órdenes permanece pendiente.
 
 - Se importó y verificó el código adjunto, se estableció la línea base y se actualizó el árbol de dependencias de desarrollo para resolver los avisos de `glob`, `minimatch` y `tar`.
 - Se unificó el escape CSV y se protegieron las exportaciones de pedidos, CRM y liquidaciones.

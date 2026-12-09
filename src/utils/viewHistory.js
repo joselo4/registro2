@@ -7,6 +7,7 @@ const VIEW_HASHES = {
   cart: '#carrito',
   tracker: '#rastrear',
   locations: '#ubicacion',
+  reservations: '#reservas',
   admin: '',
 };
 

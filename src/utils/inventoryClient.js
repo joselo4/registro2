@@ -1,11 +1,11 @@
 import { apiUrl, currentSession } from './apiClient.js';
 import { supabase } from './supabaseClient.js';
 
-export async function requestInventory(params = {}, body) {
-  if (!supabase) throw new Error('Configura Supabase para consultar o guardar el inventario.');
+export async function requestAdminResource(resource, params = {}, body) {
+  if (!supabase) throw new Error('Configura Supabase para consultar o guardar la operación.');
   const session = await currentSession(supabase);
   if (!session?.access_token) throw new Error('Inicia sesión nuevamente.');
-  const path = body ? '/api/inventory' : `/api/inventory?${new URLSearchParams(params)}`;
+  const path = body ? resource : `${resource}?${new URLSearchParams(params)}`;
   const response = await fetch(apiUrl(path), {
     method: body ? 'POST' : 'GET',
     headers: { Authorization: `Bearer ${session.access_token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
@@ -14,6 +14,11 @@ export async function requestInventory(params = {}, body) {
     signal: AbortSignal.timeout(15000),
   });
   const payload = await response.json().catch(() => null);
-  if (!response.ok || !payload?.ok) throw new Error(payload?.error || 'El servicio de inventario no respondió.');
+  if (!response.ok || !payload?.ok) throw new Error(payload?.error || 'El servicio no respondió.');
   return payload;
 }
+
+export const requestInventory = (params, body) => requestAdminResource('/api/inventory', params, body);
+export const requestSupply = (params, body) => requestAdminResource('/api/supply', params, body);
+export const requestAgenda = (params, body) => requestAdminResource('/api/agenda', params, body);
+export const requestCredit = (params, body) => requestAdminResource('/api/credit', params, body);

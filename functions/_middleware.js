@@ -48,7 +48,11 @@ export async function onRequest(context) {
       '/api/bot-admin',
       '/api/app-release',
       '/api/audit-log',
-      '/api/inventory'
+      '/api/inventory',
+      '/api/supply',
+      '/api/agenda',
+      '/api/credit',
+      '/api/reservas'
     ];
 
     if (!validApiRoutes.includes(path)) {

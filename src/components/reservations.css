@@ -1,0 +1,30 @@
+.event-request {
+  max-width: 44rem;
+  margin: 1.5rem auto;
+  padding: clamp(1rem,4vw,2rem);
+  border-radius: 1rem;
+  border: 1px solid var(--fz-line-strong,#9d858c);
+  background: var(--fz-surface,#fff);
+  color: var(--fz-ink,#311b24);
+}
+.event-request h1 { margin: 1rem 0; }
+.event-request h2, .event-request strong { overflow-wrap: anywhere; }
+.event-request form { display: grid; gap: 1rem; grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 1rem; }
+.event-request label { display: grid; gap: .3rem; font-weight: 650; min-width: 0; }
+.event-request input:not([type=checkbox]), .event-request select {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--fz-line-strong,#9d858c);
+  border-radius: .6rem;
+  padding: .55rem;
+  color: inherit;
+  background: var(--fz-surface,#fff);
+  font: inherit;
+}
+.event-request-wide { grid-column: 1 / -1; }
+.event-request .event-request-consent { display: flex; align-items: center; gap: .65rem; }
+.event-request-consent input { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; }
+.event-request button { min-height: 44px; justify-self: start; }
+@media (max-width: 520px) {
+  .event-request form { grid-template-columns: minmax(0,1fr); }
+}

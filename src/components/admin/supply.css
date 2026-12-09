@@ -1,0 +1,20 @@
+.supply-panel .supply-card {
+  border: 1px solid var(--border-color, #89828a);
+  border-radius: .65rem;
+  padding: 1rem;
+  display: grid;
+  gap: .65rem;
+  min-width: 0;
+}
+.supply-card p, .supply-card h3 { margin: 0; overflow-wrap: anywhere; }
+.supply-card button { justify-self: start; }
+.supply-card ul { padding-inline-start: 1.25rem; }
+.supply-line-record { display: grid; gap: .45rem; padding: .5rem 0; border-top: 1px solid var(--border-color, #89828a); }
+.supply-lines { grid-column: 1 / -1; display: grid; gap: .6rem; }
+.supply-lines fieldset { min-width: 0; margin: 0; border: 1px solid var(--border-color, #89828a); padding: .6rem; }
+.supply-lines legend { padding-inline: .3rem; }
+.supply-lines > button { justify-self: start; }
+.supply-suppliers { display: grid; gap: .75rem; list-style: none; padding: 0; }
+.supply-suppliers li { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding: .65rem 0; border-bottom: 1px solid var(--border-color, #89828a); }
+.supply-panel .credit-check { display: flex; align-items: center; gap: .5rem; }
+.supply-panel .credit-check input { min-height: 0; width: 1.2rem; height: 1.2rem; }

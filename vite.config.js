@@ -20,6 +20,10 @@ import { onRequestPost as handleBotAdminPost } from './functions/api/bot-admin.j
 import { onRequestGet as handleAppReleaseGet, onRequestPost as handleAppReleasePost } from './functions/api/app-release.js'
 import { onRequestGet as handleAuditLogGet, onRequestPost as handleAuditLogPost } from './functions/api/audit-log.js'
 import { onRequestGet as handleInventoryGet, onRequestPost as handleInventoryPost } from './functions/api/inventory.js'
+import { onRequestGet as handleSupplyGet, onRequestPost as handleSupplyPost } from './functions/api/supply.js'
+import { onRequestGet as handleAgendaGet, onRequestPost as handleAgendaPost } from './functions/api/agenda.js'
+import { onRequestGet as handleCreditGet, onRequestPost as handleCreditPost } from './functions/api/credit.js'
+import { onRequestGet as handleReservationsGet, onRequestPost as handleReservationsPost } from './functions/api/reservas.js'
 
 const apiRoutes = {
   '/api/admin-auth-user': { POST: handleAdminAuthUser },
@@ -41,6 +45,10 @@ const apiRoutes = {
   '/api/app-release': { GET: handleAppReleaseGet, POST: handleAppReleasePost },
   '/api/audit-log': { GET: handleAuditLogGet, POST: handleAuditLogPost },
   '/api/inventory': { GET: handleInventoryGet, POST: handleInventoryPost },
+  '/api/supply': { GET: handleSupplyGet, POST: handleSupplyPost },
+  '/api/agenda': { GET: handleAgendaGet, POST: handleAgendaPost },
+  '/api/credit': { GET: handleCreditGet, POST: handleCreditPost },
+  '/api/reservas': { GET: handleReservationsGet, POST: handleReservationsPost },
 }
 
 function localPagesApiPlugin(env) {

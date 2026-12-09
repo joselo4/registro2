@@ -10,6 +10,9 @@ const moduleLoaders = {
   settings: () => import('./admin/SettingsManager'),
   inventory: () => import('./admin/InventoryManager'),
   warehouse: () => import('./admin/WarehouseManager'),
+  supply: () => import('./admin/SupplyManager'),
+  agenda: () => import('./admin/AgendaManager'),
+  credit: () => import('./admin/CreditManager'),
   finance: () => import('./admin/FinanceManager'),
   cash: () => import('./admin/CashRegisterManager'),
   orders: () => import('./admin/OrderManager'),
@@ -42,6 +45,9 @@ const TAB_MODULES = { finance: ['cash', 'finance'], surveys: ['orders'] };
 const SettingsManager = lazyModule('settings');
 const InventoryManager = lazyModule('inventory');
 const WarehouseManager = lazyModule('warehouse');
+const SupplyManager = lazyModule('supply');
+const AgendaManager = lazyModule('agenda');
+const CreditManager = lazyModule('credit');
 const FinanceManager = lazyModule('finance');
 const CashRegisterManager = lazyModule('cash');
 const OrderManager = lazyModule('orders');
@@ -1206,6 +1212,9 @@ export default function AdminPanel({
         )}
 
         {activeTab === 'warehouse' && isTabAllowed('warehouse') && <WarehouseManager />}
+        {activeTab === 'supply' && isTabAllowed('supply') && <SupplyManager />}
+        {activeTab === 'agenda' && isTabAllowed('agenda') && <AgendaManager />}
+        {activeTab === 'credit' && isTabAllowed('credit') && <CreditManager />}
         {activeTab === 'users' && isTabAllowed('users') && (
           <UserManager
             currentUser={currentUser}

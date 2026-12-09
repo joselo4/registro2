@@ -42,6 +42,7 @@ const LiveChatTelegramBridge = React.lazy(() => import('./components/LiveChatTel
 const OrderTracker = React.lazy(loadOrderTracker);
 const AdminPanel = React.lazy(() => import('./components/AdminPanel'));
 const CartLocationsView = React.lazy(() => import('./components/CartLocationsView'));
+const PublicReservations = React.lazy(() => import('./components/PublicReservations'));
 
 // Combinaciones recomendadas por defecto para el menú
 const DEFAULT_RECOMMENDATIONS = [
@@ -592,7 +593,7 @@ export default function App() {
   }, [isVendorApp]);
   const trackedPageViewRef = useRef('');
   const trackedMetaPageViewRef = useRef('');
-  const isCustomerView = !isVendorApp && !isLoggedIn && ['shop', 'customizer', 'liter-customizer', 'cart', 'tracker', 'locations'].includes(view);
+  const isCustomerView = !isVendorApp && !isLoggedIn && ['shop', 'customizer', 'liter-customizer', 'cart', 'tracker', 'locations', 'reservations'].includes(view);
 
   useEffect(() => {
     if (isCustomerView) recordVisit();
@@ -2109,6 +2110,8 @@ export default function App() {
             />
           </React.Suspense>
         )}
+
+        {view === 'reservations' && <PublicReservations onBack={() => setView('shop')} />}
 
         {view === 'admin' && (
           <AdminPanel 
