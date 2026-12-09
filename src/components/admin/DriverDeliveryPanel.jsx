@@ -3,6 +3,7 @@ import { getCollectionPaymentMethods, selectPaymentMethod } from '../../utils/pa
 import { customerGpsInfo, isPaymentOnArrival, normalizeOrderStatus, orderPaymentMethod, orderPaymentTiming, orderStatusTimestamp } from '../../utils/orderLifecycle';
 import { buildWhatsAppHref } from '../../utils/orderMessaging';
 import { notifyOperationalEvent, playCashReminderSound, triggerDeviceVibration } from '../../utils/appAudioNotifications';
+import { DriverRoutes } from './RouteCards.jsx';
 
 export default function DriverDeliveryPanel({
   orders = [],
@@ -162,6 +163,7 @@ export default function DriverDeliveryPanel({
 
   return (
     <div style={{ maxWidth: '900px', margin: '0 auto', padding: '16px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+      <DriverRoutes orders={myAssignedOrders} />
       {/* CABECERA PRINCIPAL MODO REPARTIDOR */}
       <div style={{
         background: '#2b2320', /* stays dark in both themes */
@@ -299,6 +301,8 @@ export default function DriverDeliveryPanel({
               return (
                 <div
                   key={order.id}
+                  id={`delivery-${order.id}`}
+                  tabIndex={-1}
                   style={{
                     background: 'var(--bg-secondary)',
                     borderRadius: '12px',

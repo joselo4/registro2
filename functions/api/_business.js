@@ -9,6 +9,20 @@ export const text = (value, max) => {
   return result.length <= max && !/\p{Cc}/u.test(result) ? result : '';
 };
 
+export function cents(value, allowZero = false) {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  if (!/^\d{1,9}(?:\.\d{1,2})?$/.test(String(value).trim())) return null;
+  const [whole, fraction = ''] = String(value).trim().split('.');
+  const amount = Number(whole) * 100 + Number(fraction.padEnd(2,'0'));
+  return amount <= 10000000000 && (allowZero || amount > 0) ? amount : null;
+}
+
+export function civilDate(value) {
+  if (typeof value !== 'string' || !/^[12]\d{3}-\d{2}-\d{2}$/.test(value)) return null;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,10) === value ? value : null;
+}
+
 export async function businessAccess(context, authenticate) {
   if (!sameOriginRequest(context.request)) return fail(403, 'origin', 'Origen no permitido.');
   const { user, adminClient, error } = await authenticate(context.request, context.env);

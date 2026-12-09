@@ -14,6 +14,7 @@ import { categoryForPath, productPath } from '../utils/catalogRoutes';
 import { quickScoopItem } from '../utils/dessert';
 import { normalizeSearchValue, selectCatalogItems } from '../utils/catalogSearch';
 import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES } from '../utils/storefrontHero';
+import { normalizeStoreLayout } from '../utils/storeLayout';
 
 // Price text typed in the panel follows the house format "S/ 1.00".
 const houseMoney = value => String(value ?? '').replace(/S\/\.\s?/g, 'S/ ');
@@ -55,11 +56,13 @@ export default function CustomerShop({
   promotionReady = true,
   testimonials = [],
   storeHeroImage = '',
+  storeLayout = null,
   trackEvent,
   catalogReady = true,
   onStartCustomWithFlavor,
   activeOrder = null
 }) {
+  const layout = useMemo(() => normalizeStoreLayout(tableNumber ? null : storeLayout),[tableNumber,storeLayout]);
   const tableCategories = useMemo(() => {
     return shopConfig.tableCatalogCategories || ['popsicles', 'classic', 'liter', 'packs'];
   }, [shopConfig.tableCatalogCategories]);
@@ -985,11 +988,9 @@ export default function CustomerShop({
               </button>
             </div>
           )}
-          <h1>
-            Qué rico <span>caer en <br />la tentación.</span>
-          </h1>
+          <h1>{layout.title || <>Qué rico <span>caer en <br />la tentación.</span></>}</h1>
           <p className="hero-description">
-            En <strong>{storeName || 'Friozo'}</strong> eliges el sabor y nosotros lo hacemos al momento. Pide tu favorito o crea una mezcla solo tuya.
+            {layout.description || <>En <strong>{storeName || 'Friozo'}</strong> eliges el sabor y nosotros lo hacemos al momento. Pide tu favorito o crea una mezcla solo tuya.</>}
           </p>
           <div className="hero-cta">
             <a
@@ -1007,6 +1008,7 @@ export default function CustomerShop({
             </button>
           </div>
           <div className="hero-quick-links" aria-label="Acciones rápidas">
+            {layout.reservations && <button type="button" className="hero-text-link" onClick={() => setView('reservations')}>Reservar para un evento</button>}
             {storePhone && (
             <button 
               type="button"
@@ -1140,7 +1142,9 @@ export default function CustomerShop({
         </section>
       )}
 
-      {featuredProducts.length > 0 && (
+      {(() => {
+        const sections = {
+      featured: featuredProducts.length > 0 && (
         <section ref={featuredRef} className="featured-section" aria-labelledby="featured-title">
           <div className="featured-heading">
             <div>
@@ -1173,12 +1177,11 @@ export default function CustomerShop({
             })}
           </div>
         </section>
-      )}
+      ),
 
-      {renderValueStrip('value-strip--compact')}
+      benefits: renderValueStrip('value-strip--compact'),
 
-      {/* BANNER DELIVERY GRATIS */}
-      {!tableNumber && (
+      delivery: !tableNumber && (
         <div className="delivery-banner">
           <span className="delivery-banner-icon" aria-hidden="true"><Icon name="scooter" size={22} /></span>
           <div className="delivery-banner-copy">
@@ -1199,17 +1202,17 @@ export default function CustomerShop({
             <span className="delivery-banner-arrow" aria-hidden="true">→</span>
           </a>
         </div>
-      )}
+      ),
 
-      {/* Banner Fijo en la Tienda Web (Antes del catálogo, solo si está activado) */}
+      catalog: <>
       {webPromotion.enabled && webPromotion.position === 'above-catalog' && (
         <PromotionBanner promotion={webPromotion} tableNumber={tableNumber} onAction={handlePromotionAction} />
       )}
       <section id="catalog" ref={catalogRef} className="catalog-section">
         <div className="catalog-heading">
           <div>
-            <h2 className="section-title">La carta de {storeName || 'Friozo'}</h2>
-            <p className="section-subtitle">Elige tus favoritos y arma tu pedido en minutos.</p>
+            <h2 className="section-title">{layout.catalogTitle || `La carta de ${storeName || 'Friozo'}`}</h2>
+            <p className="section-subtitle">{layout.catalogDescription || 'Elige tus favoritos y arma tu pedido en minutos.'}</p>
           </div>
         </div>
 
@@ -1338,9 +1341,9 @@ export default function CustomerShop({
 
         {/* Grid de Productos */}
         {visibleCount > 0 ? renderedCatalog : <div className="catalog-empty"><h3>{catalogSearch || catalogBudget ? 'No hay productos que coincidan' : 'No hay productos disponibles en esta categoría'}</h3><p>{catalogSearch || catalogBudget ? 'Cambia la búsqueda o el precio máximo.' : 'Explora otras categorías para encontrar tu próximo favorito.'}</p><button className="btn btn-secondary" onClick={() => { setFilter('all'); setCatalogSearch(''); setCatalogBudget(''); }}>Ver toda la carta</button></div>}
-      </section>
+      </section></>,
 
-      <section className="order-paths" aria-label="Formas de elegir tu helado">
+      builder: <section className="order-paths" aria-label="Formas de elegir tu helado">
         <article className="order-path-card order-path-card-primary">
           <h2>Tu antojo no viene de fábrica.</h2>
           <p>Elige base, bolas, toppings y salsas. Tú rompes las reglas; nosotros lo hacemos irresistible.</p>
@@ -1362,10 +1365,9 @@ export default function CustomerShop({
           </div>
           <span className="order-path-arrow" aria-hidden="true">→</span>
         </button>
-      </section>
+      </section>,
 
-      {/* Opiniones configuradas por la tienda */}
-      {!tableNumber && testimonials && testimonials.length > 0 && (
+      testimonials: !tableNumber && testimonials && testimonials.length > 0 && (
         <section className="testimonials-section">
           <h2 className="section-title">La gente vuelve por esto</h2>
           <p className="section-subtitle">Experiencias reales de quienes ya cayeron en la tentación.</p>
@@ -1391,7 +1393,11 @@ export default function CustomerShop({
             })}
           </div>
         </section>
-      )}
+      ),
+        };
+        return layout.sections.filter(section => !layout.hidden.includes(section))
+          .map(section => <React.Fragment key={section}>{sections[section]}</React.Fragment>);
+      })()}
 
       {/* Modal de guía de sabores */}
       {showWizard && (

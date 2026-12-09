@@ -24,6 +24,10 @@ import { onRequestGet as handleSupplyGet, onRequestPost as handleSupplyPost } fr
 import { onRequestGet as handleAgendaGet, onRequestPost as handleAgendaPost } from './functions/api/agenda.js'
 import { onRequestGet as handleCreditGet, onRequestPost as handleCreditPost } from './functions/api/credit.js'
 import { onRequestGet as handleReservationsGet, onRequestPost as handleReservationsPost } from './functions/api/reservas.js'
+import { onRequestGet as handlePosGet, onRequestPost as handlePosPost } from './functions/api/pos.js'
+import { onRequestGet as handleGrowthGet, onRequestPost as handleGrowthPost } from './functions/api/growth.js'
+import { onRequestGet as handleRoutesGet, onRequestPost as handleRoutesPost } from './functions/api/routes.js'
+import { onRequestGet as handleLayoutGet, onRequestPost as handleLayoutPost } from './functions/api/layout.js'
 
 const apiRoutes = {
   '/api/admin-auth-user': { POST: handleAdminAuthUser },
@@ -49,6 +53,10 @@ const apiRoutes = {
   '/api/agenda': { GET: handleAgendaGet, POST: handleAgendaPost },
   '/api/credit': { GET: handleCreditGet, POST: handleCreditPost },
   '/api/reservas': { GET: handleReservationsGet, POST: handleReservationsPost },
+  '/api/pos': { GET: handlePosGet, POST: handlePosPost },
+  '/api/growth': { GET: handleGrowthGet, POST: handleGrowthPost },
+  '/api/routes': { GET: handleRoutesGet, POST: handleRoutesPost },
+  '/api/layout': { GET: handleLayoutGet, POST: handleLayoutPost },
 }
 
 function localPagesApiPlugin(env) {

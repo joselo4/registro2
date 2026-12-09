@@ -280,6 +280,7 @@ export default function App() {
   const [storeHeroImage, setStoreHeroImage] = useState(() => {
     return safeStorage.getItem('helados_store_hero_image') || '';
   });
+  const [storeLayout, setStoreLayout] = useState(() => initialPublicCatalog?.store_layout ?? null);
 
   const [metaPixelId, setMetaPixelId] = useState(() => {
     return safeStorage.getItem('helados_meta_pixel_id') || '';
@@ -834,6 +835,7 @@ export default function App() {
     if (serverData.trends_display_time !== undefined) setTrendsDisplayTime(parseInt(serverData.trends_display_time, 10) || 6);
     if (serverData.testimonials !== undefined) setTestimonials(serverData.testimonials);
     if (serverData.store_hero_image !== undefined) setStoreHeroImage(serverData.store_hero_image);
+    if (serverData.store_layout !== undefined) setStoreLayout(serverData.store_layout);
     if (serverData.meta_pixel_id !== undefined) setMetaPixelId(serverData.meta_pixel_id);
     if (serverData.google_analytics_id !== undefined) setGoogleAnalyticsId(serverData.google_analytics_id);
   };
@@ -1243,6 +1245,9 @@ export default function App() {
       switch (key) {
         case 'store_name':
           updateStateIfChanged(setStoreName, 'store_name', value);
+          break;
+        case 'store_layout':
+          updateStateIfChanged(setStoreLayout,'store_layout',value);
           break;
         case 'store_title':
           updateStateIfChanged(setStoreTitle, 'store_title', value);
@@ -1981,6 +1986,7 @@ export default function App() {
             shopConfig={shopConfig}
             testimonials={testimonials}
             storeHeroImage={storeHeroImage}
+            storeLayout={storeLayout}
             trackEvent={trackEvent}
             catalogReady={isSyncLoaded}
             activeOrder={activeCustomerOrder}

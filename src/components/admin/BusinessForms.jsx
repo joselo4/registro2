@@ -11,12 +11,12 @@ export function CodeField({ name = 'lot', label = 'Código de lote' }) {
   return <label>{label}<input name={name} required maxLength={32} pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" autoCapitalize="characters" /></label>;
 }
 
-export function OperationForm({ action, onSave, id, extra, parse = values => values, reset, label, children }) {
+export function OperationForm({ action, onSave, id, extra, parse = values => values, reset, label, children, disabled = false }) {
   const pending = useRef(null);
   const [busy, setBusy] = useState(false);
   return <form className="warehouse-form" onSubmit={async event => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || disabled) return;
     const form = event.currentTarget;
     const values = { ...parse(Object.fromEntries(new FormData(form))), ...extra };
     const fingerprint = JSON.stringify(values);
@@ -31,7 +31,7 @@ export function OperationForm({ action, onSave, id, extra, parse = values => val
     } finally { setBusy(false); }
   }}>
     {children}
-    <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Guardando…' : label}</button>
+    <button type="submit" className="btn btn-primary" disabled={busy || disabled}>{busy ? 'Guardando…' : label}</button>
   </form>;
 }
 

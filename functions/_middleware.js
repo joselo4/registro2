@@ -52,7 +52,11 @@ export async function onRequest(context) {
       '/api/supply',
       '/api/agenda',
       '/api/credit',
-      '/api/reservas'
+      '/api/reservas',
+      '/api/pos',
+      '/api/growth',
+      '/api/routes',
+      '/api/layout'
     ];
 
     if (!validApiRoutes.includes(path)) {

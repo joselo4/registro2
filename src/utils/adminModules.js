@@ -53,10 +53,12 @@ export const ADMIN_MODULES = [
   { id: 'kds', group: 'operacion', family: 'operacion', icon: 'chef', label: 'Preparación', hint: 'Comandas en preparación', roles: STAFF_ROLE_KEYS, defaults: ['operador', 'cocina'] },
   { id: 'driver_panel', group: 'operacion', family: 'operacion', icon: 'scooter', label: 'Reparto', hint: 'Llevar y entregar pedidos', roles: STAFF_ROLE_KEYS, defaults: ['repartidor'] },
   { id: 'operations', group: 'operacion', family: 'operacion', icon: 'pulse', label: 'Resumen', hint: 'Pulso del día, metas y existencias', roles: STAFF_ROLE_KEYS, defaults: ['operador'] },
+  { id: 'routes', group: 'operacion', icon: 'pin', label: 'Rutas de reparto', hint: 'Itinerarios, paradas y carritos', adminOnly: true },
 
   { id: 'table_orders', group: 'salon', icon: 'table', label: 'Mesas', hint: 'Cuentas y llamados de mesa', roles: STAFF_ROLE_KEYS, defaults: ['vendedor', 'mozo'], storeService: true },
 
   { id: 'crm', group: 'clientes', family: 'clientes', icon: 'contacts', label: 'Clientes', hint: 'Historial y cupones', roles: STAFF_ROLE_KEYS, defaults: ['cajero', 'vendedor'] },
+  { id: 'growth', group: 'clientes', icon: 'star', label: 'Fidelización y referidos', hint: 'Puntos, canjes y liquidaciones', adminOnly: true },
   { id: 'surveys', group: 'clientes', family: 'clientes', icon: 'star', label: 'Encuestas', hint: 'Opiniones de clientes', roles: STAFF_ROLE_KEYS, defaults: ['vendedor'] },
   { id: 'whatsapp', group: 'clientes', family: 'whatsapp', icon: 'chat', label: 'Chats', menuLabel: 'WhatsApp', hint: 'Responder a clientes', roles: STAFF_ROLE_KEYS, defaults: ['operador', 'cajero'] },
   { id: 'botpanel', group: 'clientes', family: 'whatsapp', icon: 'sparkle', label: 'Bot', menuLabel: 'WhatsApp', hint: 'Configurar el bot', roles: STAFF_ROLE_KEYS, defaults: ['cajero'] },
@@ -65,8 +67,10 @@ export const ADMIN_MODULES = [
   { id: 'stats', group: 'caja', family: 'caja', icon: 'trend', label: 'Metas e ingresos', menuLabel: 'Caja y ventas', hint: 'Avance de ventas', roles: STAFF_ROLE_KEYS, defaults: [] },
   { id: 'analytics', group: 'caja', family: 'caja', icon: 'funnel', label: 'Embudo', menuLabel: 'Caja y ventas', hint: 'Conversiones de la web', adminOnly: true },
   { id: 'credit', group: 'caja', icon: 'wallet', label: 'Créditos y cobranzas', hint: 'Límites, abonos y saldos vencidos', adminOnly: true },
+  { id: 'stock_pos', group: 'caja', icon: 'receipt', label: 'Ventas con inventario', hint: 'Tarifas, turnos, costos y ventas a crédito', adminOnly: true },
 
   { id: 'inventory', group: 'ajustes', icon: 'icecream', label: 'Carta', hint: 'Sabores, envases, paletas y packs', roles: STAFF_ROLE_KEYS, defaults: ['vendedor'] },
+  { id: 'store_layout', group: 'ajustes', icon: 'store', label: 'Editor de tienda', hint: 'Portada, secciones, borradores y versiones', adminOnly: true },
   { id: 'warehouse', group: 'ajustes', icon: 'box', label: 'Almacenes y Kardex', hint: 'Existencias, lotes, traslados y mermas', adminOnly: true },
   { id: 'supply', group: 'ajustes', icon: 'chef', label: 'Compras y producción', hint: 'Proveedores, recepciones, recetas y costos por lote', adminOnly: true },
   { id: 'agenda', group: 'ajustes', icon: 'pin', label: 'Reservas y equipos', hint: 'Turnos de eventos, congeladoras y carritos', adminOnly: true },

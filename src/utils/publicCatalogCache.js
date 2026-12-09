@@ -1,3 +1,5 @@
+import { normalizeStoreLayout } from './storeLayout.js';
+
 const KEY = 'friozo_public_catalog_cache_v1';
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const PUBLIC_STORE_KEYS = [
@@ -9,7 +11,7 @@ export const PUBLIC_STORE_KEYS = [
   'whatsapp_footer', 'qr_custom_url', 'recommendations', 'cart_recommended_pack',
   'liter_config', 'ticket_custom_message', 'cart_locations',
   'store_hero_image', 'meta_pixel_id', 'google_analytics_id',
-  'trends_interval', 'trends_display_time'
+  'trends_interval', 'trends_display_time', 'store_layout'
 ];
 export const PUBLIC_PRODUCT_KEYS = new Set(['flavors', 'toppings', 'bases', 'packs', 'popsicles', 'liter_config']);
 const PRIVATE_PRODUCT_FIELDS = new Set(['cost', 'stock', 'lowStockThreshold', 'unitCost', 'supplier', 'supplierId']);
@@ -23,13 +25,14 @@ function publicProduct(value) {
 
 export function publicCatalogData(data) {
   return Object.fromEntries(PUBLIC_STORE_KEYS.filter(key => Object.hasOwn(data, key))
-    .map(key => [key, PUBLIC_PRODUCT_KEYS.has(key) ? publicProduct(data[key]) : data[key]]));
+    .map(key => [key, key==='store_layout' ? normalizeStoreLayout(data[key])
+      : PUBLIC_PRODUCT_KEYS.has(key) ? publicProduct(data[key]) : data[key]]));
 }
 const CACHED_STORE_KEYS = [
   'store_name', 'store_logo', 'store_title', 'store_favicon', 'store_phone',
   'shop_open', 'catalog_order', 'flavors', 'toppings', 'bases', 'packs',
   'popsicles', 'delivery_fee', 'free_delivery_threshold',
-  'delivery_campaign_text', 'liter_config', 'store_hero_image'
+  'delivery_campaign_text', 'liter_config', 'store_hero_image', 'store_layout'
 ];
 
 export function savePublicCatalog(data, storage = globalThis.localStorage, now = Date.now()) {

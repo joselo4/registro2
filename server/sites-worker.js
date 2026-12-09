@@ -22,6 +22,10 @@ import { onRequestGet as supplyGet, onRequestPost as supplyPost } from '../funct
 import { onRequestGet as agendaGet, onRequestPost as agendaPost } from '../functions/api/agenda.js';
 import { onRequestGet as creditGet, onRequestPost as creditPost } from '../functions/api/credit.js';
 import { onRequestGet as reservationsGet, onRequestPost as reservationsPost } from '../functions/api/reservas.js';
+import { onRequestGet as posGet, onRequestPost as posPost } from '../functions/api/pos.js';
+import { onRequestGet as growthGet, onRequestPost as growthPost } from '../functions/api/growth.js';
+import { onRequestGet as routesGet, onRequestPost as routesPost } from '../functions/api/routes.js';
+import { onRequestGet as layoutGet, onRequestPost as layoutPost } from '../functions/api/layout.js';
 import { json } from '../functions/api/_security.js';
 
 const routes = {
@@ -48,6 +52,10 @@ const routes = {
   '/api/agenda': { GET: agendaGet, POST: agendaPost },
   '/api/credit': { GET: creditGet, POST: creditPost },
   '/api/reservas': { GET: reservationsGet, POST: reservationsPost },
+  '/api/pos': { GET: posGet, POST: posPost },
+  '/api/growth': { GET: growthGet, POST: growthPost },
+  '/api/routes': { GET: routesGet, POST: routesPost },
+  '/api/layout': { GET: layoutGet, POST: layoutPost },
 };
 
 export default {

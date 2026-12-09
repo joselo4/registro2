@@ -30,7 +30,7 @@ export async function onRequestGet(context, makeClient = createAdminClient, now 
     if (memory.body && now() - memory.at < MEMORY_MS) return respond(memory.body);
 
     const cache = globalThis.caches?.default;
-    const cacheKey = new Request(new URL('/api/catalog?projection=2', request.url).toString(), { method: 'GET' });
+    const cacheKey = new Request(new URL('/api/catalog?projection=3', request.url).toString(), { method: 'GET' });
     if (cache) {
       const hit = await cache.match(cacheKey);
       if (hit) return hit;

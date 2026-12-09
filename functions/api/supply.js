@@ -1,11 +1,12 @@
 import { fail, getAuthenticatedUser, json } from './_security.js';
-import { businessAccess, businessBody, businessError, BUSINESS_CODE as CODE, clean, insertBusinessRecord, listChoices, text, uuid } from './_business.js';
+import { businessAccess, businessBody, businessError, BUSINESS_CODE as CODE, cents, clean, insertBusinessRecord, listChoices, text, uuid } from './_business.js';
 
 const PAGE = 15;
+const PAYMENT_METHODS = ['Efectivo','Yape','Plin','Transferencia','Tarjeta','Otro'];
 const date = (value) => {
-  if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
-  const result = new Date(`${value}T00:00:00Z`);
-  return Number.isFinite(result.getTime()) && result.toISOString().slice(0, 10) === value;
+  if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return null;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : null;
 };
 
 function decimal(value, scale, { max = 1000000000, allowZero = false } = {}) {
@@ -49,6 +50,21 @@ const lists = {
     select: `movement_id,unit_cost,move:friozo_stock_movements(quantity,lot:friozo_stock_lots(code,expires_on,item:friozo_stock_items(${itemFields})))`,
     key: 'movement_id',
   },
+  payables: {
+    table: 'friozo_supplier_invoices',
+    select: `id,reference,issued_on,due_on,expected_cents,amount_cents,balance_cents,paid_cents,reconciled_at,discrepancy_note,
+      supplier:friozo_suppliers(name),purchase:friozo_purchase_orders(reference)`,
+  },
+  unbilled: {
+    table: 'friozo_unbilled_receipts',
+    select: 'id,item,document,quantity,unit_cost,created_at',
+    filter: 'purchase_id',
+  },
+  supplierPayments: {
+    table: 'friozo_supplier_payments',
+    select: 'id,reference,amount_cents,method,paid_on',
+    filter: 'invoice_id',
+  },
 };
 
 export async function onRequestGet(context, authenticate = getAuthenticatedUser) {
@@ -70,10 +86,11 @@ export async function onRequestGet(context, authenticate = getAuthenticatedUser)
     const page = Number(params.get('page') || '0');
     if (!config || !Number.isInteger(page) || page < 0 || page > 100000) return fail(400, 'input', 'Consulta inválida.');
     let query = client.from(config.table).select(config.select);
-    if (view === 'receipts' || view === 'consumptions') {
+    const filter = config.filter || { receipts: 'line_id', consumptions: 'production_id' }[view];
+    if (filter) {
       const id = uuid(params.get('id'));
       if (!id) return fail(400, 'input', 'Selecciona un registro válido.');
-      query = query.eq(view === 'receipts' ? 'line_id' : 'production_id', id);
+      query = query.eq(filter, id);
     }
     if (view !== 'consumptions') query = query.order('created_at', { ascending: false });
     const { data, error } = await query.order(config.key || 'id').range(page * PAGE, (page + 1) * PAGE);
@@ -120,6 +137,32 @@ function rpcRequest(body) {
     }
     case 'cancelPurchase':
       return ['friozo_cancel_purchase', { p_id: id }];
+    case 'invoice': {
+      const purchase = uuid(body.purchase);
+      const reference = text(body.reference, 80);
+      const issued = date(body.issued);
+      const due = date(body.due);
+      const amount = cents(body.amount);
+      if (!purchase || !reference || !issued || !due || due < issued || !amount ||
+          !Array.isArray(body.receipts) || body.receipts.length < 1 || body.receipts.length > 100) return null;
+      const receipts = body.receipts.map(value => uuid(value)?.toLowerCase());
+      if (receipts.some(value => !value) || new Set(receipts).size !== receipts.length) return null;
+      return ['friozo_register_supplier_invoice', { p_id: id, p_purchase: purchase, p_reference: reference,
+        p_issued: issued, p_due: due, p_amount: amount, p_receipts: receipts }];
+    }
+    case 'approveDifference': {
+      const note = text(body.note, 180);
+      return note ? ['friozo_approve_supplier_difference', { p_id: id, p_note: note }] : null;
+    }
+    case 'supplierPayment': {
+      const invoice = uuid(body.invoice);
+      const reference = text(body.reference, 80);
+      const amount = cents(body.amount);
+      const paid = date(body.paid);
+      if (!invoice || !reference || !amount || !paid || !PAYMENT_METHODS.includes(body.method)) return null;
+      return ['friozo_record_supplier_payment', { p_id: id, p_invoice: invoice, p_reference: reference,
+        p_amount: amount, p_method: body.method, p_paid: paid }];
+    }
     case 'createRecipe': {
       const name = text(body.name, 120);
       const materials = linesInput(body.lines, false);

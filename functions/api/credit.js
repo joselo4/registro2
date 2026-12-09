@@ -1,23 +1,10 @@
 import { fail, getAuthenticatedUser, json } from './_security.js';
-import { businessAccess, businessBody, businessError, BUSINESS_CODE, clean, insertBusinessRecord, text, uuid } from './_business.js';
+import { businessAccess, businessBody, businessError, BUSINESS_CODE, cents, civilDate as date, clean, insertBusinessRecord, text, uuid } from './_business.js';
 import { peruDay } from '../../src/utils/operations.js';
 
 const PAGE = 20;
 const creditError = (error) => businessError(error,'créditos y cobranzas');
 const methods = new Set(['Efectivo','Yape','Plin','Transferencia','Tarjeta','Otro']);
-const date = (value) => {
-  if (typeof value !== 'string' || !/^[12]\d{3}-\d{2}-\d{2}$/.test(value)) return null;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,10) === value ? value : null;
-};
-
-function cents(value, allowZero = false) {
-  if (typeof value !== 'string' && typeof value !== 'number') return null;
-  if (!/^\d{1,9}(?:\.\d{1,2})?$/.test(String(value).trim())) return null;
-  const [whole, fraction = ''] = String(value).trim().split('.');
-  const amount = Number(whole) * 100 + Number(fraction.padEnd(2,'0'));
-  return amount <= 10000000000 && (allowZero || amount > 0) ? amount : null;
-}
 
 export async function onRequestGet(context, authenticate = getAuthenticatedUser) {
   try {

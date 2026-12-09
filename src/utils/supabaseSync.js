@@ -377,6 +377,7 @@ export const subscribeToSync = (onUpdateCallback, isAdmin = false, tableNumber =
     'ticket_custom_message',
     'cart_locations',
     'store_hero_image',
+    'store_layout',
     'meta_pixel_id',
     'google_analytics_id'
   ];

@@ -1,6 +1,7 @@
 import { INITIAL_BASES, INITIAL_FLAVORS, INITIAL_PACKS, INITIAL_POPSICLES, INITIAL_TOPPINGS } from './mockData.js';
 import { zoneDeliveryFee } from './deliveryZones.js';
 import { checkoutTotals, money } from './checkout.js';
+import { peruDay } from './operations.js';
 
 const EXTRAS = { impulse_fudge: 1.5, impulse_oreo: 1.5, impulse_chispas: 1, impulse_cono: 1.5 };
 const active = entry => entry && entry.active !== false;
@@ -8,6 +9,7 @@ const product = (list, id) => Array.isArray(list) ? list.find(entry => String(en
 const price = entry => Number(entry?.price);
 const validPrice = (received, expected) => Number.isFinite(expected) && expected >= 0 && Math.abs(money(received) - money(expected)) < 0.011;
 const validConfiguredMoney = value => (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) && Number.isFinite(Number(value)) && Number(value) >= 0;
+export const couponIsCurrent = coupon => !coupon?.expiresOn || coupon.expiresOn >= peruDay(Date.now());
 
 export function catalogItemPrice(item, catalog) {
   if (item.type === 'pack') return price(product(catalog.packs, item.id));
@@ -52,7 +54,7 @@ export function validateCustomerPricing(order, config) {
   if (order.items.some(item => !validPrice(item.price, catalogItemPrice(item, catalog)))) return 'El precio de un producto cambió. Actualiza el carrito e inténtalo nuevamente.';
 
   const code = String(order.couponCode || '').trim().toUpperCase();
-  const coupon = code && Array.isArray(config.coupons) ? config.coupons.find(c => String(c.code).toUpperCase() === code && c.active !== false && !(Number(c.limit) > 0 && Number(c.usedCount) >= Number(c.limit))) : null;
+  const coupon = code && Array.isArray(config.coupons) ? config.coupons.find(c => String(c.code).toUpperCase() === code && c.active !== false && couponIsCurrent(c) && !(Number(c.limit) > 0 && Number(c.usedCount) >= Number(c.limit))) : null;
   if (code && !coupon) return 'El cupón no está disponible. Actualiza el carrito.';
   const zoneFee = zoneDeliveryFee(config.shop_open, order.customer?.zone, config.delivery_fee);
   if (order.customer?.orderType === 'Delivery' && !Number.isFinite(zoneFee)) return 'Elige tu zona de delivery para calcular el envío.';

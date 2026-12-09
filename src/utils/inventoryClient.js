@@ -22,3 +22,7 @@ export const requestInventory = (params, body) => requestAdminResource('/api/inv
 export const requestSupply = (params, body) => requestAdminResource('/api/supply', params, body);
 export const requestAgenda = (params, body) => requestAdminResource('/api/agenda', params, body);
 export const requestCredit = (params, body) => requestAdminResource('/api/credit', params, body);
+export const requestPos = (params, body) => requestAdminResource('/api/pos', params, body);
+export const requestGrowth = (params, body) => requestAdminResource('/api/growth', params, body);
+export const requestRoutes = (params, body) => requestAdminResource('/api/routes', params, body);
+export const requestLayout = (params, body) => requestAdminResource('/api/layout', params, body);

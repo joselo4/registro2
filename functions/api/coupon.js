@@ -1,4 +1,5 @@
 import { createAdminClient, fail, json, sameOriginRequest, tooManyRequests } from './_security.js';
+import { couponIsCurrent } from '../../src/utils/orderPricing.js';
 
 const CODE_RE = /^[A-Z0-9_-]{2,40}$/;
 
@@ -21,6 +22,7 @@ export async function onRequestPost({ request, env }, makeClient = createAdminCl
     if (error) return fail(502, 'read', 'No se pudo comprobar el cupón. Intenta nuevamente.');
     const coupon = (Array.isArray(data?.value) ? data.value : []).find(item => String(item?.code || '').toUpperCase() === code);
     if (!coupon) return fail(404, 'invalid', 'Cupón inválido o expirado.');
+    if (!couponIsCurrent(coupon)) return fail(410, 'expired', 'Este cupón ha vencido.');
     if (coupon.active === false) return fail(410, 'inactive', 'Este cupón se encuentra inactivo.');
     if (Number(coupon.limit) > 0 && (Number(coupon.usedCount) || 0) >= Number(coupon.limit)) return fail(410, 'exhausted', 'Este cupón ha alcanzado el límite de usos.');
     return json({ ok: true, coupon: { code, type: coupon.type, value: Number(coupon.value) || 0, description: String(coupon.description || '').slice(0, 160) } });

@@ -27,7 +27,7 @@ const tabLink = (href, iconName, label, active = false) =>
 // Only same-site paths or https images, matching what the app would render.
 const safeLogo = value => typeof value === 'string' && (/^\/(?!\/)[\w./-]+$/.test(value) || /^https:\/\/[\w.-]+\/[\w./%-]+$/.test(value)) ? value : '/favicon.svg';
 
-export function storefrontShellTop({ startingPrice = '1.50', priceText = '', heading = '', intro = '', whatsapp = 'https://wa.me/51989466466', storeName = 'Friozo', storeLogo = '' } = {}) {
+export function storefrontShellTop({ startingPrice = '1.50', priceText = '', heading = '', intro = '', whatsapp = 'https://wa.me/51989466466', storeName = 'Friozo', storeLogo = '', reservations = false } = {}) {
   const name = escapeHtml(String(storeName || 'Friozo').trim() || 'Friozo');
   const title = heading ? escapeHtml(heading) : 'Qué rico <span>caer en <br>la tentación.</span>';
   const description = intro ? escapeHtml(intro) : `En <strong>${name}</strong> eliges el sabor y nosotros lo hacemos al momento. Pide tu favorito o crea una mezcla solo tuya.`;
@@ -41,7 +41,7 @@ export function storefrontShellTop({ startingPrice = '1.50', priceText = '', hea
     + `<h1 id="startup-title">${title}</h1>`
     + `<p class="hero-description">${description}</p>`
     + `<div class="hero-cta"><a class="btn btn-primary hero-primary-cta" href="#catalog">Pedir ahora ${icon('arrow')}</a><a class="btn btn-secondary" href="#personalizar">${icon('sparkle')} Arma tu helado</a></div>`
-    + `<div class="hero-quick-links" aria-label="Acciones rápidas"><a class="hero-text-link whatsapp-link" href="${escapeHtml(whatsapp)}" rel="noopener noreferrer"><span>Preguntar por WhatsApp</span></a><a class="hero-text-link" href="#ubicacion">${icon('pin', 16)} Ver carritos cercanos</a></div></div>`
+    + `<div class="hero-quick-links" aria-label="Acciones rápidas">${reservations ? '<a class="hero-text-link" href="/#reservas">Reservar para un evento</a>' : ''}<a class="hero-text-link whatsapp-link" href="${escapeHtml(whatsapp)}" rel="noopener noreferrer"><span>Preguntar por WhatsApp</span></a><a class="hero-text-link" href="#ubicacion">${icon('pin', 16)} Ver carritos cercanos</a></div></div>`
     + `<div class="hero-image-container"><div class="hero-circle-bg" aria-hidden="true"></div>`
     + `<div class="hero-graphic-premium"><img src="${HERO_IMAGE}" srcset="${HERO_SRCSET}" sizes="${HERO_SIZES}" alt="Cono Friozo con tres bolas de helado artesanal, frutas y chocolate" fetchpriority="high" decoding="async" width="600" height="600"></div>`
     + `<div class="hero-price-seal">${priceText ? `<strong>${escapeHtml(priceText)}</strong>` : `<span>Desde</span><strong>S/ ${escapeHtml(startingPrice)}</strong>`}</div></div>`

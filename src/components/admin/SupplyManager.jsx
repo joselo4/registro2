@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { requestSupply } from '../../utils/inventoryClient.js';
 import { Choice, CodeField, OperationForm as SupplyForm, Pagination } from './BusinessForms.jsx';
+import { InvoiceReceipts, PayableCard } from './SupplierPayables.jsx';
 import { useAdminListing } from './useAdminListing.js';
 import './warehouse.css';
 import './supply.css';
@@ -121,6 +122,7 @@ function PurchaseCard({ order, revision, onSave }) {
         {Number(line.received) > 0 && <HistoryButton view="receipts" id={line.id} revision={revision} label="Ver recepciones" />}
       </div>;
     })}
+    {received && <InvoiceReceipts order={order} revision={revision} onSave={onSave} />}
     {!order.cancelled_at && outstanding && <EndOrder action="cancelPurchase" id={order.id} title="Cancelar saldo pendiente" onSave={onSave} />}
   </article>;
 }
@@ -168,12 +170,13 @@ function ProductionCard({ order, revision, onSave }) {
 }
 
 const tabs = [
-  ['purchases','Compras'], ['suppliers','Proveedores'], ['recipes','Recetas'], ['production','Producción'],
+  ['purchases','Compras'], ['suppliers','Proveedores'], ['payables','Cuentas por pagar'], ['recipes','Recetas'], ['production','Producción'],
 ];
 const saveMessages = {
   createSupplier:'Proveedor creado.', createPurchase:'Orden de compra creada.', receive:'Recepción y entrada de inventario registradas.',
   cancelPurchase:'Saldo pendiente cancelado.', createRecipe:'Versión de receta guardada.', plan:'Orden de producción planificada.',
   complete:'Producción completada y registrada en Kardex.', cancelProduction:'Orden de producción cancelada.',
+  invoice:'Documento vinculado a las recepciones.', approveDifference:'Diferencia conciliada.', supplierPayment:'Pago a proveedor registrado.',
 };
 
 function SupplyList({ view, data, revision, onSave }) {
@@ -185,6 +188,7 @@ function SupplyList({ view, data, revision, onSave }) {
     {result.data.rows.length === 0 && <p>Esta página no tiene registros.</p>}
     {result.data.rows.map(order => {
       if (view === 'purchases') return <PurchaseCard key={order.id} order={order} revision={revision} onSave={onSave} />;
+      if (view === 'payables') return <PayableCard key={order.id} invoice={order} revision={revision} onSave={onSave} />;
       if (view === 'recipes') return <RecipeCard key={order.id} recipe={order} warehouses={data.warehouses} onSave={onSave} />;
       return <ProductionCard key={order.id} order={order} revision={revision} onSave={onSave} />;
     })}
