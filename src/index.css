@@ -1104,6 +1104,18 @@ h1, h2, h3, h4, h5, h6 {
   margin-bottom: 15px;
 }
 
+.admin-user-avatar {
+  display: grid;
+  flex: 0 0 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  background: #94314c;
+  color: #fff;
+  font-size: .85rem;
+  font-weight: 700;
+}
+
 /* Wide field beside a narrow one; stacks on phones (see the 600px block). */
 .admin-split {
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);

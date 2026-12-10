@@ -1,18 +1,22 @@
 .management-home { display: grid; gap: 18px; }
-.site-protected .admin-business-layout .admin-sidebar.glass {
+.admin-business-layout .admin-sidebar.glass {
   --primary-color: #68d4e8;
+  --heading-color: #f2f6f8;
   --text-dark: #f2f6f8;
   --text-light: #bdd0d9;
   --bg-secondary: #263239;
   --border-color: #485a65;
-  background: #172126 !important;
-  border-color: #485a65 !important;
+  --success: #b1f5cb;
+  --warning: #ffdb8a;
+  --danger: #ffb2ba;
+  background: #172126;
+  border-color: var(--border-color);
   color: var(--text-dark);
 }
-.admin-business-layout .admin-sidebar .sidebar-btn { color: #f2f6f8; }
-.admin-business-layout .admin-sidebar .sidebar-btn:is(:hover, .active) { background: #304751; color: #a1e9f7; }
-.admin-business-layout .admin-sidebar .sidebar-group-title { color: #bdd0d9; }
-.admin-business-layout .admin-sidebar .admin-sync-badge { color: #b1f5cb !important; }
+.admin-business-layout .admin-sidebar .sidebar-btn { color: var(--text-dark); }
+.admin-business-layout .admin-sidebar .sidebar-btn:is(:hover, :focus-visible, .active) { background: #304751; color: #a1e9f7; }
+.admin-business-layout .admin-sidebar .sidebar-group-title { color: var(--text-light); }
+.admin-business-layout .admin-sidebar .admin-user-avatar { background: #245267; }
 .management-dashboard {
   --panel: #263239;
   --panel-bg: #172126;
@@ -30,7 +34,7 @@
 }
 .management-brand { margin: 0; padding-bottom: 13px; border-bottom: 1px solid var(--panel-line); color: var(--panel-accent); font-size: 1.35rem; font-weight: 850; }
 .management-brand span { margin-inline-start: 4px; color: var(--panel-muted); font-size: .8rem; font-weight: 650; }
-.site-protected .management-dashboard h1 { margin: 0; color: var(--panel-text) !important; font: 750 clamp(1.35rem, 3vw, 2rem)/1.15 var(--fz-sans); }
+.management-dashboard .management-summary-head h1 { margin: 0; color: var(--panel-text); font: 750 clamp(1.35rem, 3vw, 2rem)/1.15 var(--font-body); }
 .management-summary-head p, .management-insight p { margin: 5px 0 0; color: var(--panel-muted); font-size: .86rem; }
 .management-kpis, .management-insights { display: grid; gap: 10px; }
 .management-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -39,11 +43,12 @@
 .management-kpis article { display: grid; align-content: start; gap: 4px; }
 .management-kpis article span, .management-kpis article small { color: var(--panel-muted); font-size: .79rem; }
 .management-kpis strong { font-size: clamp(1.18rem, 2.2vw, 1.75rem); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.site-protected .management-dashboard h2 { color: var(--panel-text) !important; margin: 0; font: 700 1rem/1.2 var(--fz-sans); }
+.management-dashboard .management-insight h2 { color: var(--panel-text); margin: 0; font: 700 1rem/1.2 var(--font-body); }
 .management-bars, .management-top-products { list-style: none; padding: 0; margin: 14px 0 0; }
 .management-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(3px, 1vw, 10px); }
-.management-bars li { display: grid; grid-template-rows: auto 104px auto; gap: 5px; text-align: center; }
-.management-bar-value, .management-bars time { color: var(--panel-muted); font-size: clamp(.63rem, 1.03vw, .8rem); overflow-wrap: anywhere; }
+.management-bars li { display: grid; grid-template-rows: 2em 104px auto; gap: 5px; text-align: center; }
+.management-bar-value, .management-bars time { color: var(--panel-muted); font-size: clamp(.75rem, 1.03vw, .85rem); line-height: 1.2; overflow-wrap: anywhere; }
+.management-bar-value { align-self: end; }
 .management-bar-track { display: flex; align-items: flex-end; padding-inline: 10%; border-bottom: 1px solid var(--panel-line); background: repeating-linear-gradient(to top, transparent 0 25px, #ffffff12 25px 26px); }
 .management-bar-track span { width: 100%; border-radius: 5px 5px 0 0; background: linear-gradient(#68d4e8, #2389a3); }
 .management-top-products { display: grid; gap: 11px; }

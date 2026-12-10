@@ -964,7 +964,7 @@ export default function AdminPanel({
           padding: '4px 10px',
           borderRadius: '12px',
           backgroundColor: isCloudSynced ? 'rgba(46, 204, 113, 0.1)' : 'rgba(241, 196, 15, 0.1)',
-          color: isCloudSynced ? 'var(--success)' : 'var(--secondary-color)',
+          color: isCloudSynced && !syncIssue ? 'var(--success)' : 'var(--warning)',
           width: 'fit-content'
         }}>
           {isCloudSynced && (
@@ -999,18 +999,7 @@ export default function AdminPanel({
             alignItems: 'center',
             gap: '10px'
           }}>
-            <div style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              background: 'linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%)',
-              color: 'white',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 'bold',
-              fontSize: '0.85rem'
-            }}>
+            <div className="admin-user-avatar" aria-hidden="true">
               {(currentUser.name || currentUser.username || 'U').charAt(0).toUpperCase()}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>

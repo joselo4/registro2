@@ -70,6 +70,7 @@ La línea base se registró antes de calificar los requisitos de entrega.
 
 ## Registro de cambios
 
+- Se corrigió el contraste de los títulos, el menú lateral y el estado de sincronización del panel. Los estilos usan la estructura real de administración. La prueba de Chrome con axe pasó 18 combinaciones de pantalla y tema, incluidas rutas, caja, editor, tienda, personalizador, checkout y el panel sin conexión. Pasaron 251 pruebas de código, 46 de vistas, lint y la compilación.
 - La portada usa una paleta azul clara y más espacio para el producto. La carta muestra fondos suaves tras las fotos y el personalizador refuerza la vista previa y el botón de compra. La versión móvil se comprobó en Chrome a 393 y 320 px. Lighthouse móvil local obtuvo 96 en rendimiento y 100 en accesibilidad automatizada.
 - El centro de gestión incorpora ventas del día, pedidos cobrados, ticket promedio, barras de siete días y productos más vendidos. La utilidad bruta de caja se calcula por separado con los costos registrados en el POS. Las fechas usan la zona horaria de Lima.
 - Se retiró la excepción de permisos por correo antiguo. El seguimiento por código oculta el contacto del repartidor y el autor de los cambios. El comprobante privado conserva el contacto. Checkout, cupones y analítica validan el tamaño de entrada al leer el cuerpo. Las notificaciones abren URLs del sitio.
