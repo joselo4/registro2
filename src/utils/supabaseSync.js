@@ -1,7 +1,8 @@
 import { supabase } from './supabaseClient';
 import { fetchAllSyncRows } from './orderRepository.js';
 import { apiUrl, currentSession, fetchOperatorOrders } from './apiClient.js';
-import { PUBLIC_STORE_KEYS, PUBLIC_PRODUCT_KEYS, publicCatalogData, readPublicCatalog, savePublicCatalog } from './publicCatalogCache.js';
+import { PUBLIC_STORE_KEYS, PUBLIC_PRODUCT_KEYS, publicCatalogData, storefrontCatalogData, readPublicCatalog, savePublicCatalog } from './publicCatalogCache.js';
+import { resolvePopsicles } from './popsicleCatalog.js';
 import { canOpenModule } from './adminModules.js';
 
 // ─── Caché en memoria para reducir egress de Supabase ───────────────────────
@@ -43,7 +44,7 @@ async function fetchEdgeCatalog(timeoutMs = 5000) {
     const response = await fetch(apiUrl('/api/catalog'), { signal: controller?.signal });
     if (!response.ok) return null;
     const payload = await response.json();
-    return payload?.ok && payload.data && typeof payload.data === 'object' ? publicCatalogData(payload.data) : null;
+    return payload?.ok && payload.data && typeof payload.data === 'object' ? storefrontCatalogData(payload.data) : null;
   } catch {
     return null;
   } finally {
@@ -96,6 +97,7 @@ export const fetchSyncedData = async (isAdmin = false, activeSession = null) => 
       (rowsResult.value || []).forEach(row => {
         syncData[row.key] = row.value;
       });
+      if (!rowsError) syncData.popsicles = resolvePopsicles(syncData.popsicles);
       const operatorOrders = ordersResult.value || null;
       if (rowsError && ordersError) throw ordersError;
       if (operatorOrders) {
@@ -135,7 +137,7 @@ export const fetchSyncedData = async (isAdmin = false, activeSession = null) => 
           ({ data, error } = await supabase.from('helados_sync').select('key,value').in('key', PUBLIC_STORE_KEYS));
         }
         if (error) throw error;
-        Object.assign(syncData, publicCatalogData(Object.fromEntries((data || []).map(row => [row.key, row.value]))));
+        Object.assign(syncData, storefrontCatalogData(Object.fromEntries((data || []).map(row => [row.key, row.value]))));
       }
       savePublicCatalog(syncData);
     }
@@ -426,7 +428,7 @@ export const subscribeToSync = (onUpdateCallback, isAdmin = false, tableNumber =
           { event: '*', schema: 'public', table: 'helados_sync' },
           (payload) => {
             const key = payload.new?.key || payload.old?.key;
-            const val = payload.new?.value || null;
+            const val = key === 'popsicles' ? resolvePopsicles(payload.new?.value) : payload.new?.value || null;
             if (key) {
               if (isAdmin) {
                 invalidateSyncCache();

@@ -1,5 +1,5 @@
 import { createAdminClient, fail, sameOriginRequest } from './_security.js';
-import { PUBLIC_STORE_KEYS, publicCatalogData } from '../../src/utils/publicCatalogCache.js';
+import { PUBLIC_STORE_KEYS, storefrontCatalogData } from '../../src/utils/publicCatalogCache.js';
 
 // Public storefront data served from Cloudflare's cache: with a thousand visitors
 // at once the database sees about one read per edge location every few seconds,
@@ -20,7 +20,7 @@ async function loadCatalog(env, makeClient) {
   const { data, error } = await client.from('helados_sync').select('key,value').in('key', PUBLIC_STORE_KEYS);
   if (error) throw new Error('catalog read failed');
   const values = Object.fromEntries((data || []).map(row => [row.key, row.value]));
-  return JSON.stringify({ ok: true, at: new Date().toISOString(), data: publicCatalogData(values) });
+  return JSON.stringify({ ok: true, at: new Date().toISOString(), data: storefrontCatalogData(values) });
 }
 
 export async function onRequestGet(context, makeClient = createAdminClient, now = Date.now) {
@@ -30,7 +30,7 @@ export async function onRequestGet(context, makeClient = createAdminClient, now 
     if (memory.body && now() - memory.at < MEMORY_MS) return respond(memory.body);
 
     const cache = globalThis.caches?.default;
-    const cacheKey = new Request(new URL('/api/catalog?projection=4', request.url).toString(), { method: 'GET' });
+    const cacheKey = new Request(new URL('/api/catalog?projection=5', request.url).toString(), { method: 'GET' });
     if (cache) {
       const hit = await cache.match(cacheKey);
       if (hit) return hit;

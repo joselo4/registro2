@@ -5,9 +5,9 @@ import {
   INITIAL_BASES, 
   INITIAL_TOPPINGS, 
   INITIAL_PACKS, 
-  INITIAL_POPSICLES,
   INITIAL_ORDERS 
 } from './utils/mockData';
+import { ORIGINAL_POPSICLES, resolvePopsicles } from './utils/popsicleCatalog';
 import { fetchSyncedData, getLastSyncError, updateSyncedData, subscribeToSync, invalidateSyncCache } from './utils/supabaseSync';
 import { supabase } from './utils/supabaseClient';
 import { Capacitor } from '@capacitor/core';
@@ -396,7 +396,7 @@ export default function App() {
 
   const [popsicles, setPopsicles] = useState(() => {
     if (Array.isArray(initialPublicCatalog?.popsicles)) return initialPublicCatalog.popsicles;
-    return safeStorage.getJSON('helados_popsicles', INITIAL_POPSICLES);
+    return safeStorage.getJSON('helados_popsicles', ORIGINAL_POPSICLES);
   });
 
   const [orders, setOrders] = useState(() => {
@@ -1273,7 +1273,7 @@ export default function App() {
           updateStateIfChanged(setPacks, 'packs', value);
           break;
         case 'popsicles':
-          updateStateIfChanged(setPopsicles, 'popsicles', value);
+          updateStateIfChanged(setPopsicles, 'popsicles', resolvePopsicles(value));
           break;
         case 'orders':
           // The old aggregate list (written by outdated devices) must never

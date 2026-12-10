@@ -1,4 +1,5 @@
 import { normalizeStoreLayout } from './storeLayout.js';
+import { resolvePopsicles } from './popsicleCatalog.js';
 
 const KEY = 'friozo_public_catalog_cache_v1';
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -48,6 +49,10 @@ export function publicCatalogData(data) {
     .map(key => [key, key==='store_layout' ? normalizeStoreLayout(data[key])
       : key==='cart_locations' ? publicCartLocations(data[key])
       : PUBLIC_PRODUCT_KEYS.has(key) ? publicProduct(data[key]) : data[key]]));
+}
+
+export function storefrontCatalogData(data) {
+  return publicCatalogData({ ...data, popsicles: resolvePopsicles(data.popsicles) });
 }
 const CACHED_STORE_KEYS = [
   'store_name', 'store_logo', 'store_title', 'store_favicon', 'store_phone',

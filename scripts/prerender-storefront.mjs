@@ -2,9 +2,10 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadEnv } from 'vite';
-import { INITIAL_FLAVORS, INITIAL_PACKS, INITIAL_POPSICLES } from '../src/utils/mockData.js';
+import { INITIAL_FLAVORS, INITIAL_PACKS } from '../src/utils/mockData.js';
+import { ORIGINAL_POPSICLES } from '../src/utils/popsicleCatalog.js';
 import { productPath } from '../src/utils/catalogRoutes.js';
-import { publicCatalogData } from '../src/utils/publicCatalogCache.js';
+import { storefrontCatalogData } from '../src/utils/publicCatalogCache.js';
 import { storefrontCollections, storefrontShellBottom, storefrontShellTop } from './storefront-shell.mjs';
 import { storeCollections } from '../src/utils/storeCollections.js';
 import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES } from '../src/utils/storefrontHero.js';
@@ -36,7 +37,7 @@ async function publicCatalog(env, fetchImpl) {
   const url = env.VITE_SUPABASE_URL;
   const key = env.VITE_SUPABASE_ANON_KEY || env.VITE_SUPABASE_KEY;
   if (!url || !key) {
-    if (env.STATIC_CATALOG_ALLOW_SAMPLE === '1') return { flavors: INITIAL_FLAVORS, packs: INITIAL_PACKS, popsicles: INITIAL_POPSICLES, delivery_fee: 4, free_delivery_threshold: 10, store_phone: '51989466466' };
+    if (env.STATIC_CATALOG_ALLOW_SAMPLE === '1') return { flavors: INITIAL_FLAVORS, packs: INITIAL_PACKS, popsicles: ORIGINAL_POPSICLES, delivery_fee: 4, free_delivery_threshold: 10, store_phone: '51989466466' };
     throw new Error('Faltan las credenciales públicas de Supabase; se cancela la compilación para evitar publicar un catálogo de ejemplo.');
   }
   const endpoint = new URL('/rest/v1/friozo_public_catalog', url);
@@ -56,8 +57,7 @@ async function publicCatalog(env, fetchImpl) {
 
 function validatedCatalog(data) {
   if (!Array.isArray(data?.flavors) || !Array.isArray(data?.packs)) throw new Error('Falta el catálogo público; se cancela la compilación para evitar publicar precios antiguos.');
-  const projected = publicCatalogData(data);
-  return { ...projected, popsicles: Array.isArray(projected.popsicles) ? projected.popsicles : [] };
+  return storefrontCatalogData(data);
 }
 
 function productCard(item, kind) {

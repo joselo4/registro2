@@ -1,11 +1,12 @@
-import { INITIAL_BASES, INITIAL_FLAVORS, INITIAL_PACKS, INITIAL_POPSICLES, INITIAL_TOPPINGS } from './mockData.js';
+import { INITIAL_BASES, INITIAL_FLAVORS, INITIAL_PACKS, INITIAL_TOPPINGS } from './mockData.js';
+import { resolvePopsicles } from './popsicleCatalog.js';
 import { zoneDeliveryFee } from './deliveryZones.js';
 import { checkoutTotals, money } from './checkout.js';
 import { peruDay } from './operations.js';
 
 const EXTRAS = { impulse_fudge: 1.5, impulse_oreo: 1.5, impulse_chispas: 1, impulse_cono: 1.5 };
 const active = entry => entry && entry.active !== false;
-const product = (list, id) => Array.isArray(list) ? list.find(entry => String(entry.id) === String(id) && active(entry)) : null;
+const product = (list, id) => Array.isArray(list) ? list.find(entry => active(entry) && String(entry.id) === String(id)) : null;
 const price = entry => Number(entry?.price);
 const validPrice = (received, expected) => Number.isFinite(expected) && expected >= 0 && Math.abs(money(received) - money(expected)) < 0.011;
 const validConfiguredMoney = value => (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) && Number.isFinite(Number(value)) && Number(value) >= 0;
@@ -48,7 +49,7 @@ export function validateCustomerPricing(order, config) {
     flavors: config.flavors ?? INITIAL_FLAVORS,
     toppings: config.toppings ?? INITIAL_TOPPINGS,
     packs: config.packs ?? INITIAL_PACKS,
-    popsicles: config.popsicles ?? INITIAL_POPSICLES,
+    popsicles: resolvePopsicles(config.popsicles),
     literConfig: config.liter_config ?? { price: 15, maxFlavors: 3 },
   };
   if (order.items.some(item => !validPrice(item.price, catalogItemPrice(item, catalog)))) return 'El precio de un producto cambió. Actualiza el carrito e inténtalo nuevamente.';

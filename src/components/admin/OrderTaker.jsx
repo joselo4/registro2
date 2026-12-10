@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import './ordertaker.css';
 import { generateOrderId } from '../../utils/orderId';
-import { INITIAL_POPSICLES } from '../../utils/mockData';
+import { resolvePopsicles } from '../../utils/popsicleCatalog';
 import { enabledOrderChannels } from '../../utils/orderChannels';
 import { normalizeZones, zoneDeliveryFee } from '../../utils/deliveryZones';
 import { getEnabledPaymentMethods, selectPaymentMethod } from '../../utils/paymentMethods';
@@ -46,7 +46,7 @@ export default function OrderTaker({
     flavors = [],
     toppings = [],
     packs = [],
-    popsicles = [],
+    popsicles,
     literConfig = {},
   } = catalog || {};
 
@@ -163,9 +163,7 @@ export default function OrderTaker({
   const activeBases = bases.filter(b => b && b.active !== false);
   const activeFlavorsList = flavors.filter(f => f && f.active !== false);
 
-  const allPopsicles = popsicles && popsicles.length > 0
-    ? popsicles.filter(p => p && p.active !== false)
-    : INITIAL_POPSICLES;
+  const allPopsicles = resolvePopsicles(popsicles).filter(p => p && p.active !== false);
 
   const allToppings = toppings && toppings.length > 0
     ? toppings.filter(t => t && t.active !== false)
