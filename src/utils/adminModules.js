@@ -17,9 +17,8 @@ export const ROLE_OPTIONS = [
 // Role keys used below. They match the roles the server recognises (functions/api/_orderAccess.js).
 export function roleKey(user) {
   if (!user) return '';
-  const email = normalize(user.email);
   const role = normalize(user.role ?? user);
-  if (email === 'admin@donhelado.com' || role.includes('admin')) return 'admin';
+  if (['admin', 'administrador'].includes(role)) return 'admin';
   if (role.includes('operador')) return 'operador';
   if (role.includes('cajero') || role === 'caja') return 'cajero';
   if (role.includes('vendedor')) return 'vendedor';

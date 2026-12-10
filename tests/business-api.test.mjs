@@ -5,6 +5,7 @@ import { onRequestPost as supply } from '../functions/api/supply.js';
 import { onRequestPost as agenda } from '../functions/api/agenda.js';
 import { onRequestPost as credit } from '../functions/api/credit.js';
 import { onRequestPost as publicReservations } from '../functions/api/reservas.js';
+import { onRequestGet as posGet } from '../functions/api/pos.js';
 
 const actor = randomUUID();
 const request = (body, options = {}) => ({
@@ -21,6 +22,23 @@ test('new business endpoints reject foreign origins, suspended sessions and over
     assert.equal((await endpoint(request({}),async () => ({ user:{ id:actor,app_metadata:{role:'Administrador',status:'Suspendido'} },adminClient:{} }))).status,403);
     assert.equal((await endpoint(request({ text:'é'.repeat(18000) }),auth(async () => assert.fail()))).status,413);
   }
+});
+
+test('POS margin uses recorded cents for the Lima business day and requires an administrator', async () => {
+  const context = { request: new Request('https://www.pideanda.com/api/pos?view=margin_today'), env: {} };
+  const denied = await posGet(context, async () => ({ user: { id: actor, app_metadata: { role: 'Vendedor' } }, adminClient: {} }));
+  assert.equal(denied.status, 403);
+  const query = {
+    select() { return this; },
+    gte(column, value) { assert.equal(column, 'created_at'); assert.match(value, /T00:00:00-05:00$/); return this; },
+    lte(column, value) { assert.equal(column, 'created_at'); assert.ok(Number.isFinite(Date.parse(value))); return this; },
+    order() { return this; },
+    async limit() { return { data: [{ total_cents: 1250, cost_cents: 400 }, { total_cents: '700', cost_cents: '740' }] }; },
+  };
+  const response = await posGet(context, async () => ({ user: { id: actor, app_metadata: { role: 'Administrador' } }, adminClient: {
+    from(table) { assert.equal(table, 'friozo_stock_sales'); return query; },
+  } }));
+  assert.deepEqual(await response.json(), { ok: true, count: 2, grossCents: 810 });
 });
 
 test('supply command uses selected units and rejects duplicated ingredients', async () => {

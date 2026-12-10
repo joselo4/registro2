@@ -26,6 +26,27 @@ export function operationsSummary(orders, now) {
   }));
   return {delivered, revenue, yesterday, change: yesterday > 0 ? (revenue-yesterday)/yesterday*100 : null, queue, overdue, average: delivered.length ? revenue/delivered.length : 0, production:[...production].sort((a,b)=>b[1]-a[1])};
 }
+
+export function weeklyOrderSales(orders, now) {
+  const week = Array.from({ length: 7 }, (_, index) => ({ date: peruDay(now - (6 - index) * 86400000), cents: 0, orders: 0 }));
+  const byDate = new Map(week.map(day => [day.date, day]));
+  const products = new Map();
+  for (const order of orders) {
+    if (!isRecognizedSale(order)) continue;
+    const day = byDate.get(peruDay(orderRecognizedAt(order)));
+    const total = Number(order.grandTotal);
+    if (!day || !Number.isFinite(total) || total < 0) continue;
+    day.cents += Math.round(total * 100);
+    day.orders++;
+    for (const item of Array.isArray(order.items) ? order.items : []) {
+      const name = String(item?.productName || item?.name || '').trim();
+      const quantity = Number(item?.quantity);
+      if (name && Number.isFinite(quantity) && quantity > 0) products.set(name, (products.get(name) || 0) + quantity);
+    }
+  }
+  const today = week.at(-1);
+  return { week, today, topProducts: [...products].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5) };
+}
 export function catalogHealth(groups) {
   const rows = groups.flatMap(group => group.items.map(item => ({...item, group:group.key, category:group.name})));
   const measured = rows.filter(p => p.stock !== '' && p.stock != null && Number.isFinite(Number(p.stock)));

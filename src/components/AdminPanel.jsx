@@ -84,7 +84,7 @@ import ManagementHome from './admin/ManagementHome';
 import Icon from './Icon';
 import UpdateBanner from './admin/UpdateBanner';
 import { botChats } from '../utils/botChats';
-import { ADMIN_MODULES, MODULE_GROUPS, MODULE_IDS, canOpenModule, getModule } from '../utils/adminModules';
+import { ADMIN_MODULES, MODULE_GROUPS, MODULE_IDS, canOpenModule, getModule, isAdminRole } from '../utils/adminModules';
 import { normalizeOrderStatus } from '../utils/orderLifecycle';
 
 // eslint-disable-next-line no-unused-vars
@@ -93,27 +93,18 @@ const isValidEmail = (email) => {
   return re.test(String(email).toLowerCase().trim());
 };
 
-const normalizeText = (value) => (typeof value === 'string' ? value.trim().toLowerCase() : '');
-
-const normalizeRoleLabel = (role, email = '') => {
-  const normalizedEmail = normalizeText(email);
+const normalizeRoleLabel = (role) => {
   const normalizedRole = typeof role === 'string' ? role.trim() : '';
   const lowerRole = normalizedRole.toLowerCase();
 
-  if (normalizedEmail === 'admin@donhelado.com') return 'Administrador';
-  if (lowerRole.includes('admin')) return 'Administrador';
+  if (isAdminRole(lowerRole)) return 'Administrador';
   if (lowerRole.includes('operador')) return 'Operador';
   if (lowerRole.includes('vendedor')) return 'Vendedor';
   if (lowerRole.includes('cocina')) return 'Cocina';
   return normalizedRole || 'Operador';
 };
 
-const isAdminUser = (user) => {
-  if (!user) return false;
-  const email = normalizeText(user.email);
-  const role = normalizeText(user.role);
-  return email === 'admin@donhelado.com' || role.includes('admin');
-};
+const isAdminUser = isAdminRole;
 
 export default function AdminPanel({
   onPlaceOrder,
@@ -441,7 +432,7 @@ export default function AdminPanel({
         // Some Android WebViews only allow notifications from a service worker.
       }
     }
-  }, [orders, canUseNotifications, storeName, playNewOrderSound]);
+  }, [orders, canUseNotifications, storeName, playNewOrderSound, addLog]);
 
   // --- Detector de Nuevos Llamados en Mesa (Alerta Sonora y Visual) ---
   const prevCallsCount = useRef(tableCalls.filter(c => !c.resolved).length);
@@ -488,7 +479,7 @@ export default function AdminPanel({
       }
     }
     prevCallsCount.current = activeCalls.length;
-  }, [tableCalls, soundEnabled, canUseNotifications, playCallWaiterSound]);
+  }, [tableCalls, canUseNotifications, playCallWaiterSound, addLog]);
 
   useEffect(() => {
     if (isLoggedIn && canUseNotifications && window.Notification.permission === 'default') {
@@ -676,7 +667,7 @@ export default function AdminPanel({
             username: user.email.split('@')[0],
             email: user.email,
             name: user.user_metadata?.name || 'Administrador Supabase',
-            role: normalizeRoleLabel(user.app_metadata?.role, user.email),
+            role: normalizeRoleLabel(user.app_metadata?.role),
             status: 'Activo',
             isSupabaseUser: true
           };
@@ -959,7 +950,7 @@ export default function AdminPanel({
   };
 
   return (
-    <div className="admin-layout">
+    <div className={`admin-layout${isTabAllowed('management') ? ' admin-business-layout' : ''}`}>
       {/* Sidebar */}
       <div className="glass admin-sidebar">
         <div className="admin-sidebar-head">
@@ -1066,7 +1057,7 @@ export default function AdminPanel({
           <Icon name="store" size={17} /> Centro de gestión
         </button>}
         {activeTab === 'management' && isTabAllowed('management') && <ManagementHome
-          canOpen={isTabAllowed}
+          canOpen={isTabAllowed} orders={orders} storeName={storeName} synced={isCloudSynced && !syncIssue}
           onNavigate={(tab, subsection) => { if (tab === 'ordertaker') setOrderTakerContext(null); switchTab(tab, subsection); }}
           toValidate={toValidateCount} preparing={moduleBadges.kds.count} delivering={orders.filter(order => order?.status === 'En camino').length}
         />}

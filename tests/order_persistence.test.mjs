@@ -568,7 +568,10 @@ test('staff can move a new customer order through preparation, route and deliver
     assert.equal(current.status, status);
   }
   const publicView = (await (await get(db, 'id=PED-KIT-500')).json()).order;
-  assert.deepEqual(publicView.assignedDriver, { name: 'Carlos', phone: '987654321' });
+  assert.equal(publicView.assignedDriver, undefined);
+  assert.ok(publicView.statusHistory.every(entry => !Object.hasOwn(entry, 'by')));
+  const privateView = (await (await get(db, `id=PED-KIT-500&token=${order.submissionKey}`)).json()).order;
+  assert.equal(privateView.assignedDriver.phone, '987654321');
 
   const driver = { id: 'driver', email: 'driver@example.test', app_metadata: { role: 'Repartidor' } };
   const customDb = database([

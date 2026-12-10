@@ -436,7 +436,7 @@ export const subscribeToSync = (onUpdateCallback, isAdmin = false, tableNumber =
                 const isMyTableCall = tableNumber && key === `order_call_Mesa_${tableNumber}`;
                 if (isPublicKey || isMyTableCall) {
                   invalidateSyncCache();
-                  onUpdateCallback(key, PUBLIC_PRODUCT_KEYS.has(key) ? publicCatalogData({ [key]: val })[key] : val);
+                  onUpdateCallback(key, PUBLIC_PRODUCT_KEYS.has(key) || key === 'cart_locations' ? publicCatalogData({ [key]: val })[key] : val);
                 }
               }
             }

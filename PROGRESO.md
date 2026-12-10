@@ -70,6 +70,11 @@ La línea base se registró antes de calificar los requisitos de entrega.
 
 ## Registro de cambios
 
+- La portada usa una paleta azul clara y más espacio para el producto. La carta muestra fondos suaves tras las fotos y el personalizador refuerza la vista previa y el botón de compra. La versión móvil se comprobó en Chrome a 393 y 320 px. Lighthouse móvil local obtuvo 96 en rendimiento y 100 en accesibilidad automatizada.
+- El centro de gestión incorpora ventas del día, pedidos cobrados, ticket promedio, barras de siete días y productos más vendidos. La utilidad bruta de caja se calcula por separado con los costos registrados en el POS. Las fechas usan la zona horaria de Lima.
+- Se retiró la excepción de permisos por correo antiguo. El seguimiento por código oculta el contacto del repartidor y el autor de los cambios. El comprobante privado conserva el contacto. Checkout, cupones y analítica validan el tamaño de entrada al leer el cuerpo. Las notificaciones abren URLs del sitio.
+- El mapa escapa los rótulos de Leaflet. El catálogo y la migración 011 limitan la proyección pública a carritos activos con coordenadas válidas, sin correos ni identificadores operativos. La migración conserva la fila original para el personal y pasó dos ejecuciones en PostgreSQL aislado mediante PGlite.
+- Pasaron 251 pruebas de código, 46 de vistas, lint y la compilación con el catálogo público real de 15 páginas. El panel se comprobó en Chrome con datos de prueba aislados. La API pública de reservas respondió HTTP 200 en producción.
 - La portada pública estrena una presentación granate con acceso directo a la carta, al personalizador y a las categorías visibles. La interfaz inicial y React comparten los textos predeterminados. Probado con el catálogo público y Chrome a 1440, 393 y 320 px. Pasaron 246 pruebas de código, 46 de vistas y la compilación con 15 páginas públicas.
 - Los paneles identifican el proyecto Supabase configurado cuando falta un esquema. Rutas de reparto muestra una sola vez el aviso si la configuración y el listado devuelven el mismo error.
 - La portada incorpora navegación visual por categoría con los recursos de FRIOZO. Los accesos usan el catálogo disponible y abren el filtro correspondiente. El prerender incluye las mismas categorías y el enlace de eventos cuando está habilitado.
@@ -96,7 +101,7 @@ La línea base se registró antes de calificar los requisitos de entrega.
 
 ## Bloqueos
 
-- La tienda en producción apunta al proyecto Supabase `thalyjewinfnatwntsqi`. Las migraciones 001–010 aparecen en `dbzcehxtivhirfoagbtz`. La sesión disponible de Supabase carece de acceso al proyecto de producción. Sigue pendiente comprobar el esquema allí y habilitar los módulos afectados.
+- El usuario confirmó que aplicó el paquete 001–010. La API pública de reservas respondió correctamente en producción. Sigue pendiente comprobar la migración 011 en el proyecto Supabase de producción `thalyjewinfnatwntsqi`.
 - Instancia Supabase de preproducción y cuentas de roles para probar Auth, PostgREST, RLS y Realtime integrados. El prerender usa los datos comerciales públicos leídos mediante GET.
 - Hace falta un dispositivo o emulador Android con aceleración habilitada para verificar el WebView.
 - Quedan por definir las reglas operativas de asociación de variantes y presentaciones web a SKU, y de la conciliación contable de ventas de ambos circuitos. Esas funciones permanecen pendientes en la matriz, junto con la revisión manual WCAG 2.2 AA y la habilitación y programación de copias de infraestructura.

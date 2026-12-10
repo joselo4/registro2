@@ -11,6 +11,7 @@ import { isOrderTypeEnabled } from '../../src/utils/orderChannels.js';
 import { clientKey, contactKey, orderLimitError, tableLimitKey } from './_orderLimits.js';
 import { newOrderTelegramText, sendTelegramMessage } from './telegram.js';
 import { notifyStaff } from './_pushStore.js';
+import { businessBody } from './_business.js';
 
 // The server announces each new order itself (Telegram and staff phones), so the notice
 // no longer depends on the customer's phone staying online after checkout.
@@ -66,10 +67,6 @@ const TRACKING_EXPIRED = 'El seguimiento de este pedido terminó: está disponib
 const ORDER_ID_RE = /^PED-[A-Z0-9-]{4,40}$/;
 const RECEIPT_TOKEN_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ownsReceipt = (order, token) => Boolean(RECEIPT_TOKEN_RE.test(String(token || '')) && order?.submissionKey === token);
-const publicDriverView = (driver) => (driver && (driver.name || driver.phone)
-  ? { name: trimText(driver.name, 80), phone: trimText(driver.phone, 40) }
-  : null);
-
 const withStaffDriverPhone = async (client, order) => {
   if (!order?.assignedDriver || order.assignedDriver.phone) return order;
   try {
@@ -91,10 +88,15 @@ const publicTrackingView = (order) => ({
   status: order.status,
   date: order.date,
   updatedAt: order.updatedAt,
-  statusHistory: order.statusHistory,
+  statusHistory: (Array.isArray(order.statusHistory) ? order.statusHistory : [])
+    .map(entry => ({ status: entry?.status, timestamp: entry?.timestamp })),
   customer: { orderType: order.customer?.orderType },
-  ...(publicDriverView(order.assignedDriver) ? { assignedDriver: publicDriverView(order.assignedDriver) } : {}),
   limited: true,
+});
+
+const trackingResult = async (client, order, token) => json({
+  ok: true,
+  order: ownsReceipt(order, token) ? await withStaffDriverPhone(client, order) : publicTrackingView(order),
 });
 
 const cleanOrderId = (value) => String(value || '').replace(/\s+/g, '').toUpperCase();
@@ -265,16 +267,12 @@ export async function onRequestGet({ request, env }, makeClient = createAdminCli
       if (legacyError) return fail(502, 'read', 'No se pudo consultar el historial de pedidos.');
       const order = Array.isArray(legacy?.value) && legacy.value.find(item => cleanOrderId(item?.id) === id);
       if (order && trackingExpired(order)) return fail(410, 'expired', TRACKING_EXPIRED);
-      if (order) {
-        const enriched = await withStaffDriverPhone(adminClient, order);
-        return json({ ok: true, order: ownsReceipt(enriched, receiptToken) ? enriched : publicTrackingView(enriched) });
-      }
+      if (order) return await trackingResult(adminClient, order, receiptToken);
       return fail(404, 'not_found', 'Pedido no encontrado.');
     }
 
     if (trackingExpired(data.value)) return fail(410, 'expired', TRACKING_EXPIRED);
-    const enriched = await withStaffDriverPhone(adminClient, data.value);
-    return json({ ok: true, order: ownsReceipt(enriched, receiptToken) ? enriched : publicTrackingView(enriched) });
+    return await trackingResult(adminClient, data.value, receiptToken);
   } catch (err) {
     return json({ error: err.message || 'Error inesperado.' }, 500);
   }
@@ -286,12 +284,8 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
   try {
     if (!sameOriginRequest(request)) return fail(403, 'origin', 'Origen no permitido.');
 
-    let body;
-    try {
-      body = await request.json();
-    } catch {
-      return fail(400, 'input', 'Solicitud inválida.');
-    }
+    const body = await businessBody(request, 150000);
+    if (body instanceof Response) return body;
     if (body?.action === 'update') {
       const client = await makeClient(env);
       const user = await staffSession(request, client);

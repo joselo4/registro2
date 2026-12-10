@@ -34,7 +34,8 @@ test('el administrador puede delimitar módulos de un operador o asignar funcion
 
   assert.equal(canOpenModule({ email: 'v@x.com', role: 'Vendedor' }, 'analytics', { 'v@x.com': ['analytics'] }), false);
   assert.equal(canOpenModule({ email: 'rep@x.com', role: 'Repartidor' }, 'users', { 'rep@x.com': ['users'] }), false);
-  assert.equal(canOpenModule({ email: 'admin@donhelado.com', role: '' }, 'analytics', {}), true);
+  assert.equal(canOpenModule({ email: 'admin@donhelado.com', role: '' }, 'analytics', {}), false);
+  assert.equal(canOpenModule({ email: 'admin@donhelado.com', role: 'Repartidor' }, 'orders', {}), false);
 });
 
 test('la lista guardada se limpia, bloquea módulos exclusivos de admin y sigue el orden del menú', () => {

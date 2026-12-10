@@ -1,5 +1,6 @@
 import { fail, getAuthenticatedUser, json } from './_security.js';
 import { businessAccess, businessBody, businessError, cents, civilDate, clean, insertBusinessRecord, listChoices, text, uuid } from './_business.js';
+import { peruDay } from '../../src/utils/operations.js';
 
 const PAGE = 25;
 const channels = new Set(['minorista','mayorista']);
@@ -11,6 +12,26 @@ const quantity = value => {
 };
 const shiftFields = 'id,warehouse_id,warehouse_code,warehouse_name,opened_at,closed_at,opening_cents,counted_cents,cash_expected_cents,sold_cents,cost_cents,credit_cents,paid_cents,recovered_cents';
 
+async function dailyMargin(client, now) {
+  const since = `${peruDay(now)}T00:00:00-05:00`;
+  const until = new Date(now).toISOString();
+  const pageSize = 500;
+  let cursor;
+  let count = 0;
+  let grossCents = 0;
+  for (;;) {
+    let query = client.from('friozo_stock_sales').select('id,total_cents,cost_cents')
+      .gte('created_at', since).lte('created_at', until).order('id').limit(pageSize);
+    if (cursor) query = query.gt('id', cursor);
+    const { data, error } = await query;
+    if (error) return errorResponse(error);
+    count += data.length;
+    for (const sale of data) grossCents += Number(sale.total_cents) - Number(sale.cost_cents);
+    if (data.length < pageSize) return json({ ok: true, count, grossCents });
+    cursor = data.at(-1).id;
+  }
+}
+
 export async function onRequestGet(context, authenticate = getAuthenticatedUser) {
   try {
     const access = await businessAccess(context,authenticate);
@@ -18,6 +39,7 @@ export async function onRequestGet(context, authenticate = getAuthenticatedUser)
     const { client } = access;
     const params = new URL(context.request.url).searchParams;
     const view = params.get('view') || 'setup';
+    if (view === 'margin_today') return await dailyMargin(client, Date.now());
     if (view === 'setup') {
       const [warehouses,items,accounts,shifts] = await Promise.all([
         listChoices(client,'friozo_warehouses','id,code,name','code'),

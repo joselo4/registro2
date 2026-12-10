@@ -19,7 +19,7 @@ import { suggestFreeDeliveryCloser } from './utils/cartSuggestions';
 import { isGoogleMeasurementId, toGa4Event, toMetaPayload } from './utils/commerceAnalytics';
 import { configureWebVitalsMonitoring } from './utils/performanceMonitoring';
 import { readRememberedOperator } from './utils/rememberedOperator';
-import { readEmbeddedCatalog } from './utils/publicCatalogCache';
+import { publicCartLocations, readEmbeddedCatalog } from './utils/publicCatalogCache';
 import { reconcileCart } from './utils/cartRepricing';
 import { recordFunnelEvent, recordVisit } from './utils/storeAnalytics';
 import { normalizeOrderCode } from './utils/orderId';
@@ -127,13 +127,11 @@ const DEFAULT_STAFF_USERS = [
   { email: 'delivery@donhelado.com', name: 'Repartidor de Turno', role: 'Repartidor', status: 'Activo', phone: '987654321' }
 ];
 
-const normalizeRoleLabel = (role, email = '') => {
-  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+const normalizeRoleLabel = (role) => {
   const normalizedRole = typeof role === 'string' ? role.trim() : '';
   const lowerRole = normalizedRole.toLowerCase();
 
-  if (normalizedEmail === 'admin@donhelado.com') return 'Administrador';
-  if (lowerRole.includes('admin')) return 'Administrador';
+  if (['admin', 'administrador'].includes(lowerRole)) return 'Administrador';
   if (lowerRole.includes('vendedor')) return 'Vendedor';
   if (lowerRole.includes('cocina')) return 'Cocina';
   return normalizedRole || 'Vendedor';
@@ -564,18 +562,7 @@ export default function App() {
   });
 
   // --- Estados de Flujo de Cliente ---
-  const [cartLocations, setCartLocations] = useState(() => {
-    const saved = safeStorage.getItem('helados_cart_locations');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === 'object') return parsed;
-      } catch {
-        return { updatedAt: null, carts: [] };
-      }
-    }
-    return { updatedAt: null, carts: [] };
-  });
+  const [cartLocations, setCartLocations] = useState(() => publicCartLocations(safeStorage.getJSON('helados_cart_locations', {})));
 
   const [view, setView] = useState(() => {
     if (isVendorApp || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('admin') === '1')) return 'admin';
@@ -824,8 +811,7 @@ export default function App() {
       setCartLocations(prev => {
         const serverVal = serverData.cart_locations || { updatedAt: null, carts: [] };
         if (isLoggedIn && prev && prev.updatedAt && serverVal.updatedAt) {
-          if (new Date(serverVal.updatedAt) <= new Date(prev.updatedAt)) {
-            console.log("⏳ Ignorando carga inicial de cart_locations más antigua o igual que la local.");
+          if (new Date(serverVal.updatedAt) < new Date(prev.updatedAt)) {
             return prev;
           }
         }
@@ -870,7 +856,7 @@ export default function App() {
             console.log("🔑 Sesión activa de Supabase recuperada:", session.user.email);
             hasActiveSession = true;
             activeSession = session;
-            const userRole = normalizeRoleLabel(session.user.app_metadata?.role, session.user.email);
+            const userRole = normalizeRoleLabel(session.user.app_metadata?.role);
             const userName = session.user.user_metadata?.name || 'Administrador Supabase';
             setIsLoggedIn(true);
             setCurrentUser({
@@ -927,7 +913,7 @@ export default function App() {
       // silently. So the callback only schedules the work outside the lock.
       const handleAuthEvent = async (event, session) => {
         if (session) {
-          const userRole = normalizeRoleLabel(session.user.app_metadata?.role, session.user.email);
+          const userRole = normalizeRoleLabel(session.user.app_metadata?.role);
           const userName = session.user.user_metadata?.name || 'Administrador Supabase';
           setIsLoggedIn(true);
           setCurrentUser({
@@ -1053,6 +1039,18 @@ export default function App() {
     return false;
   };
 
+  useEffect(() => {
+    if (!supabase || view !== 'locations' || isLoggedIn) return;
+    let active = true;
+    const refresh = async () => {
+      const data = await fetchSyncedData();
+      if (active && data?.cart_locations) setCartLocations(data.cart_locations);
+    };
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    return () => { active = false; clearInterval(timer); };
+  }, [view, isLoggedIn]);
+
   // --- Hook de Sincronización Consolidado y Seguro ---
   const useSyncEffect = (key, value, isJSON = false, syncCloud = true) => {
     const prevValueRef = useRef(value);
@@ -1060,7 +1058,7 @@ export default function App() {
     useEffect(() => {
       // 1. Guardar en localStorage
       const valueStr = isJSON ? JSON.stringify(value) : String(value);
-      safeStorage.setItem(`helados_${key}`, valueStr);
+      safeStorage.setItem(`helados_${key}`, key === 'cart_locations' ? JSON.stringify(publicCartLocations(value)) : valueStr);
 
       // 2. Si los datos no se han cargado de la nube o no está permitido escribir, salir
       if (!isSyncLoaded || !allowCloudWrite.current) {
@@ -1099,7 +1097,7 @@ export default function App() {
           'recommendations'
         ].includes(key) && !key.startsWith('order_');
 
-        const isUserAdmin = currentUser?.role === 'Administrador' || currentUser?.email === 'admin@donhelado.com';
+        const isUserAdmin = currentUser?.role === 'Administrador';
 
         // Si es una clave de configuración/general y el usuario no es Admin, no intentar sincronizar para evitar advertencias de RLS
         if (isConfigKey && !isUserAdmin) {
@@ -2109,7 +2107,7 @@ export default function App() {
           <React.Suspense fallback={<div className="glass" style={{ padding: '40px', textAlign: 'center', fontFamily: 'var(--font-title)', color: 'var(--primary-color)', fontSize: '1.2rem', fontWeight: 'bold' }}>Cargando mapa de carritos...</div>}>
             <CartLocationsView
               mode="public"
-              cartLocations={cartLocations}
+              cartLocations={publicCartLocations(cartLocations)}
               shopConfig={shopConfig}
               showAlert={showAlert}
               onGoToShop={() => setView('shop')}

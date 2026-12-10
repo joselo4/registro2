@@ -94,3 +94,27 @@ test('inventory movements enforce grants, idempotency, Lima expiry and atomic ba
   const log = await db.query('SELECT count(*)::integer AS count FROM public.friozo_stock_movements');
   assert.equal(log.rows[0].count, 5);
 });
+
+test('public map exposes only active coordinate projections while staff retains the operational row', async t => {
+  const db = await fixture(t);
+  const migration = await readFile(new URL('../migrations/011_privacidad_mapa_publico.sql', import.meta.url), 'utf8');
+  const raw = { carts: [
+    { email: 'staff@example.invalid', id: 'private-id', label: 'Centro', active: true, lat: -13, lng: '-73.2', accuracy: 32 },
+    { label: 'Cerrado', active: false, lat: -13, lng: -73 },
+    { label: 'Inválido', active: true, lat: 'sin datos', lng: 1 },
+  ] };
+  await db.query("INSERT INTO public.helados_sync VALUES ('cart_locations', $1)", [JSON.stringify(raw)]);
+  await db.exec(migration);
+  await db.exec(migration);
+  const select = table => db.query(`SELECT value FROM public.${table} WHERE key = 'cart_locations'`);
+  await db.exec('SET ROLE anon');
+  assert.deepEqual((await select('helados_sync')).rows, []);
+  assert.deepEqual((await select('friozo_public_catalog')).rows, [{ value: {
+    updatedAt: null, carts: [{ label: 'Centro', active: true, lat: -13, lng: -73.2, updatedAt: null }],
+  } }]);
+  await db.exec('SET ROLE authenticated');
+  assert.deepEqual((await select('helados_sync')).rows, []);
+  await db.exec("SET test.app_role = 'vendedor'");
+  assert.deepEqual((await select('helados_sync')).rows, [{ value: raw }]);
+  await db.query("UPDATE public.helados_sync SET value = value WHERE key = 'cart_locations'");
+});

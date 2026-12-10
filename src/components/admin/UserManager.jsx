@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { supabase } from '../../utils/supabaseClient';
 import { updateSyncedData } from '../../utils/supabaseSync';
 import { sanitizeHTML } from '../../utils/security';
-import { ADMIN_MODULES, MODULE_GROUPS, ROLE_OPTIONS, roleKey, roleCanUse, defaultModulesForRole, cleanModuleList } from '../../utils/adminModules';
+import { ADMIN_MODULES, MODULE_GROUPS, ROLE_OPTIONS, roleKey, roleCanUse, defaultModulesForRole, cleanModuleList, isAdminRole } from '../../utils/adminModules';
 
 
 const isValidEmail = (email) => {
@@ -10,14 +10,7 @@ const isValidEmail = (email) => {
   return re.test(String(email).toLowerCase().trim());
 };
 
-const normalizeText = (value) => (typeof value === 'string' ? value.trim().toLowerCase() : '');
-
-const isAdminUser = (user) => {
-  if (!user) return false;
-  const email = normalizeText(user.email);
-  const role = normalizeText(user.role);
-  return email === 'admin@donhelado.com' || role.includes('admin');
-};
+const isAdminUser = isAdminRole;
 
 // Defaults per role, role limits and module names live in utils/adminModules.
 const getDefaultAllowedTabsForRole = (role) => defaultModulesForRole(role);

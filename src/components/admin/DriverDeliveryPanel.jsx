@@ -4,6 +4,7 @@ import { customerGpsInfo, isPaymentOnArrival, normalizeOrderStatus, orderPayment
 import { buildWhatsAppHref } from '../../utils/orderMessaging';
 import { notifyOperationalEvent, playCashReminderSound, triggerDeviceVibration } from '../../utils/appAudioNotifications';
 import { DriverRoutes } from './RouteCards.jsx';
+import { isAdminRole } from '../../utils/adminModules';
 
 export default function DriverDeliveryPanel({
   orders = [],
@@ -21,8 +22,7 @@ export default function DriverDeliveryPanel({
 
   const driverId = String(currentUser?.id || '').trim();
   const driverEmail = String(currentUser?.email || '').toLowerCase().trim();
-  const userRole = String(currentUser?.role || '').toLowerCase();
-  const isAdminOrSupervisor = driverEmail === 'admin@donhelado.com' || userRole.includes('admin') || userRole.includes('supervisor');
+  const isAdminOrSupervisor = isAdminRole(currentUser);
 
   // Obtener lista de repartidores disponibles para el filtro (staffUsers + los asignados en pedidos)
   const availableDrivers = useMemo(() => {

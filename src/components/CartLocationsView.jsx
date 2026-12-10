@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { canOpenModule } from '../utils/adminModules';
+import { escapeHTML } from '../utils/security';
+import { validCartCoordinates } from '../utils/publicCatalogCache';
 import Icon from './Icon';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -11,8 +13,6 @@ const DEFAULT_EMPTY_MESSAGE = 'Nuestros carritos saldrán pronto a la calle. Mie
 const DEFAULT_EMPTY_BUTTON = 'Ver carta y pedir delivery';
 
 const normalizeText = (value) => (typeof value === 'string' ? value.trim().toLowerCase() : '');
-
-const hasCoords = (cart) => Number.isFinite(Number(cart?.lat)) && Number.isFinite(Number(cart?.lng));
 
 const toPosition = async () => {
   try {
@@ -59,7 +59,7 @@ const formatTime = (dateIso) => {
 
 const createMarkerIcon = (cart, isMine = false) => {
   const color = isMine ? '#1d7347' : '#b3123f';
-  const label = (cart?.label || cart?.name || 'Carrito').slice(0, 1).toUpperCase();
+  const label = escapeHTML(String(cart?.label || cart?.name || 'Carrito').slice(0, 1).toUpperCase());
 
   return L.divIcon({
     className: 'cart-location-marker',
@@ -132,7 +132,7 @@ export default function CartLocationsView({
     const list = Array.isArray(cartLocations?.carts) ? cartLocations.carts : [];
     return list
       .filter(Boolean)
-      .filter(hasCoords)
+      .filter(validCartCoordinates)
       .filter(cart => (mode === 'public' ? cart.active === true : true))
       .sort((a, b) => new Date(b.updatedAt || b.lastUpdated || 0) - new Date(a.updatedAt || a.lastUpdated || 0));
   }, [cartLocations, mode]);
@@ -323,7 +323,7 @@ export default function CartLocationsView({
         bounds.push([lat, lng]);
         const popupHtml = `
           <div style="min-width: 190px; padding: 4px;">
-            <strong style="font-size: 13px; color: #2d3436;">${cart.label || cart.name || 'Carrito'}</strong><br/>
+            <strong style="font-size: 13px; color: #2d3436;">${escapeHTML(cart.label || cart.name || 'Carrito')}</strong><br/>
             <span style="font-size: 11px; color: #6c5851;">Activo: ${formatTime(cart.updatedAt || cart.lastUpdated)}</span>
             <div style="display: flex; gap: 6px; margin-top: 8px;">
               <a href="https://www.google.com/maps/search/?api=1&query=${lat},${lng}" target="_blank" rel="noopener noreferrer" style="flex: 1; background: #b3123f; color: #ffffff; text-align: center; padding: 6px 8px; border-radius: 999px; text-decoration: none; font-size: 11px; font-weight: bold;">

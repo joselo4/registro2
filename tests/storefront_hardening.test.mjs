@@ -91,6 +91,25 @@ test('malformed order requests are rejected as bad input', async () => {
   assert.equal(response.status, 400);
 });
 
+test('oversized checkout payloads are rejected before accessing the database', async () => {
+  const response = await orderPost({ request: post('/api/order', { body: 'é'.repeat(80000) }), env: {} }, async () => assert.fail('Unexpected database access'));
+  assert.equal(response.status, 413);
+});
+
+test('cart map projects valid active locations and drops entries with private identifiers', async () => {
+  const { publicCatalogData } = await import('../src/utils/publicCatalogCache.js');
+  const publicData = publicCatalogData({ cart_locations: { carts: [
+    { id: 'staff@example.test', email: 'staff@example.test', accuracy: 33, name: 'Empleado', label: 'Centro', active: true, lat: -13, lng: -73 },
+    { label: 'staff@example.test', active: true, lat: '-12.4', lng: '-71.2' },
+    { label: 'Guardado', active: false, lat: -13, lng: -73 },
+    { label: 'Inválido', active: true, lat: null, lng: -73 },
+  ] } });
+  assert.deepEqual(publicData.cart_locations.carts, [
+    { label: 'Centro', active: true, lat: -13, lng: -73, updatedAt: null },
+    { label: 'Carrito', active: true, lat: -12.4, lng: -71.2, updatedAt: null },
+  ]);
+});
+
 test('an old tab reloads once after a deploy instead of showing an error', async () => {
   const { isStaleDeployError, reloadForNewDeploy } = await import('../src/utils/staleDeploy.js');
   assert.equal(isStaleDeployError(new TypeError('Failed to fetch dynamically imported module: /assets/Cart-abc.js')), true);

@@ -3,6 +3,23 @@ import assert from 'node:assert/strict';
 import { onRequestPost as track } from '../functions/api/track.js';
 import { buildStoreReport, onRequestGet as storeReport } from '../functions/api/store-report.js';
 import { cleanFunnelEvents, funnelDayFromKey, limaDay } from '../functions/api/_funnel.js';
+import { weeklyOrderSales } from '../src/utils/operations.js';
+
+test('business dashboard counts only collected deliveries in the Lima calendar and ranks product units', () => {
+  const order = (date, fields = {}) => ({ status: 'Entregado', date, deliveredAt: date, paymentVerified: true,
+    paymentVerifiedAt: date, grandTotal: 12.3, items: [{ name: 'Fresa', quantity: 2 }], ...fields });
+  const result = weeklyOrderSales([
+    order('2026-12-10T04:59:00Z'),
+    order('2026-12-10T05:01:00Z', { items: [{ name: 'Lúcuma', quantity: 4 }] }),
+    order('2026-12-10T05:05:00Z', { paymentVerified: false }),
+    order('2026-12-10T05:06:00Z', { status: 'Cancelado' }),
+    order('2026-12-02T05:00:00Z'),
+  ], Date.parse('2026-12-10T06:00:00Z'));
+  assert.equal(result.week.length, 7);
+  assert.deepEqual(result.today, { date: '2026-12-10', cents: 1230, orders: 1 });
+  assert.equal(result.week.at(-2).orders, 1);
+  assert.deepEqual(result.topProducts, [['Lúcuma', 4], ['Fresa', 2]]);
+});
 
 // Minimal helados_sync model: select/eq/like/gte/is, insert and conditional update.
 function database(initial = []) {

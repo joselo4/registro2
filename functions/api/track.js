@@ -1,4 +1,5 @@
 import { createAdminClient, fail, json, sameOriginRequest, tooManyRequests } from './_security.js';
+import { businessBody } from './_business.js';
 import { addCounts, cleanFunnelEvents, FUNNEL_SHARDS, funnelKey, funnelOverflowKey, limaDay } from './_funnel.js';
 
 const MAX_ATTEMPTS = 6;
@@ -9,10 +10,8 @@ export async function onRequestPost({ request, env }, makeClient = createAdminCl
   try {
     if (!sameOriginRequest(request)) return fail(403, 'origin', 'Origen no permitido.');
     if (tooManyRequests(request, 'track', 40, 60 * 1000)) return fail(429, 'rate', 'Demasiados eventos seguidos.');
-    const text = await request.text();
-    if (text.length > 1000) return fail(413, 'input', 'Solicitud demasiado grande.');
-    let body;
-    try { body = JSON.parse(text || '{}'); } catch { return fail(400, 'input', 'Solicitud inválida.'); }
+    const body = await businessBody(request, 1000);
+    if (body instanceof Response) return body;
     const events = cleanFunnelEvents(body?.events);
     if (!Object.keys(events).length) return json({ ok: true, recorded: 0 });
 

@@ -1,4 +1,5 @@
 import { createAdminClient, fail, json, sameOriginRequest, tooManyRequests } from './_security.js';
+import { businessBody } from './_business.js';
 import { couponIsCurrent } from '../../src/utils/orderPricing.js';
 
 const CODE_RE = /^[A-Z0-9_-]{2,40}$/;
@@ -10,10 +11,8 @@ export async function onRequestPost({ request, env }, makeClient = createAdminCl
     if (!sameOriginRequest(request)) return fail(403, 'origin', 'Origen no permitido.');
     // Slows down anyone trying codes one after another.
     if (tooManyRequests(request, 'coupon', 15, 10 * 60 * 1000)) return fail(429, 'rate', 'Demasiados intentos. Espera unos minutos.');
-    const text = await request.text();
-    if (text.length > 300) return fail(413, 'input', 'Solicitud demasiado grande.');
-    let body;
-    try { body = JSON.parse(text || '{}'); } catch { return fail(400, 'input', 'Solicitud inválida.'); }
+    const body = await businessBody(request, 300);
+    if (body instanceof Response) return body;
     const code = String(body?.code || '').trim().toUpperCase();
     if (!CODE_RE.test(code)) return fail(404, 'invalid', 'Cupón inválido o expirado.');
 

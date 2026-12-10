@@ -23,9 +23,30 @@ function publicProduct(value) {
     .map(([key, field]) => [key, publicProduct(field)]));
 }
 
+export function validCartCoordinates(cart) {
+  return [[cart?.lat, -90, 90], [cart?.lng, -180, 180]].every(([value, min, max]) =>
+    (typeof value === 'number' || (typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value.trim()))) && Number(value) >= min && Number(value) <= max
+  );
+}
+
+export function publicCartLocations(value) {
+  const date = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? value : null;
+  const carts = Array.isArray(value?.carts) ? value.carts : [];
+  return { updatedAt: date(value?.updatedAt), carts: carts
+    .filter(cart => cart?.active === true && validCartCoordinates(cart))
+    .map(cart => ({
+      label: typeof cart.label === 'string' && !cart.label.includes('@') ? cart.label.trim().slice(0, 80) || 'Carrito' : 'Carrito',
+      active: true,
+      lat: Number(cart.lat),
+      lng: Number(cart.lng),
+      updatedAt: date(cart.updatedAt || cart.lastUpdated),
+    })) };
+}
+
 export function publicCatalogData(data) {
   return Object.fromEntries(PUBLIC_STORE_KEYS.filter(key => Object.hasOwn(data, key))
     .map(key => [key, key==='store_layout' ? normalizeStoreLayout(data[key])
+      : key==='cart_locations' ? publicCartLocations(data[key])
       : PUBLIC_PRODUCT_KEYS.has(key) ? publicProduct(data[key]) : data[key]]));
 }
 const CACHED_STORE_KEYS = [

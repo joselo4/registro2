@@ -9,10 +9,9 @@ export const json = (body, status = 200) =>
 
 export const normalizeEmail = (value) => String(value || '').trim().toLowerCase();
 
-export const normalizeRole = (value, fallback = 'Vendedor') => {
-  const lower = String(value || '').trim().toLowerCase();
-  return ({ administrador: 'Administrador', admin: 'Administrador', operador: 'Operador', vendedor: 'Vendedor', cocina: 'Cocina', repartidor: 'Repartidor', cajero: 'Cajero', mozo: 'Mozo' })[lower] || fallback;
-};
+const roleLabels = new Map(Object.entries({ administrador: 'Administrador', admin: 'Administrador', operador: 'Operador', vendedor: 'Vendedor', cocina: 'Cocina', repartidor: 'Repartidor', cajero: 'Cajero', mozo: 'Mozo' }));
+
+export const normalizeRole = (value, fallback = 'Vendedor') => roleLabels.get(String(value || '').trim().toLowerCase()) ?? fallback;
 
 export const fail = (status, step, error) => json({ ok: false, step, error }, status);
 
