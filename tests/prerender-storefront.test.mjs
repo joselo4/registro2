@@ -7,6 +7,7 @@ import { prerenderStorefront } from '../scripts/prerender-storefront.mjs';
 import { readEmbeddedCatalog, readPublicCatalog, savePublicCatalog } from '../src/utils/publicCatalogCache.js';
 import { onRequestGet as catalogGet, resetCatalogMemory } from '../functions/api/catalog.js';
 import { validateCustomerPricing } from '../src/utils/orderPricing.js';
+import { HERO_IMAGE, heroImageSizes, resolveHeroImage } from '../src/utils/storefrontHero.js';
 
 test('public pages contain escaped live products, canonical URLs and a real sitemap', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'friozo-prerender-'));
@@ -60,6 +61,29 @@ test('public catalog cache excludes private data and expires', () => {
   const cached = readPublicCatalog(storage, 2000);
   assert.deepEqual(cached, { store_phone: '51989466466', flavors: [], packs: [] });
   assert.equal(readPublicCatalog(storage, 1000 + 25 * 60 * 60 * 1000), null);
+});
+
+test('cover sizes are bounded and the published cover is consistent before React loads', async t => {
+  assert.deepEqual(heroImageSizes({ desktop: '800', mobile: 40 }), { desktop: 600, mobile: 90 });
+  assert.deepEqual(heroImageSizes({ desktop: '', mobile: false }, true), { desktop: 510, mobile: 190 });
+  assert.equal(resolveHeroImage('javascript:alert(1)'), HERO_IMAGE);
+
+  const folder = await mkdtemp(join(tmpdir(), 'friozo-cover-size-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  await writeFile(join(folder, 'index.html'), await readFile(new URL('../index.html', import.meta.url), 'utf8'));
+  const cover = 'https://images.example.test/temporada.webp';
+  await prerenderStorefront(folder, {
+    env: { STATIC_CATALOG_URL: 'https://shop.example.test/catalog' },
+    fetchImpl: async () => ({ ok: true, json: async () => ({ ok: true, data: {
+      flavors: [], packs: [], store_hero_image: cover,
+      shop_open: { heroImageSize: { desktop: 550, mobile: 220 } },
+    } }) }),
+  });
+  const html = await readFile(join(folder, 'index.html'), 'utf8');
+  assert.ok(html.includes(`<link rel="preload" as="image" href="${cover}"`));
+  assert.ok(html.includes(`class="hero-graphic-premium"><img src="${cover}"`));
+  assert.match(html, /--cover-image-desktop:550px;--cover-image-mobile:220px/);
+  assert.match(html, /"heroImageSize":\{"desktop":550,"mobile":220\}/);
 });
 
 test('missing cloud list restores the published paletas in the API, static pages and checkout', async t => {

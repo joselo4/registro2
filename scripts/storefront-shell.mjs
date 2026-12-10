@@ -1,4 +1,4 @@
-import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES, HOME_HERO_TITLE, HOME_HERO_DESCRIPTION } from '../src/utils/storefrontHero.js';
+import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES, HOME_HERO_TITLE, HOME_HERO_DESCRIPTION, heroImagePresentation } from '../src/utils/storefrontHero.js';
 
 // Static first paint that uses the same markup and CSS classes as the React
 // storefront (navbar, hero and tab bar). The app CSS loads in <head>, so the
@@ -27,16 +27,20 @@ const tabLink = (href, iconName, label, active = false) =>
 // Only same-site paths or https images, matching what the app would render.
 const safeLogo = value => typeof value === 'string' && (/^\/(?!\/)[\w./-]+$/.test(value) || /^https:\/\/[\w.-]+\/[\w./%-]+$/.test(value)) ? value : '/favicon.svg';
 
-export function storefrontShellTop({ startingPrice = '1.50', priceText = '', heading = '', intro = '', whatsapp = 'https://wa.me/51989466466', storeName = 'Friozo', storeLogo = '', reservations = false, isHome = false } = {}) {
+export function storefrontShellTop({ startingPrice = '1.50', priceText = '', heading = '', intro = '', whatsapp = 'https://wa.me/51989466466', storeName = 'Friozo', storeLogo = '', reservations = false, isHome = false, heroImage = HERO_IMAGE, heroImageSize } = {}) {
   const name = escapeHtml(String(storeName || 'Friozo').trim() || 'Friozo');
   const title = heading ? escapeHtml(heading) : isHome ? HOME_HERO_TITLE : 'Qué rico <span>caer en <br>la tentación.</span>';
   const description = intro ? escapeHtml(intro) : isHome ? HOME_HERO_DESCRIPTION : `En <strong>${name}</strong> eliges el sabor y nosotros lo hacemos al momento. Pide tu favorito o crea una mezcla solo tuya.`;
+  const cover = isHome ? heroImagePresentation(heroImageSize, heroImage) : null;
+  const coverStyles = cover ? ` style="${Object.entries(cover.widths).map(([key, value]) => `${key}:${value}`).join(';')}"` : '';
+  const imageSources = heroImage === HERO_IMAGE ? ` srcset="${HERO_SRCSET}" sizes="${cover?.sizes || HERO_SIZES}"` : '';
+  const imageAlt = heroImage === HERO_IMAGE ? 'Cono Friozo con tres bolas de helado artesanal, frutas y chocolate' : 'Helados artesanales de Friozo';
   return `<nav class="navbar glass" aria-label="Principal"><div class="container nav-container">`
     + `<a href="/" class="logo" style="cursor:pointer;display:flex;align-items:center;gap:8px"><img src="${escapeHtml(safeLogo(storeLogo))}" alt="Logo" width="38" height="38" style="width:38px;height:38px;object-fit:contain;border-radius:50%"><span>${name}</span></a>`
     + `<div class="nav-links desktop-only">${navLink('#tienda', 'store', 'Tienda', true)}${navLink('#personalizar', 'sparkle', 'Crear el mío')}${navLink('#carrito', 'bag', 'Mi pedido')}${navLink('#ubicacion', 'pin', 'Ubicación')}${navLink('#rastrear', 'search', 'Rastrear')}<span class="nav-btn theme-toggle">${icon('moon')}<span>Noche</span></span></div>`
     + `<div class="mobile-header-actions" style="align-items:center;gap:8px"><span class="nav-btn-icon theme-toggle" aria-hidden="true">${icon('moon', 20)}</span></div>`
     + `</div></nav>`
-    + `<main class="container" style="padding-bottom:80px;flex:1"><div class="customer-shop"><section class="hero${isHome ? ' storefront-cover' : ''}">`
+    + `<main class="container" style="padding-bottom:80px;flex:1"><div class="customer-shop"><section class="hero${cover ? ` storefront-cover${cover.classes}` : ''}"${coverStyles}>`
     + `<div class="hero-text">`
     + (isHome ? '<p class="storefront-origin">Helados artesanales en Andahuaylas</p>' : '')
     + `<h1 id="startup-title">${title}</h1>`
@@ -44,7 +48,7 @@ export function storefrontShellTop({ startingPrice = '1.50', priceText = '', hea
     + `<div class="hero-cta"><a class="btn btn-primary hero-primary-cta" href="#catalog">${isHome ? 'Ver la carta' : 'Pedir ahora'} ${icon('arrow')}</a><a class="btn btn-secondary" href="#personalizar">${icon('sparkle')} Arma tu helado</a></div>`
     + `<div class="hero-quick-links" aria-label="Acciones rápidas">${reservations ? '<a class="hero-text-link" href="/#reservas">Reservar para un evento</a>' : ''}<a class="hero-text-link whatsapp-link" href="${escapeHtml(whatsapp)}" rel="noopener noreferrer"><span>Preguntar por WhatsApp</span></a><a class="hero-text-link" href="#ubicacion">${icon('pin', 16)} Ver carritos cercanos</a></div></div>`
     + `<div class="hero-image-container"><div class="hero-circle-bg" aria-hidden="true"></div>`
-    + `<div class="hero-graphic-premium"><img src="${HERO_IMAGE}" srcset="${HERO_SRCSET}" sizes="${HERO_SIZES}" alt="Cono Friozo con tres bolas de helado artesanal, frutas y chocolate" fetchpriority="high" decoding="async" width="600" height="600"></div>`
+    + `<div class="hero-graphic-premium"><img src="${escapeHtml(heroImage)}"${imageSources} alt="${imageAlt}" fetchpriority="high" decoding="async" width="600" height="600"></div>`
     + `<div class="hero-price-seal">${priceText ? `<strong>${escapeHtml(priceText)}</strong>` : `<span>Desde</span><strong>S/ ${escapeHtml(startingPrice)}</strong>`}</div></div>`
     + `</section>`;
 }

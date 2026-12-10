@@ -1,0 +1,11 @@
+.hero-size-settings { min-inline-size: 0; margin: 8px 0 0; padding: 12px; border: 1px solid var(--border-color); border-radius: 12px; }
+.hero-size-settings legend { padding: 0 6px; font-weight: 750; }
+.hero-size-settings p { margin: 0 0 10px; color: var(--text-light); font-size: .85rem; }
+.hero-size-devices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.hero-size-device { min-width: 0; display: grid; gap: 7px; }
+.hero-size-controls { display: grid; grid-template-columns: 5rem minmax(0, 1fr); align-items: center; gap: 8px; }
+.hero-size-controls input { min-width: 0; width: 100%; }
+.hero-size-controls input[type=range] { min-height: 44px; accent-color: var(--primary-color); }
+.hero-size-preview { display: grid; min-height: 120px; place-items: center; overflow: hidden; border-radius: 12px; background: #dceff4; }
+.hero-size-preview img { display: block; width: min(100%, var(--hero-preview-width)); height: auto; aspect-ratio: 1; object-fit: contain; }
+@media (max-width: 600px) { .hero-size-devices { grid-template-columns: 1fr; } }

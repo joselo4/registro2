@@ -277,7 +277,7 @@ export default function App() {
   });
 
   const [storeHeroImage, setStoreHeroImage] = useState(() => {
-    return safeStorage.getItem('helados_store_hero_image') || '';
+    return safeStorage.getItem('helados_store_hero_image') ?? initialPublicCatalog?.store_hero_image ?? '';
   });
   const [storeLayout, setStoreLayout] = useState(() => initialPublicCatalog?.store_layout ?? null);
 
@@ -443,20 +443,22 @@ export default function App() {
   };
 
   const [shopConfig, setShopConfig] = useState(() => {
+    const embeddedHeroSize = initialPublicCatalog?.shop_open?.heroImageSize;
+    const defaults = embeddedHeroSize ? { ...DEFAULT_SHOP_CONFIG, heroImageSize: embeddedHeroSize } : DEFAULT_SHOP_CONFIG;
     const saved = safeStorage.getItem('helados_shop_open');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
         if (parsed && typeof parsed === 'object') {
-          return { ...DEFAULT_SHOP_CONFIG, ...parsed };
+          return { ...defaults, ...parsed };
         } else if (typeof parsed === 'boolean') {
-          return { ...DEFAULT_SHOP_CONFIG, open: parsed };
+          return { ...defaults, open: parsed };
         }
       } catch (e) {
         console.warn("Error parsing local shop config:", e);
       }
     }
-    return DEFAULT_SHOP_CONFIG;
+    return defaults;
   });
 
   // Same clock as the order API (Lima time, overnight shifts), re-checked every

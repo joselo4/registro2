@@ -17,6 +17,14 @@ test('storefront renders the public headline, ice cream image and shopping actio
   assert.ok(html.includes('hero-price-seal'));
   assert.ok(html.includes('value-strip'));
 });
+test('home hero uses separate desktop and mobile dimensions without changing the source image', () => {
+  const storeHeroImage = 'https://images.example.test/temporada.webp';
+  const html = renderToStaticMarkup(<CustomerShop {...shop} storeHeroImage={storeHeroImage}
+    shopConfig={{ ...shop.shopConfig, heroImageSize: { desktop: 570, mobile: 240 } }} />);
+  assert.match(html, /storefront-cover cover-image-wide cover-image-wide-mobile/);
+  assert.match(html, /--cover-image-desktop:570px;--cover-image-mobile:240px/);
+  assert.ok(html.includes(`src="${storeHeroImage}"`));
+});
 test('storefront shows the delivery offer once and hides it for tables', () => {
   const deliveryShop = renderToStaticMarkup(<CustomerShop {...shop} deliveryFee={4} freeDeliveryThreshold={10} freeDeliveryEnabled />);
   assert.equal((deliveryShop.match(/class="delivery-banner"/g) || []).length, 1);

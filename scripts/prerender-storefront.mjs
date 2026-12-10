@@ -8,7 +8,7 @@ import { productPath } from '../src/utils/catalogRoutes.js';
 import { storefrontCatalogData } from '../src/utils/publicCatalogCache.js';
 import { storefrontCollections, storefrontShellBottom, storefrontShellTop } from './storefront-shell.mjs';
 import { storeCollections } from '../src/utils/storeCollections.js';
-import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES } from '../src/utils/storefrontHero.js';
+import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES, resolveHeroImage, heroImagePresentation, heroImageSizes } from '../src/utils/storefrontHero.js';
 
 const ORIGIN = 'https://www.pideanda.com';
 const CATEGORIES = [
@@ -42,7 +42,7 @@ async function publicCatalog(env, fetchImpl) {
   }
   const endpoint = new URL('/rest/v1/friozo_public_catalog', url);
   endpoint.searchParams.set('select', 'key,value');
-  endpoint.searchParams.set('key', 'in.(flavors,packs,popsicles,bases,toppings,liter_config,delivery_fee,free_delivery_threshold,store_phone,store_name,store_logo,shop_open,store_layout,catalog_order)');
+  endpoint.searchParams.set('key', 'in.(flavors,packs,popsicles,bases,toppings,liter_config,delivery_fee,free_delivery_threshold,store_phone,store_name,store_logo,store_hero_image,shop_open,store_layout,catalog_order)');
   const options = { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10000) };
   let response = await fetchImpl(endpoint, options);
   if (response.status === 404) {
@@ -66,12 +66,12 @@ function productCard(item, kind) {
   return `<article class="static-product"><a href="${escapeHtml(href)}">${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(item.name)}" loading="lazy" width="160" height="160">` : '<span class="static-product-icon" aria-hidden="true">🍦</span>'}<h3>${escapeHtml(item.name)}</h3></a><p>${escapeHtml(item.description || 'Helado artesanal hecho en Andahuaylas.')}</p><strong>${kind === 'classic' ? 'Desde ' : ''}S/. ${money(item.price)}</strong><a class="static-product-action" href="${escapeHtml(href)}">Ver producto</a></article>`;
 }
 
-export function staticContent({ heading, intro, sections, deliveryText, phone, productName = '', status = true, isHome = false, startingPrice, priceText, storeName, storeLogo, layout, collections = [] }) {
+export function staticContent({ heading, intro, sections, deliveryText, phone, productName = '', status = true, isHome = false, startingPrice, priceText, storeName, storeLogo, layout, collections = [], heroImage, heroImageSize }) {
   const cleanPhone = String(phone || '').replace(/\D/g, '');
   const message = productName ? `Hola Friozo, quiero pedir ${productName}. Confírmenme precio y disponibilidad.` : 'Hola Friozo, quiero hacer un pedido de helados.';
   const whatsapp = /^51\d{9}$/.test(cleanPhone) ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}` : `https://wa.me/51989466466?text=${encodeURIComponent(message)}`;
   // The top mirrors the live storefront; the crawlable catalogue follows below.
-  const top = storefrontShellTop({ startingPrice, priceText, whatsapp, storeName, storeLogo, isHome,
+  const top = storefrontShellTop({ startingPrice, priceText, whatsapp, storeName, storeLogo, isHome, heroImage, heroImageSize,
     reservations:layout?.reservations && (!isHome || collections.length === 0), ...(isHome ? { heading:layout?.title,intro:layout?.description } : { heading,intro }) });
   const categoryLinks = isHome ? storefrontCollections(collections, layout?.reservations) : '';
   if (isHome) {
@@ -84,7 +84,12 @@ export function staticContent({ heading, intro, sections, deliveryText, phone, p
 
 function pageHtml(base, page) {
   let html = base.replace(/<div id="root">[\s\S]*?<\/div>\s*<script src="\/startup\.js"><\/script>/, `<div id="root">${page.content}</div>\n    <script id="friozo-initial-catalog" type="application/json">${safeJson(page.bootstrap)}</script>\n    <script src="/startup.js"></script>`);
-  html = html.replace(`<link rel="preload" as="image" href="${HERO_IMAGE}"`, `<link rel="preload" as="image" imagesrcset="${HERO_SRCSET}" imagesizes="${HERO_SIZES}"`);
+  if (page.heroImage && page.heroImage !== HERO_IMAGE) {
+    html = html.replace(`<link rel="preload" as="image" href="${HERO_IMAGE}" type="image/webp" fetchpriority="high" />`, `<link rel="preload" as="image" href="${escapeHtml(page.heroImage)}" fetchpriority="high" />`);
+  } else {
+    const sizes = page.isHome ? heroImagePresentation(page.heroImageSize, HERO_IMAGE).sizes : HERO_SIZES;
+    html = html.replace(`<link rel="preload" as="image" href="${HERO_IMAGE}"`, `<link rel="preload" as="image" imagesrcset="${HERO_SRCSET}" imagesizes="${sizes}"`);
+  }
   if (!html.includes(page.content)) throw new Error('No se encontró la raíz de la tienda para prerenderizar.');
   const replaceTag = (pattern, value) => { html = html.replace(pattern, value); };
   replaceTag(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(page.title)}</title>`);
@@ -113,6 +118,10 @@ export async function prerenderStorefront(directory = 'dist', options = {}) {
   const phone = catalog.store_phone;
   const prices = (catalog.flavors || []).filter(available).map(item => Number(item.price)).filter(price => price > 0);
   const startingPrice = prices.length ? money(Math.min(...prices)) : '1.50';
+  const configuredImage = resolveHeroImage(catalog.store_hero_image);
+  const heroImage = configuredImage.startsWith('data:') ? HERO_IMAGE : configuredImage;
+  const savedHeroImageSize = catalog.shop_open?.heroImageSize;
+  const heroImageSize = savedHeroImageSize ? heroImageSizes(savedHeroImageSize, heroImage !== HERO_IMAGE) : undefined;
   const base = await readFile(join(root, 'index.html'), 'utf8');
   const bootstrap = Object.fromEntries(['flavors', 'packs', 'popsicles', 'bases', 'toppings', 'liter_config', 'delivery_fee', 'free_delivery_threshold', 'store_phone', 'store_name', 'store_logo', 'store_layout', 'catalog_order'].filter(key => Object.hasOwn(catalog, key)).map(key => [key, catalog[key]]));
   const pages = [{ path: '/', title: 'Friozo | Helados Artesanales, Paletas y Delivery en Andahuaylas', description: 'Elige helados artesanales, paletas y packs en Andahuaylas. Compra en línea o pide por WhatsApp.', heading: 'La carta de FRIOZO', intro: 'Elige tus favoritos y arma tu pedido en minutos.', sections, isHome: true }];
@@ -127,8 +136,13 @@ export async function prerenderStorefront(directory = 'dist', options = {}) {
   for (const page of pages) {
     if (paths.has(page.path)) throw new Error(`Ruta de producto duplicada: ${page.path}`);
     paths.add(page.path);
-    page.bootstrap = bootstrap;
-    page.content = staticContent({ heading: page.heading, intro: page.intro, sections: page.sections, deliveryText, phone, productName: page.productName, isHome: page.isHome, startingPrice, priceText: typeof catalog.shop_open?.heroPriceText === 'string' ? catalog.shop_open.heroPriceText.trim().slice(0, 40) : '', storeName: catalog.store_name, storeLogo: catalog.store_logo, layout:catalog.store_layout, collections });
+    if (page.isHome) Object.assign(page, { heroImage, heroImageSize });
+    page.bootstrap = page.isHome ? {
+      ...bootstrap,
+      store_hero_image: heroImage === HERO_IMAGE ? '' : heroImage,
+      ...(heroImageSize ? { shop_open: { heroImageSize } } : {}),
+    } : bootstrap;
+    page.content = staticContent({ ...page, deliveryText, phone, startingPrice, priceText: typeof catalog.shop_open?.heroPriceText === 'string' ? catalog.shop_open.heroPriceText.trim().slice(0, 40) : '', storeName: catalog.store_name, storeLogo: catalog.store_logo, layout:catalog.store_layout, collections });
     const target = join(root, page.path === '/' ? 'index.html' : `${page.path.slice(1)}index.html`);
     await mkdir(resolve(target, '..'), { recursive: true });
     await writeFile(target, pageHtml(base, page));

@@ -35,7 +35,8 @@ function DeliveryZonesEditor({ zones, onChange }) {
 }
 import SettingsOverview from './SettingsOverview';
 import { AdminImageControl, AdminImagePreview, AdminImageUpload } from './AdminImageControl';
-import { HERO_IMAGE } from '../../utils/storefrontHero';
+import { HERO_IMAGE, heroImageSizes, resolveHeroImage } from '../../utils/storefrontHero';
+import HeroImageSizeSettings from './HeroImageSizeSettings';
 
 const sanitizeUrlToHTTPS = (url) => {
   if (typeof url !== 'string') return '';
@@ -286,6 +287,7 @@ export default function SettingsManager({
       onChangeShopConfig({
         ...localShopConfig,
         promotion,
+        ...(localShopConfig.heroImageSize ? { heroImageSize: heroImageSizes(localShopConfig.heroImageSize, resolveHeroImage(customCoverImage) !== HERO_IMAGE) } : {}),
         attentionLimits: attentionLimits(localShopConfig.attentionLimits),
         deliveryZones: normalizeZones(localShopConfig.deliveryZones),
         smsTemplates: normalizeSmsTemplates(localShopConfig.smsTemplates)
@@ -1071,7 +1073,8 @@ export default function SettingsManager({
               {customCoverImage && <button type="button" className="btn btn-secondary"
                 onClick={() => setLocalStoreHeroImage('')}>Usar imagen original</button>}
             </div>
-            <small>Guarda los ajustes para aplicar un cambio a la portada.</small>
+            <HeroImageSizeSettings source={customCoverImage} value={localShopConfig.heroImageSize} onSave={handleSaveSettings}
+              onChange={heroImageSize => setLocalShopConfig(previous => ({ ...previous, heroImageSize }))} />
           </div>
 
           <div className="form-group" style={{ gridColumn: '1 / -1' }}>

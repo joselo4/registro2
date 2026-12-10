@@ -13,7 +13,7 @@ import { sanitizeHTML } from '../utils/security';
 import { categoryForPath, productPath } from '../utils/catalogRoutes';
 import { quickScoopItem } from '../utils/dessert';
 import { normalizeSearchValue, selectCatalogItems } from '../utils/catalogSearch';
-import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES, HOME_HERO_TITLE, HOME_HERO_DESCRIPTION } from '../utils/storefrontHero';
+import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES, HOME_HERO_TITLE, HOME_HERO_DESCRIPTION, resolveHeroImage, heroImagePresentation } from '../utils/storefrontHero';
 import { normalizeStoreLayout } from '../utils/storeLayout';
 import { storeCollections } from '../utils/storeCollections';
 
@@ -866,7 +866,8 @@ export default function CustomerShop({
     );
   }, [tableNumber, catalogOrder, filter, literConfig, literMatches, catalogFlavors, catalogPacks, catalogPopsicles, setView, handleAddClassicToCart, handleAddPackToCart, handleAddPopsicleToCart, openQuickView, shopConfig, bases, renderAddControl, onStartCustomWithFlavor]);
 
-  const resolvedHeroImage = storeHeroImage || HERO_IMAGE;
+  const resolvedHeroImage = resolveHeroImage(storeHeroImage);
+  const coverImage = hasCollections ? heroImagePresentation(shopConfig.heroImageSize, resolvedHeroImage) : null;
   // The four guarantees: right under the hero on wide screens, after the favourites on phones.
   const renderValueStrip = (variant) => (
     <ul className={`value-strip ${variant}`} aria-label={`Por qué ${storeName || 'Friozo'}`}>
@@ -944,7 +945,7 @@ export default function CustomerShop({
               <span>Ver estado en vivo →</span>
             </button>
           )}
-          <section className={`hero${hasCollections ? ' storefront-cover' : ''}`}>
+          <section className={`hero${coverImage ? ` storefront-cover${coverImage.classes}` : ''}`} style={coverImage?.widths}>
         <div className="hero-text">
           {tableOrdersEnabled && tableNumber && occupiedTables.includes(String(tableNumber)) && checkoutStorage.getItem('helados_active_order_table') === String(tableNumber) && (
             <div 
@@ -1056,8 +1057,8 @@ export default function CustomerShop({
             <img 
               src={resolvedHeroImage}
               srcSet={resolvedHeroImage === HERO_IMAGE ? HERO_SRCSET : undefined}
-              sizes={resolvedHeroImage === HERO_IMAGE ? HERO_SIZES : undefined}
-              alt="Cono Friozo con tres bolas de helado artesanal, frutas y chocolate"
+              sizes={resolvedHeroImage === HERO_IMAGE ? coverImage?.sizes || HERO_SIZES : undefined}
+              alt={resolvedHeroImage === HERO_IMAGE ? 'Cono Friozo con tres bolas de helado artesanal, frutas y chocolate' : 'Helados artesanales de Friozo'}
               width="600"
               height="600"
               fetchPriority="high"
