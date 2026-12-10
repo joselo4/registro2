@@ -7,6 +7,7 @@ const CHANNELS = [
 ];
 
 const SECTIONS = [
+  ['settings-hero-image', 'Imagen de portada'],
   ['settings-payments', '💳 Pagos'],
   ['settings-promotions', '🎁 Promociones'],
   ['settings-operations', '🕒 Horarios y mesas'],

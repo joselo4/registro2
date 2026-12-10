@@ -34,6 +34,8 @@ function DeliveryZonesEditor({ zones, onChange }) {
   );
 }
 import SettingsOverview from './SettingsOverview';
+import { AdminImageControl, AdminImagePreview, AdminImageUpload } from './AdminImageControl';
+import { HERO_IMAGE } from '../../utils/storefrontHero';
 
 const sanitizeUrlToHTTPS = (url) => {
   if (typeof url !== 'string') return '';
@@ -138,6 +140,7 @@ export default function SettingsManager({
   }, [testimonials]);
 
   const [localStoreHeroImage, setLocalStoreHeroImage] = useState(storeHeroImage || '');
+  const customCoverImage = typeof localStoreHeroImage === 'string' ? localStoreHeroImage.trim() : '';
   const [localMetaPixelId, setLocalMetaPixelId] = useState(metaPixelId || '');
   const [localGoogleAnalyticsId, setLocalGoogleAnalyticsId] = useState(googleAnalyticsId || '');
 
@@ -904,43 +907,13 @@ export default function SettingsManager({
             />
           </div>
           <div className="form-group">
-            <label htmlFor="store-logo-input">Emoji o Imagen Logotipo</label>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <input
-                id="store-logo-input"
-                name="store-logo"
-                type="text"
-                className="form-control"
-                placeholder="Emoji o URL"
-                value={localStoreLogo}
-                onChange={(e) => setLocalStoreLogo(e.target.value)}
-                style={{ flex: 1 }}
-              />
-              <label 
-                htmlFor="logo-image-upload" 
-                className="btn btn-secondary" 
-                style={{ 
-                  padding: '8px 12px', 
-                  fontSize: '0.8rem', 
-                  cursor: 'pointer', 
-                  margin: 0, 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  justifyContent: 'center',
-                  gap: '4px',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                📁 {uploadingState.logo ? 'Subiendo...' : 'Subir'}
-              </label>
-              <input 
-                type="file" 
-                accept="image/*" 
-                style={{ display: 'none' }} 
-                id="logo-image-upload" 
-                onChange={(e) => handleImageUpload(e.target.files[0], 'logo', setLocalStoreLogo)} 
-                disabled={uploadingState.logo}
-              />
+            <label htmlFor="store-logo-input">Emoji o imagen del logotipo</label>
+            <div className="admin-image-url">
+              <input id="store-logo-input" name="store-logo" type="text" className="form-control"
+                placeholder="Emoji o URL" value={localStoreLogo} onChange={e => setLocalStoreLogo(e.target.value)} />
+              <AdminImageUpload id="logo-image-upload" label="Subir logotipo" busy={uploadingState.logo}
+                onPick={file => handleImageUpload(file, 'logo', setLocalStoreLogo)} />
+              <AdminImagePreview src={localStoreLogo} name="logotipo" />
             </div>
           </div>
 
@@ -961,8 +934,8 @@ export default function SettingsManager({
           </div>
 
           <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-            <label htmlFor="store-favicon-input" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span>🎨 Ícono de la Web / Favicon de Pestaña</span>
+            <div className="admin-image-url">
+              <label htmlFor="store-favicon-input">Ícono de la pestaña (favicon)</label>
               {localStoreLogo && (
                 <button
                   type="button"
@@ -981,7 +954,7 @@ export default function SettingsManager({
                   🖼️ Usar Mi Logotipo como Ícono
                 </button>
               )}
-            </label>
+            </div>
 
             {/* Vista Previa en Vivo de la Pestaña del Navegador */}
             <div style={{
@@ -991,6 +964,7 @@ export default function SettingsManager({
               padding: '8px 14px',
               marginBottom: '10px',
               display: 'flex',
+              flexWrap: 'wrap',
               alignItems: 'center',
               gap: '10px',
               width: 'fit-content',
@@ -1054,45 +1028,15 @@ export default function SettingsManager({
               ))}
             </div>
 
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <input
-                id="store-favicon-input"
-                name="store-favicon"
-                type="text"
-                className="form-control"
-                placeholder="Ej: 🍦 o enlace de imagen https://..."
-                value={localStoreFavicon}
-                onChange={(e) => setLocalStoreFavicon(e.target.value)}
-                style={{ flex: 1 }}
-              />
-              <label 
-                htmlFor="favicon-image-upload" 
-                className="btn btn-secondary" 
-                style={{ 
-                  padding: '8px 12px', 
-                  fontSize: '0.8rem', 
-                  cursor: 'pointer', 
-                  margin: 0, 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  justifyContent: 'center',
-                  gap: '4px',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                📁 {uploadingState.favicon ? 'Subiendo...' : 'Subir Ícono'}
-              </label>
-              <input 
-                type="file" 
-                accept="image/*" 
-                style={{ display: 'none' }} 
-                id="favicon-image-upload" 
-                onChange={(e) => handleImageUpload(e.target.files[0], 'favicon', setLocalStoreFavicon)} 
-                disabled={uploadingState.favicon}
-              />
+            <div className="admin-image-url">
+              <input id="store-favicon-input" name="store-favicon" type="text" className="form-control"
+                placeholder="Emoji o enlace HTTPS" value={localStoreFavicon} onChange={e => setLocalStoreFavicon(e.target.value)} />
+              <AdminImageUpload id="favicon-image-upload" label="Subir ícono" busy={uploadingState.favicon}
+                onPick={file => handleImageUpload(file, 'favicon', setLocalStoreFavicon)} />
+              <AdminImagePreview src={localStoreFavicon} name="ícono de la pestaña" />
             </div>
             <span style={{ fontSize: '0.7rem', color: 'var(--text-light)' }}>
-              Elige un emoji, sube una imagen personalizada (PNG, WebP, SVG) o pega una URL para que aparezca en la pestaña del navegador y al guardar en pantalla de inicio.
+              Elige un emoji, sube una imagen o pega una URL para mostrar el ícono en el navegador.
             </span>
           </div>
 
@@ -1111,65 +1055,23 @@ export default function SettingsManager({
             <span style={{ fontSize: '0.72rem', color: 'var(--text-light)' }}>Aparece bajo los botones del inicio, junto a "placer sin vueltas".</span>
           </div>
 
-          <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-            <label htmlFor="store-hero-image-input">Imagen del Banner Catálogo (Hero) - Opcional</label>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <input
-                id="store-hero-image-input"
-                name="store-hero-image"
-                type="text"
-                className="form-control"
-                placeholder="Enlace de imagen https://..."
-                value={localStoreHeroImage}
-                onChange={(e) => setLocalStoreHeroImage(e.target.value)}
-                style={{ flex: 1 }}
-              />
-              <label 
-                htmlFor="hero-image-upload" 
-                className="btn btn-secondary" 
-                style={{ 
-                  padding: '8px 12px', 
-                  fontSize: '0.8rem', 
-                  cursor: 'pointer', 
-                  margin: 0, 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  justifyContent: 'center',
-                  gap: '4px',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                📁 {uploadingState.heroImage ? 'Subiendo...' : 'Subir'}
-              </label>
-              <input 
-                type="file" 
-                accept="image/*" 
-                style={{ display: 'none' }} 
-                id="hero-image-upload" 
-                onChange={(e) => handleImageUpload(e.target.files[0], 'heroImage', setLocalStoreHeroImage)} 
-                disabled={uploadingState.heroImage}
-              />
+          <div id="settings-hero-image" className="form-group settings-detail-section" style={{ gridColumn: '1 / -1' }}>
+            <label htmlFor="store-hero-image-input">Imagen de portada de la tienda</label>
+            <div className="admin-image-url">
+              <input id="store-hero-image-input" name="store-hero-image" type="text" className="form-control"
+                placeholder="Enlace HTTPS de la imagen" value={localStoreHeroImage}
+                onChange={e => setLocalStoreHeroImage(e.target.value)} />
+              <AdminImageUpload id="hero-image-upload" label="Subir imagen de portada" busy={uploadingState.heroImage}
+                onPick={file => handleImageUpload(file, 'heroImage', setLocalStoreHeroImage)} />
             </div>
-            {localStoreHeroImage && (
-              <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <img 
-                  src={localStoreHeroImage} 
-                  alt="Vista previa Hero" 
-                  style={{ maxHeight: '80px', borderRadius: '6px', border: '1px solid var(--border-color)' }}
-                />
-                <button 
-                  type="button" 
-                  className="btn btn-secondary" 
-                  style={{ padding: '4px 8px', fontSize: '0.75rem', color: 'var(--danger)', borderColor: 'var(--danger)' }}
-                  onClick={() => setLocalStoreHeroImage('')}
-                >
-                  Quitar Imagen
-                </button>
-              </div>
-            )}
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-light)' }}>
-              Si configuras una imagen, se mostrará en el banner superior del catálogo público. Si la dejas vacía, se usará el cono animado por defecto.
-            </span>
+            <div className="admin-image-controls">
+              <AdminImagePreview src={customCoverImage || HERO_IMAGE} name="portada de la tienda"
+                fallback={<span>Ingresa un enlace HTTPS o sube una imagen.</span>} />
+              <small>{customCoverImage ? 'Imagen personalizada' : 'Cono incluido en la tienda'}</small>
+              {customCoverImage && <button type="button" className="btn btn-secondary"
+                onClick={() => setLocalStoreHeroImage('')}>Usar imagen original</button>}
+            </div>
+            <small>Guarda los ajustes para aplicar un cambio a la portada.</small>
           </div>
 
           <div className="form-group" style={{ gridColumn: '1 / -1' }}>
@@ -2753,49 +2655,11 @@ alter table public.helados_sync enable row level security;`}
             </div>
 
             <div className="form-group">
-              <label style={{ fontSize: '0.75rem', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>
-                Fotografía de Presentación (Litro)
-              </label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                {localLiterImage ? (
-                  <img 
-                    src={localLiterImage} 
-                    alt="Pote Litro" 
-                    width="40"
-                    height="40"
-                    style={{ width: '40px', height: '40px', objectFit: 'contain', border: '1px solid var(--border-color)', borderRadius: '6px' }} 
-                  />
-                ) : (
-                  <span style={{ fontSize: '2rem' }}>🏺</span>
-                )}
-                
-                <div style={{ flex: 1 }}>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    style={{ display: 'none' }}
-                    id="liter-image-upload"
-                    onChange={(e) => handleImageUpload(e.target.files[0], 'liter', setLocalLiterImage)}
-                  />
-                  <label 
-                    htmlFor="liter-image-upload" 
-                    className="btn btn-secondary" 
-                    style={{ padding: '6px 10px', fontSize: '0.75rem', display: 'inline-block', cursor: 'pointer', textAlign: 'center' }}
-                  >
-                    {uploadingState.liter ? '⏳ Subiendo...' : '📷 Subir Foto R2'}
-                  </label>
-                  {localLiterImage && (
-                    <button 
-                       type="button" 
-                       className="btn btn-secondary" 
-                       style={{ padding: '6px 10px', fontSize: '0.75rem', color: 'var(--danger)', borderColor: 'var(--danger)', marginLeft: '6px' }}
-                       onClick={() => setLocalLiterImage('')}
-                     >
-                       Quitar
-                     </button>
-                  )}
-                </div>
-              </div>
+              <span className="admin-image-field-label">Fotografía del pote de un litro</span>
+              <AdminImageControl id="liter-image-upload" name="pote de un litro" image={localLiterImage}
+                fallback={<span aria-hidden="true">🏺</span>} busy={uploadingState.liter}
+                onPick={file => handleImageUpload(file, 'liter', setLocalLiterImage)}
+                onRemove={() => setLocalLiterImage('')} />
             </div>
           </div>
         </div>

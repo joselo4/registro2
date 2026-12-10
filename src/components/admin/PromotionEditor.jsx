@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import PromotionBanner from '../PromotionBanner';
 import { DEFAULT_POPUP_PROMOTION, DEFAULT_WEB_PROMOTION, validatePromotion } from '../../utils/promotion';
+import { AdminImagePreview, AdminImageUpload } from './AdminImageControl';
 
 const dateInput = value => {
   if (!value) return '';
@@ -242,15 +243,11 @@ export default function PromotionEditor({
           ) : (
             field('image', 'Dirección de la imagen')
           )}
-          <label>
-            Subir imagen
-            <input
-              type="file"
+          <div className="admin-image-controls">
+            <AdminImageUpload
               accept="image/jpeg,image/png,image/webp"
-              disabled={uploading}
-              onChange={async e => {
-                const file = e.target.files?.[0];
-                if (!file) return;
+              busy={uploading}
+              onPick={async file => {
                 setUploading(true);
                 try {
                   await onUpload(file, image => updateCurrent('image', image));
@@ -258,12 +255,11 @@ export default function PromotionEditor({
                   setSaveStatus(error.message || 'No se pudo cargar la imagen.');
                 } finally {
                   setUploading(false);
-                  e.target.value = '';
                 }
               }}
             />
-            {uploading && <span role="status">Subiendo imagen…</span>}
-          </label>
+            <AdminImagePreview src={currentPromo.image} name="la promoción" />
+          </div>
           {field('imageAlt', 'Descripción accesible de la imagen')}
           {select('layout', 'Composición', [
             ['image-right', 'Imagen a la derecha'],

@@ -1,0 +1,40 @@
+.admin-image-controls,
+.admin-image-url {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.admin-image-url > .form-control { flex: 1 1 12rem; min-width: 0; }
+.admin-image-field-label { display: block; margin-bottom: 4px; font-size: .8rem; font-weight: 700; }
+.admin-image-preview {
+  display: inline-flex;
+  flex-wrap: wrap;
+  flex: 0 1 auto;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  color: var(--primary-color);
+  font-size: .85rem;
+  font-weight: 700;
+  text-underline-offset: .16em;
+}
+.admin-image-preview img {
+  display: block;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 3px;
+  object-fit: contain;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+.admin-image-preview.is-compact img { width: 36px; height: 36px; }
+.admin-image-missing { color: var(--text-light); font-size: .8rem; }
+.admin-image-upload { position: relative; display: inline-flex; }
+.admin-image-upload input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.admin-image-upload label { cursor: pointer; }
+.admin-image-upload input:focus-visible + label { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.admin-image-upload input:disabled + label { opacity: .65; cursor: wait; }

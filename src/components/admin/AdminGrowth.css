@@ -11,11 +11,18 @@
 .app-release { margin-top: 18px; padding: 18px; border-radius: var(--radius-md, 18px); background: var(--bg-secondary); border: 1px solid var(--border-color); }
 .app-release h3 { margin: 0 0 8px; }
 .app-release-line { margin: 0 0 8px; color: var(--text-light); font-size: .9rem; }
-.app-release-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; align-items: end; margin-top: 10px; }
-.app-release-form label { display: grid; gap: 4px; font-size: .85rem; font-weight: 600; color: var(--text-dark); }
+.app-release-form { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; margin-top: 12px; }
+.app-release-form label { display: grid; min-width: 0; gap: 4px; font-size: .85rem; font-weight: 600; color: var(--text-dark); }
 .app-release-form label.wide { grid-column: 1 / -1; }
 .app-release-form label.check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
-.app-release-form input:not([type=checkbox]), .app-release-form textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-primary); color: var(--text-dark); }
+.app-release-form input:not([type=checkbox]), .app-release-form textarea { box-sizing: border-box; width: 100%; min-width: 0; font: inherit; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-primary); color: var(--text-dark); }
+.app-release-form input[type=file] { overflow: hidden; text-overflow: ellipsis; }
+.app-release-form input[type=checkbox] { flex: none; }
+.app-release-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+@media (max-width: 600px) {
+  .app-release-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-release-form > label:first-child { grid-column: 1 / -1; }
+}
 .app-release-msg { margin: 10px 0 0; font-size: .9rem; }
 .app-release-history { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; }
 .app-release-history li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--bg-primary); font-size: .88rem; font-variant-numeric: tabular-nums; }

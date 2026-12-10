@@ -1218,7 +1218,7 @@ export default function AdminPanel({
         {activeTab === 'stock_pos' && isTabAllowed('stock_pos') && <StockPosManager key={moduleSection} initialView={moduleSection} />}
         {activeTab === 'growth' && isTabAllowed('growth') && <GrowthManager />}
         {activeTab === 'routes' && isTabAllowed('routes') && <DistributionManager orders={orders} />}
-        {activeTab === 'store_layout' && isTabAllowed('store_layout') && <StoreLayoutManager {...{storeName,flavors,packs}} />}
+        {activeTab === 'store_layout' && isTabAllowed('store_layout') && <StoreLayoutManager {...{storeName,storeHeroImage,flavors,packs}} />}
         {activeTab === 'users' && isTabAllowed('users') && (
           <UserManager
             currentUser={currentUser}

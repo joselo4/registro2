@@ -30,7 +30,8 @@ export default function AppReleaseManager() {
 
   const publish = async (event) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     form.set('required', form.get('required') ? 'true' : 'false');
     if (!form.get('file')?.size) { setMessage('Elige el archivo APK.'); return; }
     setBusy(true);
@@ -39,7 +40,7 @@ export default function AppReleaseManager() {
       const next = await postRelease(form, true);
       setState(next);
       setMessage(`Versión ${next.current.versionName} publicada. Los teléfonos la verán al abrir la app.`);
-      event.currentTarget?.reset?.();
+      formElement.reset();
     } catch (error) { setMessage(error.message); } finally { setBusy(false); }
   };
 
@@ -60,8 +61,10 @@ export default function AppReleaseManager() {
         <label>Versión<input name="versionName" placeholder="1.2" defaultValue={ANDROID_VERSION_NAME} required pattern="[0-9][0-9A-Za-z.\-]{0,19}" /></label>
         <label>Código<input name="versionCode" type="number" min={nextCode} defaultValue={nextCode} required /></label>
         <label className="wide">Qué cambió<textarea name="notes" rows={2} maxLength={600} placeholder="Ej.: chats de WhatsApp y avisos de actualización" /></label>
-        <label className="check"><input name="required" type="checkbox" /> Obligatoria (el aviso no se puede cerrar)</label>
-        <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Publicando…' : 'Publicar versión'}</button>
+        <div className="app-release-actions">
+          <label className="check"><input name="required" type="checkbox" /><span>Obligatoria (el aviso no se puede cerrar)</span></label>
+          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Publicando…' : 'Publicar versión'}</button>
+        </div>
       </form>
       {message && <p className="app-release-msg" role="status">{message}</p>}
       {state.history.length > 0 && (

@@ -3,6 +3,7 @@ import { requestLayout } from '../../utils/inventoryClient.js';
 import { normalizeStoreLayout,storeSections } from '../../utils/storeLayout.js';
 import { HERO_IMAGE, HOME_HERO_TITLE, HOME_HERO_DESCRIPTION } from '../../utils/storefrontHero.js';
 import { Pagination } from './BusinessForms.jsx';
+import { AdminImagePreview } from './AdminImageControl';
 import { useAdminListing } from './useAdminListing.js';
 import './warehouse.css';
 import './storeLayout.css';
@@ -16,7 +17,7 @@ const labelFields={
 };
 const dateFormat=new Intl.DateTimeFormat('es-PE',{dateStyle:'short',timeStyle:'short',timeZone:'America/Lima'});
 
-function Preview({ layout, storeName, flavors, packs }) {
+function Preview({ layout, storeName, storeHeroImage, flavors, packs }) {
   const [narrow,setNarrow]=useState(false);
   const products=[...packs,...flavors].filter(item=>item && item.active!==false).slice(0,3);
   return <section className="layout-preview" aria-labelledby="layout-preview-title">
@@ -29,7 +30,7 @@ function Preview({ layout, storeName, flavors, packs }) {
           <p>{layout.description || labelFields.description[2]}</p>
           {layout.reservations && <p className="layout-preview-link">Reservar para un evento</p>}
         </div>
-        <img src={HERO_IMAGE} loading="lazy" alt="" width="100" height="150"/>
+        <AdminImagePreview src={storeHeroImage || HERO_IMAGE} name="portada de la tienda" compact />
       </div>
       {layout.sections.filter(section=>!layout.hidden.includes(section)).map(section=><div className="layout-preview-section" key={section}>
         <strong>{section==='catalog' ? layout.catalogTitle || `La carta de ${storeName || 'Friozo'}`:labels[section]}</strong>
@@ -40,7 +41,7 @@ function Preview({ layout, storeName, flavors, packs }) {
   </section>;
 }
 
-function Editor({ initial,storeName,flavors,packs,onRefresh }) {
+function Editor({ initial,storeName,storeHeroImage,flavors,packs,onRefresh }) {
   const [layout,setLayout]=useState(()=>normalizeStoreLayout(initial.draft || initial.current?.value));
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState(null);
@@ -101,7 +102,7 @@ function Editor({ initial,storeName,flavors,packs,onRefresh }) {
           <button type="button" className="btn btn-primary" disabled={busy} onClick={()=>save('publish')}>Publicar diseño vigente</button>
         </div>
       </section>
-      <Preview {...{layout,storeName,flavors,packs}}/>
+      <Preview {...{layout,storeName,storeHeroImage,flavors,packs}}/>
     </div>
     <details><summary>Historial de diseño</summary>
       {initial.current?.id!==base && <p role="status">Volviendo a consultar el diseño vigente…</p>}
@@ -116,7 +117,7 @@ function Editor({ initial,storeName,flavors,packs,onRefresh }) {
   </>;
 }
 
-export default function StoreLayoutManager({storeName,flavors=[],packs=[]}) {
+export default function StoreLayoutManager({storeName,storeHeroImage,flavors=[],packs=[]}) {
   const [revision,setRevision]=useState(0);
   const [reloadAt,setReloadAt]=useState(0);
   const result=useAdminListing(requestLayout,{page:0},revision);
@@ -127,7 +128,7 @@ export default function StoreLayoutManager({storeName,flavors=[],packs=[]}) {
     </div>
     {!available && !result?.error && <p role="status">Consultando el diseño…</p>}
     {result?.error && <p role="alert">{result.error}</p>}
-    {available && <Editor key={reloadAt} initial={result.data} {...{storeName,flavors,packs}}
+    {available && <Editor key={reloadAt} initial={result.data} {...{storeName,storeHeroImage,flavors,packs}}
       onRefresh={()=>setRevision(value=>value+1)}/>}
   </section>;
 }

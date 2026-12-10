@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { uploadToR2 } from '../../utils/r2Client';
 import { BasePhoto } from '../DessertPreview';
+import { AdminImageControl, AdminImagePreview } from './AdminImageControl';
 import { sanitizeHTML } from '../../utils/security';
 
 
@@ -50,7 +51,7 @@ export default function InventoryManager({
     try {
       const url = await uploadToR2(file, type);
       if (currentObj) {
-        targetSetter({ ...currentObj, image: url });
+        targetSetter(previous => previous && previous.id === currentObj.id ? { ...previous, image: url } : previous);
       } else {
         targetSetter(url);
       }
@@ -538,23 +539,11 @@ export default function InventoryManager({
               <div className="form-group" style={{ gridColumn: '1 / -1' }}><label>Descripción</label><input aria-label="Descripción" type="text" className="form-control" value={newFlavor.description} onChange={(e) => setNewFlavor({ ...newFlavor, description: e.target.value })} /></div>
               
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', marginBottom: '4px', fontSize: '0.8rem', fontWeight: 'bold' }}>Fotografía del Sabor (Cloudflare R2)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  {newFlavor.image ? (
-                    <img src={newFlavor.image} alt="Sabor Preview" style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '6px', border: '1px solid var(--border-color)' }} />
-                  ) : (
-                    <span style={{ fontSize: '1.5rem' }}>🍦</span>
-                  )}
-                  <div style={{ flex: 1 }}>
-                    <input type="file" accept="image/*" style={{ display: 'none' }} id="new-flavor-image-upload" onChange={(e) => handleImageUpload(e.target.files[0], 'flavor', setNewFlavor, newFlavor)} />
-                    <label htmlFor="new-flavor-image-upload" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.75rem', display: 'inline-block', cursor: 'pointer', textAlign: 'center' }}>
-                      {uploadingState.flavor ? '⏳ Subiendo...' : '📷 Subir Foto R2'}
-                    </label>
-                    {newFlavor.image && (
-                      <button type="button" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.75rem', color: 'var(--danger)', borderColor: 'var(--danger)', marginLeft: '6px' }} onClick={() => setNewFlavor({ ...newFlavor, image: '' })}>Quitar</button>
-                    )}
-                  </div>
-                </div>
+                <span className="admin-image-field-label">Foto del sabor</span>
+                <AdminImageControl id="new-flavor-image-upload" name={newFlavor.name || 'sabor'} image={newFlavor.image}
+                  fallback={<span aria-hidden="true">🍦</span>} busy={uploadingState.flavor}
+                  onPick={file => handleImageUpload(file, 'flavor', setNewFlavor, newFlavor)}
+                  onRemove={() => setNewFlavor(previous => ({ ...previous, image: '' }))} />
               </div>
 
               <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '8px', gridColumn: '1 / -1', margin: '5px 0' }}>
@@ -584,23 +573,11 @@ export default function InventoryManager({
               <div className="form-group" style={{ gridColumn: '1 / -1' }}><label>Descripción</label><input aria-label="Descripción" type="text" className="form-control" value={editingFlavor.description} onChange={(e) => setEditingFlavor({ ...editingFlavor, description: e.target.value })} /></div>
               
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', marginBottom: '4px', fontSize: '0.8rem', fontWeight: 'bold' }}>Fotografía del Sabor (Cloudflare R2)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  {editingFlavor.image ? (
-                    <img src={editingFlavor.image} alt="Sabor Preview" style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '6px', border: '1px solid var(--border-color)' }} />
-                  ) : (
-                    <span style={{ fontSize: '1.5rem' }}>🍦</span>
-                  )}
-                  <div style={{ flex: 1 }}>
-                    <input type="file" accept="image/*" style={{ display: 'none' }} id="edit-flavor-image-upload" onChange={(e) => handleImageUpload(e.target.files[0], 'flavor', setEditingFlavor, editingFlavor)} />
-                    <label htmlFor="edit-flavor-image-upload" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.75rem', display: 'inline-block', cursor: 'pointer', textAlign: 'center' }}>
-                      {uploadingState.flavor ? '⏳ Subiendo...' : '📷 Subir Foto R2'}
-                    </label>
-                    {editingFlavor.image && (
-                      <button type="button" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.75rem', color: 'var(--danger)', borderColor: 'var(--danger)', marginLeft: '6px' }} onClick={() => setEditingFlavor({ ...editingFlavor, image: '' })}>Quitar</button>
-                    )}
-                  </div>
-                </div>
+                <span className="admin-image-field-label">Foto del sabor</span>
+                <AdminImageControl id="edit-flavor-image-upload" name={editingFlavor.name || 'sabor'} image={editingFlavor.image}
+                  fallback={<span aria-hidden="true">🍦</span>} busy={uploadingState.flavor}
+                  onPick={file => handleImageUpload(file, 'flavor', setEditingFlavor, editingFlavor)}
+                  onRemove={() => setEditingFlavor(previous => ({ ...previous, image: '' }))} />
               </div>
 
               <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '8px', gridColumn: '1 / -1', margin: '5px 0' }}>
@@ -635,7 +612,7 @@ export default function InventoryManager({
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: f.color || '#ccc' }}></div>
-                        {f.image && <img src={f.image} alt={f.name} style={{ width: '24px', height: '24px', objectFit: 'cover', borderRadius: '4px' }} />}
+                        <AdminImagePreview src={f.image} name={f.name} compact />
                         <span>{f.name}</span>
                         {f.isPremium && <span style={{ fontSize: '0.65rem', backgroundColor: 'rgba(230,126,34,0.15)', color: 'var(--warning)', padding: '2px 6px', borderRadius: '8px', fontWeight: 'bold' }}>⭐ Premium</span>}
                         {f.isPopular && <span style={{ fontSize: '0.65rem', backgroundColor: 'rgba(231,76,60,0.15)', color: 'var(--danger)', padding: '2px 6px', borderRadius: '8px', fontWeight: 'bold' }}>🔥 Popular</span>}
@@ -711,20 +688,10 @@ export default function InventoryManager({
               </div>
               
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', marginBottom: '4px', fontSize: '0.8rem', fontWeight: 'bold' }}>Fotografía del Topping (R2)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  {newTopping.image ? (
-                    <img src={newTopping.image} alt="Topping Preview" style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '6px' }} />
-                  ) : (
-                    <span style={{ fontSize: '1.5rem' }}>🍬</span>
-                  )}
-                  <div style={{ flex: 1 }}>
-                    <input type="file" accept="image/*" style={{ display: 'none' }} id="new-topping-image-upload" onChange={(e) => handleImageUpload(e.target.files[0], 'topping', setNewTopping, newTopping)} />
-                    <label htmlFor="new-topping-image-upload" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.75rem', cursor: 'pointer' }}>
-                      {uploadingState.topping ? '⏳ Subiendo...' : '📷 Subir Foto R2'}
-                    </label>
-                  </div>
-                </div>
+                <span className="admin-image-field-label">Foto del topping</span>
+                <AdminImageControl id="new-topping-image-upload" name={newTopping.name || 'topping'} image={newTopping.image}
+                  fallback={<span aria-hidden="true">🍬</span>} busy={uploadingState.topping}
+                  onPick={file => handleImageUpload(file, 'topping', setNewTopping, newTopping)} />
               </div>
 
               <button type="submit" className="btn btn-primary" style={{ gridColumn: '1 / -1', padding: '6px' }}>Guardar</button>
@@ -747,20 +714,10 @@ export default function InventoryManager({
               </div>
 
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', marginBottom: '4px', fontSize: '0.8rem', fontWeight: 'bold' }}>Fotografía del Topping (R2)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  {editingTopping.image ? (
-                    <img src={editingTopping.image} alt="Topping Preview" style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '6px' }} />
-                  ) : (
-                    <span style={{ fontSize: '1.5rem' }}>🍬</span>
-                  )}
-                  <div style={{ flex: 1 }}>
-                    <input type="file" accept="image/*" style={{ display: 'none' }} id="edit-topping-image-upload" onChange={(e) => handleImageUpload(e.target.files[0], 'topping', setEditingTopping, editingTopping)} />
-                    <label htmlFor="edit-topping-image-upload" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.75rem', cursor: 'pointer' }}>
-                      {uploadingState.topping ? '⏳ Subiendo...' : '📷 Subir Foto R2'}
-                    </label>
-                  </div>
-                </div>
+                <span className="admin-image-field-label">Foto del topping</span>
+                <AdminImageControl id="edit-topping-image-upload" name={editingTopping.name || 'topping'} image={editingTopping.image}
+                  fallback={<span aria-hidden="true">🍬</span>} busy={uploadingState.topping}
+                  onPick={file => handleImageUpload(file, 'topping', setEditingTopping, editingTopping)} />
               </div>
 
               <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '8px' }}>
@@ -788,7 +745,7 @@ export default function InventoryManager({
                   <tr key={t.id}>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        {t.image ? <img src={t.image} alt={t.name} style={{ width: '24px', height: '24px', objectFit: 'cover', borderRadius: '4px' }} /> : '🍬'}
+                        <AdminImagePreview src={t.image} name={t.name} compact fallback="🍬" />
                         <span>{t.name}</span>
                       </div>
                     </td>
@@ -857,16 +814,10 @@ export default function InventoryManager({
               <div className="form-group"><label>Descripción</label><input aria-label="Descripción" type="text" className="form-control" value={newBase.description} onChange={(e) => setNewBase({ ...newBase, description: e.target.value })} /></div>
               
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', marginBottom: '4px', fontSize: '0.8rem', fontWeight: 'bold' }}>Imagen de Envase (R2)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <BasePhoto base={newBase} className="admin-base-photo" />
-                  <div style={{ flex: 1 }}>
-                    <input type="file" accept="image/*" style={{ display: 'none' }} id="new-base-image-upload" onChange={(e) => handleImageUpload(e.target.files[0], 'base', setNewBase, newBase)} />
-                    <label htmlFor="new-base-image-upload" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.75rem', cursor: 'pointer' }}>
-                      {uploadingState.base ? '⏳ Subiendo...' : '📷 Subir Foto R2'}
-                    </label>
-                  </div>
-                </div>
+                <span className="admin-image-field-label">Foto del envase</span>
+                <AdminImageControl id="new-base-image-upload" name={newBase.name || 'envase'} image={newBase.image}
+                  fallback={<BasePhoto base={newBase} className="admin-base-photo" />} busy={uploadingState.base}
+                  onPick={file => handleImageUpload(file, 'base', setNewBase, newBase)} />
               </div>
 
               <button type="submit" className="btn btn-primary" style={{ gridColumn: '1 / -1', padding: '6px' }}>Guardar</button>
@@ -883,16 +834,10 @@ export default function InventoryManager({
               <div className="form-group"><label>Descripción</label><input aria-label="Descripción" type="text" className="form-control" value={editingBase.description} onChange={(e) => setEditingBase({ ...editingBase, description: e.target.value })} /></div>
 
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', marginBottom: '4px', fontSize: '0.8rem', fontWeight: 'bold' }}>Imagen de Envase (R2)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <BasePhoto base={editingBase} className="admin-base-photo" />
-                  <div style={{ flex: 1 }}>
-                    <input type="file" accept="image/*" style={{ display: 'none' }} id="edit-base-image-upload" onChange={(e) => handleImageUpload(e.target.files[0], 'base', setEditingBase, editingBase)} />
-                    <label htmlFor="edit-base-image-upload" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.75rem', cursor: 'pointer' }}>
-                      {uploadingState.base ? '⏳ Subiendo...' : '📷 Subir Foto R2'}
-                    </label>
-                  </div>
-                </div>
+                <span className="admin-image-field-label">Foto del envase</span>
+                <AdminImageControl id="edit-base-image-upload" name={editingBase.name || 'envase'} image={editingBase.image}
+                  fallback={<BasePhoto base={editingBase} className="admin-base-photo" />} busy={uploadingState.base}
+                  onPick={file => handleImageUpload(file, 'base', setEditingBase, editingBase)} />
               </div>
 
               <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '8px' }}>
@@ -919,7 +864,7 @@ export default function InventoryManager({
                   <tr key={b.id}>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <BasePhoto base={b} className="admin-base-photo" />
+                        <AdminImagePreview src={b.image} name={b.name} compact fallback={<BasePhoto base={b} className="admin-base-photo" />} />
                         <span>{b.name}</span>
                       </div>
                     </td>
@@ -1166,20 +1111,10 @@ export default function InventoryManager({
               <div className="form-group"><label>Etiqueta / Badge (Ej: Recomendado)</label><input aria-label="Etiqueta / Badge (Ej: Recomendado)" type="text" className="form-control" value={newPack.badge} onChange={(e) => setNewPack({ ...newPack, badge: e.target.value })} /></div>
 
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', marginBottom: '4px', fontSize: '0.8rem', fontWeight: 'bold' }}>Imagen Publicitaria (R2)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  {newPack.image ? (
-                    <img src={newPack.image} alt="Combo Preview" style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '6px' }} />
-                  ) : (
-                    <span style={{ fontSize: '1.5rem' }}>🎁</span>
-                  )}
-                  <div style={{ flex: 1 }}>
-                    <input type="file" accept="image/*" style={{ display: 'none' }} id="new-pack-image-upload" onChange={(e) => handleImageUpload(e.target.files[0], 'pack', setNewPack, newPack)} />
-                    <label htmlFor="new-pack-image-upload" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.75rem', cursor: 'pointer' }}>
-                      {uploadingState.pack ? '⏳ Subiendo...' : '📷 Subir Foto R2'}
-                    </label>
-                  </div>
-                </div>
+                <span className="admin-image-field-label">Foto del combo</span>
+                <AdminImageControl id="new-pack-image-upload" name={newPack.name || 'combo'} image={newPack.image}
+                  fallback={<span aria-hidden="true">🎁</span>} busy={uploadingState.pack}
+                  onPick={file => handleImageUpload(file, 'pack', setNewPack, newPack)} />
               </div>
 
               <button type="submit" className="btn btn-primary" style={{ gridColumn: '1 / -1', padding: '6px' }}>Guardar Combo</button>
@@ -1198,20 +1133,10 @@ export default function InventoryManager({
               <div className="form-group"><label>Etiqueta / Badge</label><input aria-label="Etiqueta / Badge" type="text" className="form-control" value={editingPack.badge} onChange={(e) => setEditingPack({ ...editingPack, badge: e.target.value })} /></div>
 
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', marginBottom: '4px', fontSize: '0.8rem', fontWeight: 'bold' }}>Imagen Publicitaria (R2)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  {editingPack.image ? (
-                    <img src={editingPack.image} alt="Combo Preview" style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '6px' }} />
-                  ) : (
-                    <span style={{ fontSize: '1.5rem' }}>🎁</span>
-                  )}
-                  <div style={{ flex: 1 }}>
-                    <input type="file" accept="image/*" style={{ display: 'none' }} id="edit-pack-image-upload" onChange={(e) => handleImageUpload(e.target.files[0], 'pack', setEditingPack, editingPack)} />
-                    <label htmlFor="edit-pack-image-upload" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '0.75rem', cursor: 'pointer' }}>
-                      {uploadingState.pack ? '⏳ Subiendo...' : '📷 Subir Foto R2'}
-                    </label>
-                  </div>
-                </div>
+                <span className="admin-image-field-label">Foto del combo</span>
+                <AdminImageControl id="edit-pack-image-upload" name={editingPack.name || 'combo'} image={editingPack.image}
+                  fallback={<span aria-hidden="true">🎁</span>} busy={uploadingState.pack}
+                  onPick={file => handleImageUpload(file, 'pack', setEditingPack, editingPack)} />
               </div>
 
               <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '8px' }}>
@@ -1239,7 +1164,7 @@ export default function InventoryManager({
                   <tr key={p.id}>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        {p.image ? <img src={p.image} alt={p.name} style={{ width: '32px', height: '32px', objectFit: 'cover', borderRadius: '6px' }} /> : '🎁'}
+                        <AdminImagePreview src={p.image} name={p.name} compact fallback="🎁" />
                         <div>
                           <strong>{p.name}</strong>
                           {p.badge && <span style={{ marginLeft: '6px', fontSize: '0.65rem', backgroundColor: 'var(--primary-color)', color: 'var(--bg-secondary)', padding: '1px 5px', borderRadius: '6px', fontWeight: 'bold' }}>{p.badge}</span>}
@@ -1316,14 +1241,10 @@ export default function InventoryManager({
                 <div className="form-group"><label>Etiqueta</label><input aria-label="Etiqueta" className="form-control" value={item.badge || ''} onChange={e => setter({ ...item, badge: e.target.value })} placeholder="Nueva, Tropical, Premium..." /></div>
                 <div className="form-group" style={{ gridColumn: '1 / -1' }}><label>Descripción</label><textarea aria-label="Descripción" rows="2" className="form-control" value={item.description || ''} onChange={e => setter({ ...item, description: e.target.value })} /></div>
                 <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                  <label>Foto del producto</label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    {item.image ? <img src={item.image} alt="Vista previa" style={{ width: 46, height: 62, objectFit: 'contain', borderRadius: 8, background: '#fff' }} /> : <span style={{ fontSize: '2rem' }}>🍭</span>}
-                    <input type="file" accept="image/*" style={{ display: 'none' }} id="popsicle-image-upload" onChange={e => handleImageUpload(e.target.files[0], 'popsicle', setter, item)} />
-                    <label htmlFor="popsicle-image-upload" className="btn btn-secondary" style={{ padding: '7px 11px', fontSize: '0.75rem', cursor: 'pointer' }}>
-                      {uploadingState.popsicle ? '⏳ Subiendo...' : '📷 Subir foto'}
-                    </label>
-                  </div>
+                  <span className="admin-image-field-label">Foto de la paleta</span>
+                  <AdminImageControl id="popsicle-image-upload" name={item.name || 'paleta'} image={item.image}
+                    fallback={<span aria-hidden="true">🍭</span>} busy={uploadingState.popsicle}
+                    onPick={file => handleImageUpload(file, 'popsicle', setter, item)} />
                 </div>
                 <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 8 }}>
                   <button type="submit" className="btn btn-primary">{editingPopsicle ? 'Guardar cambios' : 'Guardar paleta'}</button>
@@ -1339,7 +1260,7 @@ export default function InventoryManager({
               <tbody>
                 {popsicles.map(p => (
                   <tr key={p.id}>
-                    <td><div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>{p.image ? <img src={p.image} alt="" style={{ width: 34, height: 46, objectFit: 'contain' }} /> : '🍭'}<div><strong>{p.name}</strong><div style={{ color: 'var(--text-light)', fontSize: '.72rem' }}>{p.badge}</div></div></div></td>
+                    <td><div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><AdminImagePreview src={p.image} name={p.name} compact fallback="🍭" /><div><strong>{p.name}</strong><div style={{ color: 'var(--text-light)', fontSize: '.72rem' }}>{p.badge}</div></div></div></td>
                     <td>S/ {Number(p.price || 0).toFixed(2)}</td>
                     <td>S/ {Number(p.cost || 0).toFixed(2)}</td>
                     <td><button className="admin-action-btn" onClick={() => onUpdatePopsicles(popsicles.map(x => x.id === p.id ? { ...x, active: x.active === false } : x))}>{p.active !== false ? '🟢 Activa' : '🔴 Oculta'}</button></td>

@@ -45,9 +45,9 @@ export const DEFAULT_WEB_PROMOTION = {
   position: 'above-hero',
 };
 
-export function safePromotionUrl(value, { image = false } = {}) {
+export function safePromotionUrl(value, { image = false, maxImageDataLength = 400000 } = {}) {
   const url = String(value || '').trim();
-  if (image && url.length <= 400000 && /^data:image\/(?:webp|png|jpeg);base64,[a-z0-9+/]+=*$/i.test(url)) return url;
+  if (image && url.length <= maxImageDataLength && /^data:image\/(?:webp|png|jpeg);base64,[a-z0-9+/]+=*$/i.test(url)) return url;
   if (!url || /[\s\\]/.test(url) || [...url].some(char => char.charCodeAt(0) < 32)) return '';
   if (/^\/(?!\/)/.test(url)) return url;
   if (!image && /^#[a-z][\w-]*$/i.test(url)) return url;
