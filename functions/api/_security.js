@@ -138,3 +138,32 @@ export const tooManyRequests = (request, bucket, max, windowMs, now = Date.now()
   if (recentHits.size > 5000) recentHits.delete(recentHits.keys().next().value);
   return false;
 };
+
+// Reads a JSON body without buffering more than `limit` bytes, so a public endpoint
+// cannot be made to hold a huge upload in memory. Invalid JSON gives `fallback`.
+export async function readJsonLimited(request, limit = 16000, fallback = null) {
+  if (Number(request.headers.get('Content-Length')) > limit) return { tooLarge: true };
+  const reader = request.body?.getReader?.();
+  if (!reader) return { body: fallback };
+  const decoder = new TextDecoder();
+  let size = 0;
+  let raw = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        await reader.cancel().catch(() => {});
+        return { tooLarge: true };
+      }
+      raw += decoder.decode(value, { stream: true });
+    }
+    raw += decoder.decode();
+  } catch {
+    return { body: fallback };
+  } finally {
+    try { reader.releaseLock(); } catch { /* already released */ }
+  }
+  try { return { body: JSON.parse(raw) }; } catch { return { body: fallback }; }
+}

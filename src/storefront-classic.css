@@ -726,3 +726,39 @@ body:has(.site-protected) { background: var(--fz-ground, #fff); }
     -webkit-overflow-scrolling: touch;
   }
 }
+
+/* ── Pulido dic-2026: iconos en vez de emoji, objetivos de 44 px, cortes de línea ── */
+.site-protected .keep-together { white-space: nowrap; }
+.site-protected .customer-shop .product-quick-link,
+.site-protected .customer-shop .product-custom-link,
+.site-protected .featured-heading a { display: inline-flex; align-items: center; gap: 4px; }
+.site-protected .featured-heading a { min-height: 44px; flex-shrink: 0; white-space: nowrap; }
+.site-protected .customer-shop .product-custom-link {
+  min-height: 40px; padding: 0; gap: 5px; color: var(--fz-berry-text) !important; font: 700 .8rem var(--fz-sans);
+  text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--fz-berry-text) 40%, transparent); text-underline-offset: 3px;
+}
+.site-protected .customer-shop .product-custom-link:hover { opacity: 1; text-decoration-color: var(--fz-berry-text); }
+.site-protected .catalog-group-title { min-width: 0; }
+.site-protected .catalog-group-more { flex-shrink: 0; white-space: nowrap; }
+
+.site-protected .catalog-quick-chips { gap: 8px; margin: 4px 0 12px; }
+.site-protected .quick-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px;
+  border: 1.5px solid var(--fz-line) !important; background: var(--fz-surface) !important; color: var(--fz-ink) !important;
+  font: 700 .88rem var(--fz-sans); transition: border-color .18s ease, background-color .18s ease, color .18s ease;
+}
+.site-protected .quick-chip .ui-icon { color: var(--fz-berry-text); flex: 0 0 auto; }
+.site-protected .quick-chip:hover { border-color: var(--fz-ink) !important; }
+.site-protected .quick-chip.is-active { background: var(--fz-ink) !important; border-color: var(--fz-ink) !important; color: var(--fz-ground) !important; }
+.site-protected .quick-chip.is-active .ui-icon { color: inherit; }
+.site-protected .quick-chip.is-builder { border-style: dashed !important; border-color: var(--fz-line-strong) !important; color: var(--fz-berry-text) !important; }
+.site-protected .quick-chip.is-builder:hover { border-color: var(--fz-berry-text) !important; }
+.site-protected .product-quick-custom { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+
+@media (max-width: 700px) {
+  /* El pie ya reserva espacio para la barra inferior: sin hueco blanco antes del pie. */
+  .site-protected main.container:has(+ .site-footer) { padding-bottom: 0 !important; }
+  .site-protected .catalog-quick-chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
+  .site-protected .catalog-quick-chips::-webkit-scrollbar { display: none; }
+  .site-protected .quick-chip { flex: 0 0 auto; white-space: nowrap; }
+}

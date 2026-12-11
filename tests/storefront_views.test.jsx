@@ -28,7 +28,7 @@ test('home hero uses separate desktop and mobile dimensions without changing the
 test('storefront shows the delivery offer once and hides it for tables', () => {
   const deliveryShop = renderToStaticMarkup(<CustomerShop {...shop} deliveryFee={4} freeDeliveryThreshold={10} freeDeliveryEnabled />);
   assert.equal((deliveryShop.match(/class="delivery-banner"/g) || []).length, 1);
-  assert.equal((deliveryShop.match(/Delivery S\/ 4\.00 · Gratis desde S\/ 10\.00/g) || []).length, 1);
+  assert.equal((deliveryShop.replace(/<[^>]+>/g, '').match(/Delivery S\/ 4\.00 · Gratis desde S\/ 10\.00/g) || []).length, 1);
   assert.ok(!deliveryShop.includes('catalog-delivery-note'));
   const tableShop = renderToStaticMarkup(<CustomerShop {...shop} deliveryFee={4} tableNumber="2" />);
   assert.ok(!tableShop.includes('delivery-banner'));

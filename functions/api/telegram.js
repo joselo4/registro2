@@ -1,4 +1,4 @@
-import { json, sameOriginRequest, createAdminClient, getAuthenticatedUser, isTrustedAdmin, tooManyRequests } from './_security.js';
+import { json, sameOriginRequest, createAdminClient, getAuthenticatedUser, isTrustedAdmin, tooManyRequests, readJsonLimited } from './_security.js';
 import { orderStaffRole } from './_orderAccess.js';
 import { sendNtfy } from './_pushStore.js';
 import { customerGpsInfo } from '../../src/utils/orderLifecycle.js';
@@ -101,7 +101,9 @@ export async function onRequestPost({ request, env }, makeClient = createAdminCl
       return json({ error: 'Origen no permitido.' }, 403);
     }
 
-    const body = await request.json().catch(() => ({}));
+    const read = await readJsonLimited(request, 8000, {});
+    if (read.tooLarge) return json({ error: 'El mensaje es demasiado largo.' }, 413);
+    const body = read.body && typeof read.body === 'object' && !Array.isArray(read.body) ? read.body : {};
     const { 
       text, 
       parse_mode = 'Markdown', 

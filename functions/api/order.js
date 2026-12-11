@@ -123,8 +123,10 @@ const sanitizeCustomerForCreate = (customer, paymentTiming) => {
   }
   if (customer.operationCode) clean.operationCode = trimText(customer.operationCode, 50);
   if (customer.notes) clean.notes = trimText(customer.notes, 300);
-  if (customer.gps && typeof customer.gps === 'object' && Number.isFinite(Number(customer.gps.lat)) && Number.isFinite(Number(customer.gps.lng))) {
-    clean.gps = { lat: Number(customer.gps.lat), lng: Number(customer.gps.lng) };
+  const lat = Number(customer.gps?.lat);
+  const lng = Number(customer.gps?.lng);
+  if (customer.gps && typeof customer.gps === 'object' && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+    clean.gps = { lat, lng };
   }
   return clean;
 };
@@ -274,7 +276,8 @@ export async function onRequestGet({ request, env }, makeClient = createAdminCli
     if (trackingExpired(data.value)) return fail(410, 'expired', TRACKING_EXPIRED);
     return await trackingResult(adminClient, data.value, receiptToken);
   } catch (err) {
-    return json({ error: err.message || 'Error inesperado.' }, 500);
+    console.error('order read failed:', err);
+    return json({ error: 'No se pudo consultar el pedido. Intenta nuevamente.' }, 500);
   }
 }
 
@@ -533,6 +536,7 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
     if (!existingRow) await announceNewOrder(env, saved.value, waitUntil, adminClient);
     return json({ ok: true, order: saved.value });
   } catch (err) {
-    return json({ error: err.message || 'Error inesperado.' }, 500);
+    console.error('order write failed:', err);
+    return json({ error: 'No se pudo procesar el pedido. Intenta nuevamente.' }, 500);
   }
 }

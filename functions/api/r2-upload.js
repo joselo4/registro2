@@ -16,6 +16,8 @@ export async function onRequestPost({ request, env }) {
     if (error || !user) return fail(401, 'auth', error || 'Sesion requerida.');
     if (!isTrustedStaff(user)) return fail(403, 'authz', 'No tienes permiso para subir imagenes.');
 
+    // Refuse oversized uploads before buffering them.
+    if (Number(request.headers.get('Content-Length')) > 6 * 1024 * 1024) return json({ error: 'La imagen no puede superar 5 MB.' }, 413);
     const formData = await request.formData();
     const file = formData.get('file');
     const prefix = cleanPrefix(formData.get('prefix'));

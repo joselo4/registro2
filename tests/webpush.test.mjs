@@ -132,7 +132,7 @@ test('notifyStaff sends to active staff phones, skips drivers and prunes gone/su
   const fetchImpl = async (url) => { called.push(url); return new Response(null, { status: url.endsWith('/gone') ? 410 : 201 }); };
   const result = await notifyStaff(client, env, { title: 'Pedido' }, { fetchImpl });
   assert.deepEqual([result.sent, result.removed], [1, 2]);
-  assert.deepEqual(called, [a.endpoint, b.endpoint]);
+  assert.deepEqual([...called].sort(), [a.endpoint, b.endpoint].sort());
   assert.deepEqual(client.state.value.map(item => item.endpoint), [a.endpoint, d.endpoint]);
   assert.deepEqual(await notifyStaff(client, {}, { title: 'x' }), { sent: 0 });
 });

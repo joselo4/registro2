@@ -693,7 +693,7 @@ export default function CustomerShop({
                       <div>
                         <h3>{popsicle.name}</h3>
                         <p className="product-desc">{houseMoney(popsicle.description)}</p>
-                        <button type="button" className="product-quick-link" onClick={() => openQuickView('popsicle', popsicle)}>Ver detalles →</button>
+                        <button type="button" className="product-quick-link" onClick={() => openQuickView('popsicle', popsicle)}>Ver detalles <Icon name="arrow" size={14} /></button>
                       </div>
                       <div className="product-price-action">
                         <div className="price-tag">S/ {Number(popsicle.price || 0).toFixed(2)}<span> / unidad</span></div>
@@ -728,7 +728,7 @@ export default function CustomerShop({
                       <div>
                         <h3>Helado Familiar de 1 Litro</h3>
                         <p className="product-desc">Lleva a casa el mejor helado artesanal. Combina tus sabores favoritos (hasta {literConfig?.maxFlavors || 3} sabores) en un pote de un litro para compartir.</p>
-                        <button type="button" className="product-quick-link" onClick={() => openQuickView('liter', literConfig || {})}>Ver detalles →</button>
+                        <button type="button" className="product-quick-link" onClick={() => openQuickView('liter', literConfig || {})}>Ver detalles <Icon name="arrow" size={14} /></button>
                       </div>
                       <div className="product-price-action">
                         <div className="price-tag">
@@ -780,9 +780,9 @@ export default function CustomerShop({
                           <h3>{flavor.name}</h3>
                           <p className="product-desc">{houseMoney(flavor.description)}</p>
                           <div className="product-card-links">
-                            <button type="button" className="product-quick-link" onClick={() => openQuickView('classic', flavor)}>Ver detalles →</button>
+                            <button type="button" className="product-quick-link" onClick={() => openQuickView('classic', flavor)}>Ver detalles <Icon name="arrow" size={14} /></button>
                             {typeof onStartCustomWithFlavor === 'function' && (
-                              <button type="button" className="product-custom-link" onClick={() => onStartCustomWithFlavor(flavor)}>✨ Armar de 2+ bolas</button>
+                              <button type="button" className="product-custom-link" onClick={() => onStartCustomWithFlavor(flavor)}><Icon name="sparkle" size={15} />Armar de 2+ bolas</button>
                             )}
                           </div>
                         </div>
@@ -831,7 +831,7 @@ export default function CustomerShop({
                         <div>
                           <h3>{pack.name}</h3>
                           <p className="product-desc">{houseMoney(pack.description)}</p>
-                          <button type="button" className="product-quick-link" onClick={() => openQuickView('pack', pack)}>Ver detalles →</button>
+                          <button type="button" className="product-quick-link" onClick={() => openQuickView('pack', pack)}>Ver detalles <Icon name="arrow" size={14} /></button>
                           {pack.items && <p className="pack-includes"><strong>Incluye:</strong> {houseMoney(pack.items)}</p>}
                         </div>
                         <div className="product-price-action">
@@ -1156,7 +1156,7 @@ export default function CustomerShop({
                   onStartCustomWithFlavor(chosen);
                 }}
               >
-                ✨ Armar con más bolas o toppings
+                <Icon name="sparkle" size={18} /> Armar con más bolas o toppings
               </button>
             )}
           </div>
@@ -1187,7 +1187,7 @@ export default function CustomerShop({
             <div>
               <h2 id="featured-title">¿Empezamos por aquí?</h2>
             </div>
-            <a href="#catalog" onClick={(event) => { event.preventDefault(); document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' }); }}>Ver toda la carta <span aria-hidden="true">→</span></a>
+            <a href="#catalog" onClick={(event) => { event.preventDefault(); document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' }); }}>Ver toda la carta <Icon name="arrow" size={16} /></a>
           </div>
           <div className="featured-list">
             {featuredProducts.map(({ kind, item }) => {
@@ -1222,7 +1222,7 @@ export default function CustomerShop({
         <div className="delivery-banner">
           <span className="delivery-banner-icon" aria-hidden="true"><Icon name="scooter" size={22} /></span>
           <div className="delivery-banner-copy">
-            <strong>{deliveryMessage}</strong>
+            <strong>{deliveryMessage.split(' · ').map((part, index) => <React.Fragment key={part}>{index > 0 && ' · '}<span className="keep-together">{part}</span></React.Fragment>)}</strong>
             {deliveryPrice > 0 && freeDeliveryEnabled && Number(freeDeliveryThreshold) > 0 && deliveryCampaignText && (
               <p>{deliveryCampaignText}</p>
             )}
@@ -1297,7 +1297,7 @@ export default function CustomerShop({
                   setCatalogSearch(current => normalizeSearchValue(current) === normalizeSearchValue(flavor.name) ? '' : flavor.name);
                 }}
               >
-                🔥 {flavor.name}
+                <Icon name="star" size={16} />{flavor.name}
               </button>
             ))}
             {visibleCategories.includes('packs') && activePacks.length > 0 && (
@@ -1309,12 +1309,12 @@ export default function CustomerShop({
                   setFilter(current => current === 'packs' ? 'all' : 'packs');
                 }}
               >
-                🎁 Packs ahorro
+                <Icon name="gift" size={16} />Packs ahorro
               </button>
             )}
             {!tableNumber && (
               <button type="button" className="quick-chip is-builder" onClick={() => setView('customizer')}>
-                ✨ Armar de 2+ bolas
+                <Icon name="sparkle" size={16} />Armar de 2+ bolas
               </button>
             )}
           </div>

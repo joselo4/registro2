@@ -1,4 +1,4 @@
-import { createAdminClient, fail, getAuthenticatedUser, json, sameOriginRequest, tooManyRequests } from './_security.js';
+import { createAdminClient, fail, getAuthenticatedUser, json, readJsonLimited, sameOriginRequest, tooManyRequests } from './_security.js';
 import { orderStaffRole } from './_orderAccess.js';
 import { isOrderTypeEnabled } from '../../src/utils/orderChannels.js';
 import { notifyStaff } from './_pushStore.js';
@@ -18,12 +18,10 @@ export async function onRequestPost({ request, env }, makeClient = createAdminCl
   try {
     if (!sameOriginRequest(request)) return fail(403, 'origin', 'Origen no permitido.');
 
-    let body;
-    try {
-      body = await request.json();
-    } catch {
-      return fail(400, 'input', 'Solicitud inválida.');
-    }
+    const read = await readJsonLimited(request, 6000);
+    if (read.tooLarge) return fail(400, 'input', 'Solicitud demasiado grande.');
+    const body = read.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return fail(400, 'input', 'Solicitud inválida.');
     if (JSON.stringify(body || {}).length > 5000) return fail(400, 'input', 'Solicitud demasiado grande.');
 
     const table = cleanTable(body?.table);
