@@ -45,7 +45,7 @@ export function storefrontShellTop({ startingPrice = '1.50', priceText = '', hea
     + (isHome ? '<p class="storefront-origin">Helados artesanales en Andahuaylas</p>' : '')
     + `<h1 id="startup-title">${title}</h1>`
     + `<p class="hero-description">${description}</p>`
-    + `<div class="hero-cta"><a class="btn btn-primary hero-primary-cta" href="#catalog">${isHome ? 'Ver la carta' : 'Pedir ahora'} ${icon('arrow')}</a><a class="btn btn-secondary" href="#personalizar">${icon('sparkle')} Arma tu helado</a></div>`
+    + `<div class="hero-cta"><a class="btn btn-primary hero-primary-cta" href="#catalog">Pedir ahora ${icon('arrow')}</a><a class="btn btn-secondary" href="#personalizar">${icon('sparkle')} Arma tu helado</a></div>`
     + `<div class="hero-quick-links" aria-label="Acciones rápidas">${reservations ? '<a class="hero-text-link" href="/#reservas">Reservar para un evento</a>' : ''}<a class="hero-text-link whatsapp-link" href="${escapeHtml(whatsapp)}" rel="noopener noreferrer"><span>Preguntar por WhatsApp</span></a><a class="hero-text-link" href="#ubicacion">${icon('pin', 16)} Ver carritos cercanos</a></div></div>`
     + `<div class="hero-image-container"><div class="hero-circle-bg" aria-hidden="true"></div>`
     + `<div class="hero-graphic-premium"><img src="${escapeHtml(heroImage)}"${imageSources} alt="${imageAlt}" fetchpriority="high" decoding="async" width="600" height="600"></div>`

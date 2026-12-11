@@ -1058,7 +1058,7 @@ export default function Cart({
                       onClick={handleLocateCustomer}
                       disabled={!shopOpen || locatingGps}
                     >
-                      {locatingGps ? 'Obteniendo ubicación…' : gps ? '✓ Ubicación GPS lista para el repartidor' : '📍 Adjuntar mi ubicación GPS (opcional)'}
+                      <Icon name={gps ? 'check' : 'pin'} size={17} />{locatingGps ? 'Obteniendo ubicación…' : gps ? 'Ubicación GPS lista para el repartidor' : 'Adjuntar mi ubicación GPS (opcional)'}
                     </button>
                   )}
                 </div>
@@ -1382,7 +1382,7 @@ export default function Cart({
               )}
             </button>
             <p className="checkout-assurance">
-              ✓ Recibirás tu código y seguimiento en vivo al instante{(paymentMethod === 'Efectivo' || paymentMethod === 'Tarjeta' || paymentTiming === 'Al llegar') ? ' · Pagas recién al recibir' : ''}.
+              <Icon name="check" size={15} /> Recibirás tu código y seguimiento en vivo al instante{(paymentMethod === 'Efectivo' || paymentMethod === 'Tarjeta' || paymentTiming === 'Al llegar') ? ' · Pagas recién al recibir' : ''}.
             </p>
             </div>
           </form>

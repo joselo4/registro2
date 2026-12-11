@@ -1932,18 +1932,9 @@ export default function App() {
         }}
       >
         {!effectiveShopOpen && view !== 'admin' && (
-          <div className="glass" style={{
-            background: 'rgba(231, 76, 60, 0.15)',
-            border: '1px solid rgba(231, 76, 60, 0.3)',
-            color: 'var(--danger)',
-            padding: '12px 18px',
-            borderRadius: 'var(--radius-md)',
-            marginBottom: '20px',
-            textAlign: 'center',
-            fontWeight: '600',
-            fontSize: '0.9rem'
-          }}>
-            {shopStatus.label}. Puedes ver la carta y armar tu pedido; lo confirmas cuando abramos.
+          <div className="store-closed-note" role="status">
+            <Icon name="clock" size={20} />
+            <p><strong>{shopStatus.label}.</strong> Puedes ver la carta y armar tu pedido; lo confirmas cuando abramos.</p>
           </div>
         )}
 
@@ -1970,6 +1961,7 @@ export default function App() {
             freeDeliveryThreshold={freeDeliveryThreshold}
             freeDeliveryEnabled={shopConfig.freeDeliveryEnabled !== false}
             deliveryCampaignText={deliveryCampaignText}
+            storeStatus={shopStatus}
             literConfig={literConfig}
             catalogOrder={catalogOrder}
             storePhone={storePhone}

@@ -626,13 +626,13 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
             <span className="tracker-driver-role">{status === 'En camino' ? 'Repartidor en camino' : status === 'Entregado' ? 'Entregado por tu repartidor' : 'Repartidor asignado'}</span>
             <strong>{currentOrder.assignedDriver.name || 'Tu repartidor'}</strong>
             {driverPhone ? (
-              <span className="tracker-driver-phone">📞 Teléfono: <b>{rawDriverPhone}</b></span>
+              <span className="tracker-driver-phone"><Icon name="phone" size={15} /> Teléfono: <b>{rawDriverPhone}</b></span>
             ) : (
               <small>Asignado a tu entrega</small>
             )}
           </div>
           {driverPhone && <div className="tracker-driver-actions">
-            <a href={`tel:${driverPhone}`}>📞 Llamar</a>
+            <a href={`tel:${driverPhone}`}><Icon name="phone" size={16} /> Llamar</a>
             <a href={buildWhatsAppHref(driverPhone, `¡Hola ${currentOrder.assignedDriver.name || ''}! Te escribo sobre mi pedido #${currentOrder.id} 🍦`)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
           </div>}
         </section>
@@ -699,7 +699,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
       <div className="tracker-actions">
         {!currentOrder.limited && currentOrder.items?.length > 0 && typeof onRepeatOrder === 'function' && (
           <button type="button" className="btn btn-primary" onClick={() => onRepeatOrder(currentOrder.items)}>
-            🍦 Volver a pedir esto
+            <Icon name="icecream" size={18} /> Volver a pedir esto
           </button>
         )}
         {storePhone && (

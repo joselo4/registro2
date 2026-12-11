@@ -12,7 +12,7 @@ test('storefront renders the public headline, ice cream image and shopping actio
   const html = renderToStaticMarkup(<CustomerShop {...shop} />);
   assert.ok(html.includes('Tu antojo, a tu manera.'));
   assert.ok(html.includes('src="/hero-friozo-v2.webp"'));
-  assert.ok(html.includes('Ver la carta'));
+  assert.ok(html.includes('Pedir ahora'));
   assert.ok(html.includes('Arma tu helado'));
   assert.ok(html.includes('hero-price-seal'));
   assert.ok(html.includes('value-strip'));
@@ -140,4 +140,14 @@ test('OrderTracker displays 4 stages, driver name and phone, liter flavors, and 
   assert.ok(html.includes('href="tel:987654321"'));
   assert.ok(html.includes('Sabores: Lúcuma, Fresa'));
   assert.ok(html.includes('Volver a pedir esto'));
+});
+test('hero shows the live open status and the catalog filters fold away until needed', () => {
+  const html = renderToStaticMarkup(<CustomerShop {...shop} deliveryFee={2} storeStatus={{ open: true, label: 'Abierto · cierra a las 10:00 p. m.' }} />);
+  assert.ok(html.includes('class="hero-status"'));
+  assert.ok(html.includes('Abierto · cierra a las 10:00 p. m.'));
+  assert.ok(html.includes('· Delivery S/ 2.00'));
+  assert.ok(html.includes('Filtrar por precio u orden'));
+  assert.ok(html.includes('class="catalog-options"'));
+  const closed = renderToStaticMarkup(<CustomerShop {...shop} storeStatus={{ open: false, label: 'Cerrado por ahora' }} />);
+  assert.ok(!closed.includes('hero-status'));
 });

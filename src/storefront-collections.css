@@ -99,14 +99,14 @@
   .site-protected .customer-shop .storefront-cover,
   .site-protected .customer-shop .storefront-cover.cover-image-wide {
     grid-template-columns: minmax(0, 1fr) 39%;
-    grid-template-areas: 'origin origin' 'title image' 'desc image' 'cta cta' 'links links';
-    grid-template-rows: auto auto 1fr auto auto;
+    grid-template-areas: 'origin origin' 'title image' 'desc image' 'cta cta' 'status status' 'links links';
+    grid-template-rows: auto auto 1fr auto auto auto;
     padding-block: 20px 14px !important;
   }
   .site-protected .customer-shop .storefront-cover .hero-graphic-premium { width: min(100%, var(--cover-image-mobile, 150px)); }
   .site-protected .customer-shop .storefront-cover.cover-image-wide-mobile {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'origin' 'title' 'desc' 'cta' 'image' 'links';
+    grid-template-areas: 'origin' 'title' 'desc' 'cta' 'status' 'image' 'links';
     grid-template-rows: auto;
   }
   .site-protected .customer-shop .storefront-cover.cover-image-wide-mobile .hero-image-container { margin: 8px 0 0; }
@@ -116,11 +116,11 @@
   .site-protected .customer-shop .storefront-cover .hero-text-link { font-size: .78rem; }
   .site-protected .customer-shop .storefront-cover .hero-circle-bg { width: 106% !important; }
   .site-protected .customer-shop .storefront-cover .hero-price-seal { bottom: 0; right: auto; }
-  .shop-collections ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-  .shop-collection { grid-template-columns: 1fr; gap: 6px; min-height: 82px; padding: 5px 7px 8px; text-align: center; }
+  .shop-collections ul { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .shop-collection { grid-template-columns: 1fr; gap: 5px; min-height: 0; padding: 5px 5px 8px; text-align: center; }
   .shop-collection > svg, .shop-collection-copy span { display: none; }
-  .shop-collection-art img { height: 62px; }
-  .shop-collection-copy strong { font-size: .88rem; overflow-wrap: anywhere; }
+  .shop-collection-art img { height: 52px; }
+  .shop-collection-copy strong { font-size: .76rem; line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; }
 }
 
 .site-protected .customer-shop .catalog-section .product-illustration {

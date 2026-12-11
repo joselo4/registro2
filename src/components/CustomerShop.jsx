@@ -37,6 +37,7 @@ export default function CustomerShop({
   freeDeliveryThreshold = 15.0,
   freeDeliveryEnabled = true,
   deliveryCampaignText = '¡Arma tu helado con toppings o elige un pack promocional para no pagar envío!',
+  storeStatus = null,
   literConfig,
   catalogOrder = ['popsicles', 'classic', 'liter', 'packs'],
   storePhone,
@@ -82,6 +83,8 @@ export default function CustomerShop({
   const [catalogSearch, setCatalogSearch] = useState('');
   const [catalogBudget, setCatalogBudget] = useState('');
   const [catalogSort, setCatalogSort] = useState('featured');
+  const [refineOpen, setRefineOpen] = useState(false);
+  const refineActive = Boolean(catalogBudget) || catalogSort !== 'featured';
   const [quickView, setQuickView] = useState(null);
   const [quickQty, setQuickQty] = useState(1);
   const quickDialogRef = useRef(null);
@@ -1020,12 +1023,20 @@ export default function CustomerShop({
                 document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
               }}
             >
-              {hasCollections ? 'Ver la carta' : 'Pedir ahora'} <Icon name="arrow" size={18} />
+              Pedir ahora <Icon name="arrow" size={18} />
             </a>
             <button type="button" className="btn btn-secondary" onClick={() => setView('customizer')}>
               <Icon name="sparkle" size={18} /> Arma tu helado
             </button>
           </div>
+          {storeStatus?.open && !tableNumber && (
+            <p className="hero-status" role="status">
+              <span className="hero-status-dot" aria-hidden="true" />
+              <span>{storeStatus.label}</span>
+              {deliveryPrice > 0 && <span className="hero-status-extra">· Delivery S/ {deliveryPrice.toFixed(2)}</span>}
+              {deliveryPrice === 0 && <span className="hero-status-extra">· Delivery gratis</span>}
+            </p>
+          )}
           <div className="hero-quick-links" aria-label="Acciones rápidas">
             {layout.reservations && !collections.length && <button type="button" className="hero-text-link" onClick={() => setView('reservations')}>Reservar para un evento</button>}
             {storePhone && (
@@ -1090,8 +1101,6 @@ export default function CustomerShop({
           </li>)}
         </ul>
       </section>}
-
-      {renderValueStrip('value-strip--wide')}
 
       {quickView && (() => {
         const unitPrice = quickView.kind === 'classic' ? quickScoopItem(quickView.product, bases).price : Number(quickView.product.price || 0);
@@ -1263,7 +1272,18 @@ export default function CustomerShop({
           <span role="status">{visibleCount} {visibleCount === 1 ? 'opción' : 'opciones'}</span>
         </div>
 
-        <div className="catalog-options">
+        <button
+          type="button"
+          className={`catalog-refine-toggle${refineActive ? ' has-active' : ''}`}
+          aria-expanded={refineOpen || refineActive}
+          aria-controls="catalog-options"
+          onClick={() => setRefineOpen(open => !open)}
+        >
+          <Icon name="funnel" size={17} />
+          {refineActive ? 'Filtro de precio u orden activo' : 'Filtrar por precio u orden'}
+        </button>
+
+        <div id="catalog-options" className={`catalog-options${refineOpen || refineActive ? ' is-open' : ''}`}>
           <label htmlFor="catalog-budget">
             Precio máximo
             <select id="catalog-budget" value={catalogBudget} onChange={event => setCatalogBudget(event.target.value)}>

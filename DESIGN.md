@@ -267,9 +267,10 @@ Mobile-first at 390px; container max 1240px. Spacing steps of 8, 12, 16, 24, 40,
 
 - **Header:** sticky white bar, 68px tall, with the 4px raspberry strip on its top edge. Mobile adds a fixed bottom tab bar (Tienda, Crear, Pedido, Mapa, Rastrear) and the footer pads for it with the safe-area inset.
 - **Hero:** desktop is a two-column grid (1.05fr / 0.95fr), copy left, cone right. Under 700px it becomes a named-area grid: title and description left, the cone on its disc in a 42% right column, two equal CTAs full width beneath, then the text links.
-- **Value strip:** four guarantees with icons; 4 columns wide, 2 under 900px; on desktop it sits directly under the hero, on mobile it follows the featured row.
+- **Value strip:** four guarantees with icons; 4 columns wide, 2 under 900px. One strip only, placed by the owner's section order (after the featured row by default) at every width, so products always come before guarantees.
+- **Categories:** four tiles; on phones they sit in one row of four (photo over label) so the featured row starts within the first viewport.
 - **Featured row:** horizontal scroll of tinted cards (min(78vw, 290px) on mobile) so the next card peeks.
-- **Catalogue:** sticky category chips under the header (top 68px desktop, 0 on mobile, bleeding to the screen edge); groups headed by a serif title, count pill and "Ver N" link; cards two per row on mobile (47% basis). The litre card spans two columns horizontally above 700px.
+- **Catalogue:** sticky category chips under the header (top 68px desktop, 0 on mobile, bleeding to the screen edge); groups headed by a serif title, count pill and "Ver N" link; cards two per row on mobile (47% basis), three on tablets and four from 1100px. The litre card spans two columns horizontally above 700px. On phones the price and order selects fold behind a "Filtrar por precio u orden" text button (they stay open while a filter is active), so the first products appear right under the search.
 - **Breakpoints:** 700px (mobile layout), 900px (value strip), 1024px (wide vs compact value strip).
 
 **The Thumb-Reach Price Rule.** Every product card shows its price and its add action in the first view of the card; on mobile the action stretches full width under the price.
@@ -327,7 +328,7 @@ Generous, soft corners graduated by size: fields 12px, payment and option button
 - **Footer:** full-bleed chocolate, serif brand, outlined pill social links (white 20% border), legal text above a 14% white divider.
 
 ### Hero with Price Seal (signature)
-A warm-milk panel with 28px corners holds the serif headline and two CTAs; on the right, the photographed cone stands on a solid raspberry disc (up to 420px, 108% of its column on mobile) with a deep warm drop shadow. A gold circular seal reading "DESDE" / "S/ 1.00" sits rotated -8deg at the disc's top right (bottom left on mobile, 80px with a 0.7rem label). The price inside is Figtree 800 tabular, like every price. This milk panel is the chosen adaptation of the brief's "cone on white" and is the canonical hero.
+A warm-milk panel with 28px corners holds the serif headline and two CTAs; on the right, the photographed cone stands on a solid raspberry disc (up to 420px, 108% of its column on mobile) with a deep warm drop shadow. Under the two CTAs, a status line with a pistachio dot shows the real store status from its hours ("Abierto · cierra a las 10:00 p. m.") and the delivery fee; it only appears while the shop is open. When closed, a gold-tint note with a clock icon sits above the page instead of a red alert, inviting the visitor to build the order anyway. A gold circular seal reading "DESDE" / "S/ 1.00" sits rotated -8deg at the disc's top right (bottom left on mobile, 80px with a 0.7rem label). The price inside is Figtree 800 tabular, like every price. This milk panel is the chosen adaptation of the brief's "cone on white" and is the canonical hero.
 
 ### Pack Photo (signature)
 Packs and litres without their own photo are composed from the shop's photographed cones, waffle cups and cup, overlapped (-14% to -34%) and counted from the pack text, so a 12-cone pack never looks like a 3-cone pack. Large counts stack in a back and front row. Never draw a cartoon substitute.

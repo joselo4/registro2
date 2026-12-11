@@ -89,9 +89,9 @@ export default function LiterCustomizer({ flavors, toppings = [], literConfig, o
     const creamy = activeFlavors.filter(f => !isFruity(f)).slice(0, maxFlavors);
     const fruity = activeFlavors.filter(isFruity).slice(0, maxFlavors);
     const raw = [
-      { id: 'favoritos', title: '⭐ Favoritos de la casa', list: house },
-      creamy.length ? { id: 'cremosos', title: '🍫 Cremosos clásicos', list: creamy } : null,
-      fruity.length ? { id: 'frutales', title: '🍓 Mix frutal', list: fruity } : null,
+      { id: 'favoritos', title: 'Favoritos de la casa', list: house },
+      creamy.length ? { id: 'cremosos', title: 'Cremosos clásicos', list: creamy } : null,
+      fruity.length ? { id: 'frutales', title: 'Mix frutal', list: fruity } : null,
     ].filter(Boolean);
     const seen = new Set();
     return raw.filter(preset => {
