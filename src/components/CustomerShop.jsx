@@ -1183,7 +1183,7 @@ export default function CustomerShop({
             </p>
           </div>
           <button type="button" className="btn btn-primary repeat-order-action" onClick={onRepeatLastOrder}>
-            Repetir mi último pedido <span aria-hidden="true">→</span>
+            Repetir mi último pedido <Icon name="arrow" size={16} />
           </button>
         </section>
       )}
@@ -1245,7 +1245,7 @@ export default function CustomerShop({
             }}
           >
             <span>Ver carta</span>
-            <span className="delivery-banner-arrow" aria-hidden="true">→</span>
+            <span className="delivery-banner-arrow" aria-hidden="true"><Icon name="arrow" size={16} /></span>
           </a>
         </div>
       ),
@@ -1262,51 +1262,54 @@ export default function CustomerShop({
           </div>
         </div>
 
-        <div className="catalog-search-row">
-          <label htmlFor="catalog-search">Busca en la carta</label>
-          <div className="catalog-search-field">
-            <span aria-hidden="true"><Icon name="search" size={18} /></span>
-            <input id="catalog-search" type="search" value={catalogSearch} onChange={event => setCatalogSearch(event.target.value)} placeholder="Prueba con chocolate, fresa o un pack…" autoComplete="off" />
-            {catalogSearch && <button type="button" aria-label="Limpiar búsqueda" onClick={() => setCatalogSearch('')}>×</button>}
+        <div className="catalog-toolbar">
+          <div className="catalog-search-row">
+            <label htmlFor="catalog-search">Busca en la carta</label>
+            <div className="catalog-search-field">
+              <span aria-hidden="true"><Icon name="search" size={18} /></span>
+              <input id="catalog-search" type="search" value={catalogSearch} onChange={event => setCatalogSearch(event.target.value)} placeholder="Prueba con chocolate, fresa o un pack…" autoComplete="off" />
+              {catalogSearch && <button type="button" aria-label="Limpiar búsqueda" onClick={() => setCatalogSearch('')}>×</button>}
+            </div>
+            <span role="status">{visibleCount} {visibleCount === 1 ? 'opción' : 'opciones'}</span>
           </div>
-          <span role="status">{visibleCount} {visibleCount === 1 ? 'opción' : 'opciones'}</span>
+
+          <button
+            type="button"
+            className={`catalog-refine-toggle${refineActive ? ' has-active' : ''}`}
+            aria-expanded={refineOpen || refineActive}
+            aria-controls="catalog-options"
+            onClick={() => setRefineOpen(open => !open)}
+          >
+            <Icon name="funnel" size={17} />
+            {refineActive ? 'Filtro de precio u orden activo' : 'Filtrar por precio u orden'}
+          </button>
+
+          <div id="catalog-options" className={`catalog-options${refineOpen || refineActive ? ' is-open' : ''}`}>
+            <label htmlFor="catalog-budget">
+              Precio máximo
+              <select id="catalog-budget" value={catalogBudget} onChange={event => setCatalogBudget(event.target.value)}>
+                <option value="">Cualquier precio</option>
+                <option value="3">Hasta S/ 3</option>
+                <option value="8">Hasta S/ 8</option>
+                <option value="15">Hasta S/ 15</option>
+                <option value="25">Hasta S/ 25</option>
+              </select>
+            </label>
+            <label htmlFor="catalog-sort">
+              Orden por categoría
+              <select id="catalog-sort" value={catalogSort} onChange={event => setCatalogSort(event.target.value)}>
+                <option value="featured">Orden de la carta</option>
+                <option value="price-asc">Menor precio</option>
+                <option value="price-desc">Mayor precio</option>
+                <option value="name">Nombre de la A a la Z</option>
+              </select>
+            </label>
+          </div>
         </div>
 
-        <button
-          type="button"
-          className={`catalog-refine-toggle${refineActive ? ' has-active' : ''}`}
-          aria-expanded={refineOpen || refineActive}
-          aria-controls="catalog-options"
-          onClick={() => setRefineOpen(open => !open)}
-        >
-          <Icon name="funnel" size={17} />
-          {refineActive ? 'Filtro de precio u orden activo' : 'Filtrar por precio u orden'}
-        </button>
-
-        <div id="catalog-options" className={`catalog-options${refineOpen || refineActive ? ' is-open' : ''}`}>
-          <label htmlFor="catalog-budget">
-            Precio máximo
-            <select id="catalog-budget" value={catalogBudget} onChange={event => setCatalogBudget(event.target.value)}>
-              <option value="">Cualquier precio</option>
-              <option value="3">Hasta S/ 3</option>
-              <option value="8">Hasta S/ 8</option>
-              <option value="15">Hasta S/ 15</option>
-              <option value="25">Hasta S/ 25</option>
-            </select>
-          </label>
-          <label htmlFor="catalog-sort">
-            Orden por categoría
-            <select id="catalog-sort" value={catalogSort} onChange={event => setCatalogSort(event.target.value)}>
-              <option value="featured">Orden de la carta</option>
-              <option value="price-asc">Menor precio</option>
-              <option value="price-desc">Mayor precio</option>
-              <option value="name">Nombre de la A a la Z</option>
-            </select>
-          </label>
-        </div>
-
-        {(activeFlavors.length > 0 || activePacks.length > 0 || !tableNumber) && (
+        {activeFlavors.length > 0 && (
           <div className="catalog-quick-chips" role="group" aria-label="Búsquedas rápidas">
+            <span className="catalog-quick-label" aria-hidden="true">Búsqueda rápida</span>
             {(activeFlavors.filter(f => f.isPopular).length > 0 ? activeFlavors.filter(f => f.isPopular) : activeFlavors).slice(0, 3).map(flavor => (
               <button
                 key={flavor.id}
@@ -1320,23 +1323,6 @@ export default function CustomerShop({
                 <Icon name="star" size={16} />{flavor.name}
               </button>
             ))}
-            {visibleCategories.includes('packs') && activePacks.length > 0 && (
-              <button
-                type="button"
-                className={`quick-chip ${filter === 'packs' ? 'is-active' : ''}`}
-                onClick={() => {
-                  setCatalogSearch('');
-                  setFilter(current => current === 'packs' ? 'all' : 'packs');
-                }}
-              >
-                <Icon name="gift" size={16} />Packs ahorro
-              </button>
-            )}
-            {!tableNumber && (
-              <button type="button" className="quick-chip is-builder" onClick={() => setView('customizer')}>
-                <Icon name="sparkle" size={16} />Armar de 2+ bolas
-              </button>
-            )}
           </div>
         )}
 
@@ -1405,7 +1391,7 @@ export default function CustomerShop({
           <h2>Tu antojo no viene de fábrica.</h2>
           <p>Elige base, bolas, toppings y salsas. Tú rompes las reglas; nosotros lo hacemos irresistible.</p>
           <button className="btn btn-primary" onClick={() => setView('customizer')}>
-            Crear mi mezcla <span aria-hidden="true">→</span>
+            Crear mi mezcla <Icon name="arrow" size={18} />
           </button>
         </article>
 
@@ -1420,7 +1406,7 @@ export default function CustomerShop({
             <h3>Te encontramos la mezcla perfecta</h3>
             <p>Tres preguntas. Una recomendación peligrosamente rica.</p>
           </div>
-          <span className="order-path-arrow" aria-hidden="true">→</span>
+          <span className="order-path-arrow" aria-hidden="true"><Icon name="arrow" size={24} /></span>
         </button>
       </section>,
 
