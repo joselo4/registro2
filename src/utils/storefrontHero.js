@@ -2,8 +2,8 @@ import { safePromotionUrl } from './promotion.js';
 
 export const HERO_IMAGE = '/hero-friozo-v2.webp';
 export const HERO_SRCSET = '/hero-friozo-256.webp 256w, /hero-friozo-512.webp 512w, /hero-friozo-v2.webp 768w';
-export const HOME_HERO_TITLE = 'Tu antojo, a tu manera.';
-export const HOME_HERO_DESCRIPTION = 'Elige tu sabor, arma un helado con tus toppings o pide un pack para compartir.';
+export const HOME_HERO_TITLE = 'Qué rico caer en la tentación.';
+export const HOME_HERO_DESCRIPTION = 'Desde un cono para el camino hasta un litro para la sobremesa.';
 
 export const HERO_IMAGE_LIMITS = {
   desktop: { min: 180, max: 600 },

@@ -52,3 +52,12 @@ test('a stuck auth client falls back to the saved session, or reports it', async
     delete globalThis.localStorage;
   }
 });
+
+test('the browser keeps private receipt keys out of tracking request URLs', async t => {
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, '/api/order?id=PED-12345');
+    assert.equal(options.headers.Authorization, 'Receipt private-key');
+    return Response.json({ ok: true, order: { id: 'PED-12345' } });
+  });
+  await readOrder('PED-12345', 'private-key');
+});

@@ -99,7 +99,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
   // Cargar pedidos recientes
   useEffect(() => {
     const parsed = safeStorage.getJSON('helados_recent_order_ids', []);
-    if (Array.isArray(parsed)) setRecentOrders(parsed);
+    if (Array.isArray(parsed)) setRecentOrders(parsed.filter(id => typeof id === 'string').slice(0, 5));
   }, []);
 
   // Helper para guardar en el historial
@@ -116,6 +116,10 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
   };
 
   const isOrderExpired = order => trackingExpired(order);
+  const recentIds = recentOrders.filter(id => {
+    const match = orders.find(order => order.id.toLowerCase() === id.toLowerCase());
+    return match ? !trackingExpired(match) : Boolean(checkoutStorage.getItem(`helados_order_token_${id}`));
+  });
 
   const [copiedTrackingLink, setCopiedTrackingLink] = useState(false);
   const [copiedField, setCopiedField] = useState('');
@@ -177,8 +181,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
 
   const handleShareTrackingLink = () => {
     if (!currentOrder?.id) return;
-    const token = receiptTokenFor(currentOrder.id);
-    const url = `${window.location.origin}${window.location.pathname}?track=${encodeURIComponent(currentOrder.id)}${token ? `&token=${encodeURIComponent(token)}` : ''}`;
+    const url = `${window.location.origin}${window.location.pathname}?track=${encodeURIComponent(currentOrder.id)}`;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url);
       setCopiedTrackingLink(true);
@@ -414,17 +417,11 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
           </button>
         </form>
 
-        {recentOrders && recentOrders.filter((id) => {
-          const matched = orders.find(o => o.id.toLowerCase() === id.toLowerCase());
-          return matched && !isOrderExpired(matched);
-        }).length > 0 && (
+        {recentIds.length > 0 && (
           <div style={{ marginTop: '25px', borderTop: '1px solid var(--border-color)', paddingTop: '15px' }}>
             <h4 style={{ fontSize: '0.85rem', marginBottom: '10px', color: 'var(--text-dark)', fontWeight: 'bold' }}>Mis pedidos recientes</h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {recentOrders.filter((id) => {
-                const matched = orders.find(o => o.id.toLowerCase() === id.toLowerCase());
-                return matched && !isOrderExpired(matched);
-              }).map((id) => {
+              {recentIds.map((id) => {
                 const matched = orders.find(o => o.id.toLowerCase() === id.toLowerCase());
                 const statusTag = matched ? ` (${orderStatusLabel(matched.status)})` : '';
                 return (
@@ -575,7 +572,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
         </div>
       </section>
 
-      {currentOrder.limited && <p className="tracker-note" role="status">Para ver la dirección, el pago y los productos, abre el enlace privado que recibiste al hacer tu pedido.</p>}
+      {currentOrder.limited && <p className="tracker-note" role="status">Para ver la dirección, el pago y los productos, vuelve al dispositivo donde hiciste el pedido o abre tu enlace privado.</p>}
       {trackingError && <p className="tracker-note is-warning" role="status">{trackingError} Mostramos el último estado confirmado.</p>}
 
       {status !== 'Cancelado' && (
@@ -713,7 +710,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
         </a>
         )}
         <button type="button" className="btn btn-secondary" onClick={handleShareTrackingLink}>
-          {copiedTrackingLink ? 'Enlace copiado' : 'Compartir seguimiento'}
+          {copiedTrackingLink ? 'Enlace público copiado' : 'Compartir solo el estado'}
         </button>
         <button type="button" className="btn btn-secondary" onClick={() => setView('shop')}>
           <Icon name="store" size={18} /> Seguir comprando

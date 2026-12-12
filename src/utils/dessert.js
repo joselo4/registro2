@@ -82,3 +82,13 @@ export function resolveRecommendation(rec, bases, flavors, toppings) {
   if (!base || !scoops.length || scoops.length > 5 || scoops.some(s => !s) || extras.some(t => !t) || (syrupId && !syrup)) return null;
   return {base, scoops, toppings: extras, syrup, price: creationTotal(base, scoops, extras, syrup)};
 }
+
+// House pairings use the same available ingredients and prices as the full builder.
+export function houseDoubles(flavors, bases) {
+  if (!bases.some(base => available(base) && Number.isFinite(Number(base.price)) && Number(base.price) >= 0)) return [];
+  const menu = new Map(flavors.filter(f => available(f) && Number(f.price) > 0 && Number.isFinite(Number(f.price))).map(f => [f.id, f]));
+  return [['lucuma', 'chocolate'], ['fresa', 'vainilla'], ['maracuya', 'coco'], ['menta', 'chocolate'], ['mango', 'maracuya']]
+    .filter(pair => pair.every(id => menu.has(id)))
+    .slice(0, 3)
+    .map(pair => ({ ...quickScoopItem(pair.map(id => menu.get(id)), bases), id: pair.join('-') }));
+}

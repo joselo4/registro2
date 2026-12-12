@@ -11,7 +11,9 @@ import { normalizePromotion, DEFAULT_POPUP_PROMOTION, DEFAULT_WEB_PROMOTION } fr
 import { updateSyncedData } from '../utils/supabaseSync';
 import { sanitizeHTML } from '../utils/security';
 import { categoryForPath, productPath } from '../utils/catalogRoutes';
-import { quickScoopItem } from '../utils/dessert';
+import { normalizeZones } from '../utils/deliveryZones';
+import { enabledOrderChannels } from '../utils/orderChannels';
+import { houseDoubles, quickScoopItem } from '../utils/dessert';
 import { normalizeSearchValue, selectCatalogItems } from '../utils/catalogSearch';
 import { HERO_IMAGE, HERO_SRCSET, HERO_SIZES, HOME_HERO_TITLE, HOME_HERO_DESCRIPTION, resolveHeroImage, heroImagePresentation } from '../utils/storefrontHero';
 import { normalizeStoreLayout } from '../utils/storeLayout';
@@ -162,11 +164,11 @@ export default function CustomerShop({
   const categoryCounts = { classic: catalogFlavors.length, packs: catalogPacks.length, popsicles: catalogPopsicles.length, liter: literConfig?.active !== false && literMatches ? 1 : 0 };
   const visibleCount = visibleCategories.reduce((count, category) => count + (filter === 'all' || filter === category ? categoryCounts[category] : 0), 0);
   const deliveryPrice = Math.max(0, Number(deliveryFee) || 0);
-  const deliveryMessage = deliveryPrice === 0
-    ? 'Delivery gratis'
-    : freeDeliveryEnabled && Number(freeDeliveryThreshold) > 0
-      ? `Delivery S/ ${deliveryPrice.toFixed(2)} · Gratis desde S/ ${Number(freeDeliveryThreshold).toFixed(2)}`
-      : `Delivery S/ ${deliveryPrice.toFixed(2)}`;
+  const deliveryEnabled = enabledOrderChannels(shopConfig).Delivery;
+  const zoned = normalizeZones(shopConfig.deliveryZones).length > 0;
+  const deliveryLabel = zoned ? 'Delivery según zona' : deliveryPrice > 0 ? `Delivery S/ ${deliveryPrice.toFixed(2)}` : 'Delivery gratis';
+  const hasGoal = freeDeliveryEnabled && Number(freeDeliveryThreshold) > 0 && (zoned || deliveryPrice > 0);
+  const deliveryMessage = hasGoal ? `${deliveryLabel} · Gratis desde S/ ${Number(freeDeliveryThreshold).toFixed(2)}` : deliveryLabel;
   const hasCollections = !tableNumber && (typeof window === 'undefined' || window.location.pathname === '/');
   const collections = hasCollections ? storeCollections(visibleCategories, {
     classic: activeFlavors,
@@ -219,12 +221,15 @@ export default function CustomerShop({
   const startingPrice = activePrices.length > 0
     ? Math.min(...activePrices).toFixed(2)
     : '1.00';
-  const featuredProducts = useMemo(() => [
+  const doubles = useMemo(() => hasCollections && visibleCategories.includes('classic')
+    ? houseDoubles(activeFlavors, bases) : [], [activeFlavors, bases, hasCollections, visibleCategories]);
+  const showDoubles = doubles.length === 3;
+  const featuredProducts = useMemo(() => showDoubles ? doubles.map(item => ({ kind: 'double', item })) : [
     visibleCategories.includes('packs') && activePacks[0] && { kind: 'pack', item: activePacks[0], label: 'Para compartir', icon: 'gift' },
     visibleCategories.includes('classic') && activeFlavors.length > 0 && { kind: 'classic', item: activeFlavors.find(item => item.isPopular) || activeFlavors[0], label: 'El favorito', icon: 'icecream' },
     visibleCategories.includes('popsicles') && activePopsicles[0] && { kind: 'popsicle', item: activePopsicles[0], label: 'Algo fresco', icon: 'popsicle' },
     visibleCategories.includes('liter') && literConfig?.active !== false && { kind: 'liter', item: literConfig || {}, label: 'Para llevar a casa', icon: 'pot' }
-  ].filter(Boolean).slice(0, 3), [visibleCategories, activePacks, activeFlavors, activePopsicles, literConfig]);
+  ].filter(Boolean).slice(0, 3), [visibleCategories, activePacks, activeFlavors, activePopsicles, literConfig, doubles, showDoubles]);
   const featuredRef = useRef(null);
   const featuredViewedRef = useRef(false);
   useEffect(() => {
@@ -946,7 +951,7 @@ export default function CustomerShop({
           )}
           {activeOrder && !tableNumber && (
             <button type="button" className="active-order-pill" onClick={() => setView('tracker')}>
-              <span>🛵 Pedido <strong>{activeOrder.id}</strong> en curso</span>
+              <span>Pedido <strong>{activeOrder.id}</strong></span>
               <span>Ver estado en vivo →</span>
             </button>
           )}
@@ -1035,8 +1040,8 @@ export default function CustomerShop({
             <p className="hero-status" role="status">
               <span className="hero-status-dot" aria-hidden="true" />
               <span>{storeStatus.label}</span>
-              {deliveryPrice > 0 && <span className="hero-status-extra">· Delivery S/ {deliveryPrice.toFixed(2)}</span>}
-              {deliveryPrice === 0 && <span className="hero-status-extra">· Delivery gratis</span>}
+              {deliveryEnabled && <span className="hero-status-extra">· {deliveryLabel}</span>}
+              {deliveryEnabled && hasGoal && <strong className="hero-goal">Gratis desde S/ {Number(freeDeliveryThreshold).toFixed(2)}</strong>}
             </p>
           )}
           <div className="hero-quick-links" aria-label="Acciones rápidas">
@@ -1202,12 +1207,30 @@ export default function CustomerShop({
         <section ref={featuredRef} className="featured-section" aria-labelledby="featured-title">
           <div className="featured-heading">
             <div>
-              <h2 id="featured-title">¿Empezamos por aquí?</h2>
+              <h2 id="featured-title">{showDoubles ? 'Dobles de Friozo' : 'De nuestra carta'}</h2>
             </div>
             <a href="#catalog" onClick={event => openCollection(event, 'all')}>Ver toda la carta <Icon name="arrow" size={16} /></a>
           </div>
           <div className="featured-list">
             {featuredProducts.map(({ kind, item }) => {
+              if (kind === 'double') {
+                const label = item.scoops.map(s => s.name).join(' + ');
+                return (
+                  <article className="featured-card featured-double" key={item.id}>
+                    <div className="featured-card-copy">
+                      <h3>{label}</h3>
+                      <span>{item.base.name}</span>
+                      <button type="button" aria-label={`Agregar ${item.name} por S/ ${item.price.toFixed(2)}`}
+                        onClick={() => handleAddToCartWrapped(quickScoopItem(item.scoops, bases))}>
+                        Agregar · S/ {item.price.toFixed(2)}
+                      </button>
+                    </div>
+                    <div className="featured-card-art" aria-hidden="true">
+                      <DessertPreview compact base={item.base} scoops={item.scoops} />
+                    </div>
+                  </article>
+                );
+              }
               const name = kind === 'liter' ? 'Helado familiar de 1 litro' : item.name;
               const price = kind === 'classic' ? quickScoopItem(item, bases).price : Number(item.price ?? (kind === 'liter' ? 15 : 0));
               const image = item.image || '';
@@ -1235,12 +1258,12 @@ export default function CustomerShop({
 
       benefits: renderValueStrip('value-strip--compact'),
 
-      delivery: !tableNumber && (
+      delivery: !tableNumber && deliveryEnabled && (
         <div className="delivery-banner">
           <span className="delivery-banner-icon" aria-hidden="true"><Icon name="scooter" size={22} /></span>
           <div className="delivery-banner-copy">
             <strong>{deliveryMessage.split(' · ').map((part, index) => <React.Fragment key={part}>{index > 0 && ' · '}<span className="keep-together">{part}</span></React.Fragment>)}</strong>
-            {deliveryPrice > 0 && freeDeliveryEnabled && Number(freeDeliveryThreshold) > 0 && deliveryCampaignText && (
+            {hasGoal && deliveryCampaignText && (
               <p>{deliveryCampaignText}</p>
             )}
           </div>
@@ -1396,8 +1419,8 @@ export default function CustomerShop({
 
       builder: <section className="order-paths" aria-label="Formas de elegir tu helado">
         <article className="order-path-card order-path-card-primary">
-          <h2>Tu antojo no viene de fábrica.</h2>
-          <p>Elige base, bolas, toppings y salsas. Tú rompes las reglas; nosotros lo hacemos irresistible.</p>
+          <h2>¿En cono o en vaso?</h2>
+          <p>Elige la base, combina los sabores y termina con tu salsa favorita. Verás el precio al armarlo.</p>
           <button className="btn btn-primary" onClick={() => setView('customizer')}>
             Crear mi mezcla <Icon name="arrow" size={18} />
           </button>
@@ -1411,8 +1434,8 @@ export default function CustomerShop({
         }}>
           <span className="order-path-icon" aria-hidden="true"><Icon name="sparkle" size={26} /></span>
           <div className="order-path-guide-copy">
-            <h3>Te encontramos la mezcla perfecta</h3>
-            <p>Tres preguntas. Una recomendación peligrosamente rica.</p>
+            <h3>¿Qué sabores van contigo?</h3>
+            <p>Responde tres preguntas y te sugerimos una combinación.</p>
           </div>
           <span className="order-path-arrow" aria-hidden="true"><Icon name="arrow" size={24} /></span>
         </button>

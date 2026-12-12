@@ -10,7 +10,7 @@ import OrderTracker from '../src/components/OrderTracker.jsx';
 const shop = { onAddToCart() {}, setView() {}, shopConfig: { popupPromotion: { enabled: false } } };
 test('storefront renders the public headline, ice cream image and shopping actions', () => {
   const html = renderToStaticMarkup(<CustomerShop {...shop} />);
-  assert.ok(html.includes('Tu antojo, a tu manera.'));
+  assert.ok(html.includes('Qué rico caer en la tentación.'));
   assert.ok(html.includes('src="/hero-friozo-v2.webp"'));
   assert.ok(html.includes('Pedir ahora'));
   assert.ok(html.includes('Arma tu helado'));
@@ -161,4 +161,18 @@ test('hero shows the live open status and the catalog filters fold away until ne
   assert.ok(html.includes('class="catalog-options"'));
   const closed = renderToStaticMarkup(<CustomerShop {...shop} storeStatus={{ open: false, label: 'Cerrado por ahora' }} />);
   assert.ok(!closed.includes('hero-status'));
+});
+
+test('checkout quotes the selected delivery tariff before personal data and skips premature totals', () => {
+  const props = { cart: [{ type: 'pack', id: 'pack', name: 'Pack', quantity: 1, price: 9 }], deliveryFee: 4, freeDeliveryThreshold: 10,
+    flavors: [{ id: 'fresa', name: 'Fresa', price: 1.5 }] };
+  const zoned = renderToStaticMarkup(<Cart {...props} shopConfig={{ deliveryZones: [{ name: 'Centro', fee: 3 }] }} />);
+  assert.ok(zoned.indexOf('id="checkout-zone"') < zoned.indexOf('id="checkout-name"'));
+  assert.match(zoned, /Elegir zona de entrega/);
+  assert.doesNotMatch(zoned, /Confirmar pedido · S|delivery-comparison|payment-drawer-card/);
+  const fixed = renderToStaticMarkup(<Cart {...props} shopConfig={{}} />);
+  assert.match(fixed, /Total S\/ 13.00/);
+  assert.match(fixed, /Ahorras S\/ 2.50/);
+  assert.match(fixed, /10.50/);
+  assert.doesNotMatch(renderToStaticMarkup(<Cart {...props} deliveryFee={0} shopConfig={{}} />), /delivery-comparison/);
 });

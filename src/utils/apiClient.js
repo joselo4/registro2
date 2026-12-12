@@ -43,7 +43,8 @@ export async function createOrder(order) {
 }
 // Cancels an unconfirmed order with its private receipt so it can be fixed and resent.
 export const correctOrder = (id, submissionKey) => requestOrder('/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'customer_correct', id, submissionKey }) });
-export const readOrder = (id, token = '') => requestOrder(`/api/order?id=${encodeURIComponent(id)}${token ? `&token=${encodeURIComponent(token)}` : ''}`);
+export const readOrder = (id, token = '') => requestOrder(`/api/order?id=${encodeURIComponent(id)}`,
+  token ? { headers: { Authorization: `Receipt ${token}` } } : {});
 
 // Last resort when the auth client does not answer: the session it saved in
 // this browser, used only while its token is still valid.

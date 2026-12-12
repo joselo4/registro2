@@ -12,6 +12,10 @@ import './storefront-collections.css'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import { reloadForNewDeploy } from './utils/staleDeploy'
 
+import { cleanCheckoutStorage } from './utils/checkoutPrivacy'
+
+void cleanCheckoutStorage();
+
 // Vite reports a missing preloaded chunk (old tab after a deploy) here.
 window.addEventListener('vite:preloadError', event => {
   if (reloadForNewDeploy()) event.preventDefault();

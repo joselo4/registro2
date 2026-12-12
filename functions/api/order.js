@@ -2,7 +2,7 @@ import { createAdminClient, fail, hasActiveStaffRecord, json, sameOriginRequest 
 import { saveOrderChange, fetchAllSyncRows } from '../../src/utils/orderRepository.js';
 import { mergeOrders, normalizeOrderStatus, orderPaymentTiming, trackingExpired } from '../../src/utils/orderLifecycle.js';
 import { orderStaffRole, driverOwnsOrder, allowedOrderChange, readStaffPermissions, staffCanOpen, hasFullOrderScope } from './_orderAccess.js';
-import { getEnabledPaymentMethods } from '../../src/utils/paymentMethods.js';
+import { getEnabledPaymentMethods, operationCodeError, operationCodePolicy } from '../../src/utils/paymentMethods.js';
 import { money } from '../../src/utils/checkout.js';
 import { isShopOpenCurrently } from '../../src/utils/storeHours.js';
 import { validateOrderInput } from '../../src/utils/orderValidation.js';
@@ -60,6 +60,11 @@ async function validatePaymentAvailability(client, previous, next, { enforceStor
   if (!previous && enforceChannel && !isOrderTypeEnabled(data?.value, next.customer?.orderType || 'Barra')) return 'Este canal de atención está desactivado. Elige otro antes de confirmar.';
   if (!previous && enforceStoreHours && !isShopOpenCurrently(data?.value ?? { open: true })) return 'La tienda está cerrada en este momento. Conserva tu carrito e intenta en el horario de atención.';
   if (skipPayment) return null;
+  if (!previous && enforceChannel) {
+    const policy = operationCodePolicy(data?.value, next.customer?.paymentMethod, orderPaymentTiming(next));
+    const error = operationCodeError(policy, next.customer?.operationCode);
+    if (error) return error;
+  }
   return getEnabledPaymentMethods(data?.value).includes(next.customer?.paymentMethod) ? null : 'Este método de pago ya no está disponible. Selecciona otro método activo.';
 }
 
@@ -253,7 +258,8 @@ export async function onRequestGet({ request, env }, makeClient = createAdminCli
     }
     const id = cleanOrderId(url.searchParams.get('id'));
     if (!ORDER_ID_RE.test(id)) return fail(400, 'input', 'Codigo de pedido invalido.');
-    const receiptToken = url.searchParams.get('token');
+    // Older apps still send the receipt in the query string.
+    const receiptToken = request.headers.get('Authorization')?.match(/^Receipt (.+)$/i)?.[1] || url.searchParams.get('token');
 
     const adminClient = await makeClient(env);
     const { data, error } = await adminClient

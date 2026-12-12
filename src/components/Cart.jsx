@@ -4,18 +4,18 @@ import { findZone, normalizeZones, zoneDeliveryFee } from '../utils/deliveryZone
 import CartItemPreview from './CartItemPreview';
 import './checkout.css';
 import { generateOrderId } from '../utils/orderId';
-import { getEnabledPaymentMethods, selectPaymentMethod } from '../utils/paymentMethods';
+import { getEnabledPaymentMethods, selectPaymentMethod, operationCodePolicy, operationCodeError } from '../utils/paymentMethods';
 import { buildWhatsAppHref } from '../utils/orderMessaging';
-import { sanitizeHTML, sanitizeText, safeStorage } from '../utils/security';
-import { checkoutStorage, checkoutTotals } from '../utils/checkout';
+import { sanitizeHTML, sanitizeText } from '../utils/security';
+import { checkoutDigest, forgetCustomer, readCustomer, rememberCustomer } from '../utils/checkoutPrivacy';
+import { addCartItem, checkoutStorage, checkoutTotals } from '../utils/checkout';
 import { enabledOrderChannels, isOrderTypeEnabled, preferredOrderType } from '../utils/orderChannels';
 import { validateOrderInput } from '../utils/orderValidation';
 import { checkCoupon } from '../utils/apiClient';
 import { suggestFreeDeliveryCloser, suggestPack } from '../utils/cartSuggestions';
 import { quickScoopItem } from '../utils/dessert';
 
-const FIELD_IDS = { name: 'checkout-name', phone: 'checkout-phone', zone: 'checkout-zone', address: 'checkout-address', table: 'checkout-table' };
-
+const FIELD_IDS = { zone: 'checkout-zone', name: 'checkout-name', phone: 'checkout-phone', address: 'checkout-address', table: 'checkout-table', operationCode: 'operation-code' };
 
 export default function Cart({ 
   cart, 
@@ -60,11 +60,12 @@ export default function Cart({
     }
   };
 
-  // Cargar datos autocompletados desde LocalStorage si existen
-  const [name, setName] = useState(() => safeStorage.getItem('last_customer_name', ''));
-  const [phone, setPhone] = useState(() => safeStorage.getItem('last_customer_phone', ''));
-  const [address, setAddress] = useState(() => safeStorage.getItem('last_customer_address', ''));
-  const [reference, setReference] = useState(() => safeStorage.getItem('last_customer_reference', ''));
+  const [saved] = useState(() => tableNumber ? null : readCustomer());
+  const [remember, setRemember] = useState(Boolean(saved));
+  const [name, setName] = useState(saved?.name || '');
+  const [phone, setPhone] = useState(saved?.phone || '');
+  const [address, setAddress] = useState(saved?.address || '');
+  const [reference, setReference] = useState('');
   const [gps, setGps] = useState(null);
   const [locatingGps, setLocatingGps] = useState(false);
   const [cashBill, setCashBill] = useState('');
@@ -92,9 +93,8 @@ export default function Cart({
   // Determinar si el método de pago es digital/previo (requiere código de operación)
   const DIGITAL_PAYMENT_METHODS = ['Yape', 'Plin', 'Transferencia', 'Transferencia Bancaria', 'BCP', 'Interbank', 'BBVA', 'Lukita'];
   const isDigitalPayment = DIGITAL_PAYMENT_METHODS.some(m => paymentMethod.toLowerCase().includes(m.toLowerCase()));
-  // ¿Mostrar el campo de operación? Solo si el pago es digital y la config lo permite
-  const showOpCodeField = isDigitalPayment && paymentTiming === 'Anticipado' && shopConfig?.showOperationCodeField !== false;
-  const requireOpCode = showOpCodeField && shopConfig?.requireOperationCode === true;
+  const codePolicy = operationCodePolicy(shopConfig, paymentMethod, paymentTiming);
+  const { visible: showOpCodeField, required: requireOpCode } = codePolicy;
 
   // Extras are the toppings the owner priced in the panel: never a hardcoded price.
   const extraItems = (Array.isArray(toppings) ? toppings : [])
@@ -182,19 +182,12 @@ export default function Cart({
 
   // Delivery by zone when the shop set zones (same rule the server and the WhatsApp bot use)
   const deliveryZones = normalizeZones(shopConfig?.deliveryZones);
-  const [deliveryZone, setDeliveryZone] = useState(() => {
-    try { const saved = localStorage.getItem('friozo_delivery_zone') || ''; return findZone(deliveryZones, saved) ? saved : ''; } catch { return ''; }
-  });
+  const [deliveryZone, setDeliveryZone] = useState(() => findZone(deliveryZones, saved?.zone)?.name || '');
   const zoneFee = zoneDeliveryFee(shopConfig, deliveryZone, deliveryFee);
   const zoneMissing = orderType === 'Delivery' && deliveryZones.length > 0 && !Number.isFinite(zoneFee);
 
-  const { subtotal: cartSubtotal, freeDelivery: isFreeDelivery, shipping: activeDeliveryFee, discount, total } = checkoutTotals(cart, {
-    deliveryFee: Number.isFinite(zoneFee) ? zoneFee : Math.min(...deliveryZones.map(z => z.fee), Number(deliveryFee) || 0),
-    freeDeliveryEnabled,
-    freeDeliveryThreshold,
-    orderType,
-    coupon: appliedCoupon,
-  });
+  const pricing = { deliveryFee: zoneFee, freeDeliveryEnabled, freeDeliveryThreshold, orderType, coupon: appliedCoupon };
+  const { subtotal: cartSubtotal, freeDelivery: isFreeDelivery, shipping: activeDeliveryFee, discount, total } = checkoutTotals(cart, pricing);
 
   const missingForFreeDelivery = Math.max(0, Number(freeDeliveryThreshold || 0) - cartSubtotal);
 
@@ -222,14 +215,6 @@ export default function Cart({
     setAppliedCoupon(null);
     setCouponError('');
   };
-
-  // Guardar datos del cliente para futura compra
-  useEffect(() => {
-    safeStorage.setItem('last_customer_name', name);
-    safeStorage.setItem('last_customer_phone', phone);
-    safeStorage.setItem('last_customer_address', address);
-    safeStorage.setItem('last_customer_reference', reference);
-  }, [name, phone, address, reference]);
 
   const handleLocateCustomer = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation || locatingGps) return;
@@ -297,8 +282,9 @@ export default function Cart({
       paymentMethod,
       occupiedTables,
     });
-    if (zoneMissing) validation.errors = { ...(validation.errors || {}), zone: 'Elige tu zona para calcular el delivery.' };
-    if (!validation.isValid || zoneMissing) {
+    const codeError = operationCodeError(codePolicy, operationCode);
+    if (codeError) validation.errors.operationCode = codeError;
+    if (!validation.isValid || codeError) {
       setFieldErrors(validation.errors);
       const firstField = Object.keys(FIELD_IDS).find(field => validation.errors[field]);
       const input = firstField && document.getElementById(FIELD_IDS[firstField]);
@@ -337,6 +323,11 @@ export default function Cart({
       return;
     }
 
+    if (zoneMissing) {
+      setFieldErrors({ zone: 'Elige tu zona para calcular el delivery.' });
+      document.getElementById(FIELD_IDS.zone)?.focus();
+      return;
+    }
     const prepared = prepareCheckout();
     if (!prepared) return;
     const { finalName, finalPhone, finalAddress, activeMesaNumber } = prepared;
@@ -344,18 +335,20 @@ export default function Cart({
     try {
       submittingRef.current = true;
       setIsSubmitting(true);
-      const sanitizedOpCode = sanitizeText(operationCode, 50);
+      const sanitizedOpCode = showOpCodeField ? operationCode : '';
       const cleanReference = orderType === 'Delivery' ? sanitizeText(reference, 200) : '';
       const cashNote = paymentMethod === 'Efectivo' && !needsTable && Number(cashBill) > total
         ? `Paga en efectivo con S/ ${Number(cashBill).toFixed(2)} (llevar vuelto de S/ ${(Number(cashBill) - total).toFixed(2)})`
         : '';
       const effectivePaymentTiming = (paymentMethod === 'Efectivo' || paymentMethod === 'Tarjeta') ? 'Al llegar' : paymentTiming;
-      const submissionFingerprint = JSON.stringify({
+      const submissionFingerprint = await checkoutDigest(JSON.stringify({
         cart,
         name: finalName,
         phone: finalPhone,
         address: finalAddress,
         reference: cleanReference,
+        ...(orderType === 'Delivery' && deliveryZones.length ? { zone: deliveryZone } : {}),
+        ...(appliedCoupon ? { coupon: appliedCoupon.code } : {}),
         orderType,
         tableNumber: activeMesaNumber,
         paymentMethod,
@@ -364,7 +357,7 @@ export default function Cart({
         cashNote,
         gps: orderType === 'Delivery' ? gps : null,
         total,
-      });
+      }));
       if (!pendingSubmissionRef.current || pendingSubmissionRef.current.fingerprint !== submissionFingerprint || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pendingSubmissionRef.current.key)) {
         pendingSubmissionRef.current = {
           id: generateOrderId(),
@@ -431,10 +424,9 @@ export default function Cart({
         destLine = `*Pedido:* Recojo en Tienda / Llevar`;
       }
       const gpsLine = orderType === 'Delivery' && gps ? `\n*Ubicación GPS:* https://www.google.com/maps?q=${gps.lat},${gps.lng}` : '';
-      const opCodeLine = sanitizedOpCode ? `\n*N° Operación (${paymentMethod}):* ${sanitizedOpCode}` : '';
       const cashNoteLine = cashNote ? `\n*Nota:* ${cashNote}` : '';
-      const trackerLink = `\n\n*Sigue tu pedido en vivo aquí:*\n${window.location.origin}${window.location.pathname}?track=${encodeURIComponent(orderId)}&token=${encodeURIComponent(newOrder.submissionKey)}`;
-      let whatsappMessage = `${whatsappGreeting}\n\n*Código:* ${orderId}\n*Cliente:* ${finalName}\n${destLine}${gpsLine}\n*WhatsApp:* ${finalPhone}\n*Pago:* ${paymentMethod} · ${effectivePaymentTiming}${opCodeLine}${cashNoteLine}\n\n*Pedido:*\n${itemsText}\n\n*Subtotal:* S/ ${cartSubtotal.toFixed(2)}${couponLine}\n*Delivery:* S/ ${activeDeliveryFee.toFixed(2)}\n*Total:* S/ ${total.toFixed(2)}${trackerLink}\n\n${whatsappFooter}`;
+      const trackerLink = `\n\n*Sigue tu pedido en vivo aquí:*\n${window.location.origin}${window.location.pathname}?track=${encodeURIComponent(orderId)}`;
+      let whatsappMessage = `${whatsappGreeting}\n\n*Código:* ${orderId}\n*Cliente:* ${finalName}\n${destLine}${gpsLine}\n*WhatsApp:* ${finalPhone}\n*Pago:* ${paymentMethod} · ${effectivePaymentTiming}${cashNoteLine}\n\n*Pedido:*\n${itemsText}\n\n*Subtotal:* S/ ${cartSubtotal.toFixed(2)}${couponLine}\n*Delivery:* S/ ${activeDeliveryFee.toFixed(2)}\n*Total:* S/ ${total.toFixed(2)}${trackerLink}\n\n${whatsappFooter}`;
       
       let whatsappUrl = buildWhatsAppHref(storePhone, whatsappMessage);
       // If the web can't save the order, the customer can still send it by WhatsApp (without the tracking link).
@@ -448,18 +440,21 @@ export default function Cart({
         } catch (error) {
           // Short codes can match an existing order: take another one and retry.
           if (error?.status !== 409 || !/código/i.test(error.message || '') || attempt >= 3) throw error;
-          const previous = { id: newOrder.id, key: newOrder.submissionKey };
+          const previousId = newOrder.id;
           pendingSubmissionRef.current = { ...pendingSubmissionRef.current, id: generateOrderId(), key: globalThis.crypto.randomUUID() };
           checkoutStorage.setItem('pending_order_submission', JSON.stringify(pendingSubmissionRef.current));
           newOrder.id = pendingSubmissionRef.current.id;
           newOrder.submissionKey = pendingSubmissionRef.current.key;
           orderId = newOrder.id;
-          whatsappMessage = whatsappMessage.split(previous.id).join(orderId).split(encodeURIComponent(previous.id)).join(encodeURIComponent(orderId)).split(previous.key).join(newOrder.submissionKey);
+          whatsappMessage = whatsappMessage.replace(`*Código:* ${previousId}`, `*Código:* ${orderId}`).replace(`?track=${encodeURIComponent(previousId)}`, `?track=${encodeURIComponent(orderId)}`);
           whatsappUrl = buildWhatsAppHref(storePhone, whatsappMessage);
         }
       }
       pendingSubmissionRef.current = null;
       checkoutStorage.removeItem('pending_order_submission');
+      if (remember && !needsTable) {
+        rememberCustomer({ name: finalName, phone: finalPhone, address: orderType === 'Delivery' ? finalAddress : '', zone: newOrder.customer.zone });
+      }
 
        // Track purchase event
        if (trackEvent) {
@@ -517,8 +512,9 @@ export default function Cart({
 
   // The suggestion only stores which pack to offer; name and price come from
   // the live catalogue so the order API accepts it.
-  const missingForSuggestions = orderType === 'Delivery' && freeDeliveryEnabled && Number(freeDeliveryThreshold) > 0 && !isFreeDelivery ? missingForFreeDelivery : 0;
-  const deliveryUpsellActive = orderType === 'Delivery' && freeDeliveryEnabled && freeDeliveryThreshold > 0 && !isFreeDelivery;
+  const showDeliveryGoal = orderType === 'Delivery' && freeDeliveryEnabled && Number(freeDeliveryThreshold) > 0 && zoneFee > 0 && appliedCoupon?.type !== 'free_delivery';
+  const deliveryUpsellActive = showDeliveryGoal && !isFreeDelivery;
+  const missingForSuggestions = deliveryUpsellActive ? missingForFreeDelivery : 0;
   const recommendedPack = (() => {
     if (cartRecommendedPack?.active === false) return null;
     const suggestion = suggestPack({ packs, cart, missingForFreeDelivery: missingForSuggestions, preferredId: cartRecommendedPack?.id || cartRecommendedPack?.packId });
@@ -526,7 +522,10 @@ export default function Cart({
     const { pack, unlocksFreeDelivery } = suggestion;
     return { ...pack, unlocksFreeDelivery, description: pack.items || pack.description || '' };
   })();
-  const freeDeliveryCloser = suggestFreeDeliveryCloser({ flavors, bases, popsicles, missingForFreeDelivery: missingForSuggestions });
+  const suggestion = suggestFreeDeliveryCloser({ flavors, bases, popsicles, missingForFreeDelivery: missingForSuggestions });
+
+  const withExtra = suggestion && checkoutTotals(addCartItem(cart, suggestion.item), pricing);
+  const freeDeliveryCloser = withExtra?.freeDelivery ? suggestion : null;
 
   const handleAddSuggestedPack = () => {
     if (!recommendedPack) return;
@@ -671,7 +670,7 @@ export default function Cart({
       </div>
 
       {/* 💰 BARRA DE PROGRESO DE ENVÍO GRATIS DINÁMICA */}
-      {orderType === 'Delivery' && freeDeliveryEnabled && freeDeliveryThreshold > 0 && (
+      {showDeliveryGoal && (
         <div className="glass free-delivery-card" style={{
           padding: '14px',
           marginBottom: '16px',
@@ -682,13 +681,13 @@ export default function Cart({
         }}>
           {isFreeDelivery ? (
             <p className="free-delivery-done">
-              <Icon name="check" size={18} /> <span><strong>Tu delivery es gratis.</strong> Tu pedido pasa los S/ {freeDeliveryThreshold.toFixed(2)}.</span>
+              <Icon name="check" size={18} /> <span><strong>Tu delivery es gratis.</strong> Desde S/ {Number(freeDeliveryThreshold).toFixed(2)}.</span>
             </p>
           ) : (
             <div>
               <div style={{ fontSize: '0.9rem', lineHeight: 1.4, color: 'var(--text-dark)' }}>
                 <Icon name="scooter" size={18} /> Te faltan <strong style={{ color: 'var(--primary-color)' }}>S/ {missingForFreeDelivery.toFixed(2)}</strong> para tu <strong>delivery gratis</strong>
-                <small style={{ display: 'block', color: 'var(--text-light)', fontSize: '0.8rem' }}>Gratis desde S/ {freeDeliveryThreshold.toFixed(2)}</small>
+                <small style={{ display: 'block', color: 'var(--text-light)', fontSize: '0.8rem' }}>Gratis desde S/ {Number(freeDeliveryThreshold).toFixed(2)}</small>
               </div>
 
               <div style={{
@@ -710,14 +709,20 @@ export default function Cart({
               
               <div style={{ marginTop: '10px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 {freeDeliveryCloser && (
+                  <>
+                  <p className="delivery-comparison">
+                    Con {freeDeliveryCloser.label} y delivery gratis pagas <strong>S/ {withExtra.total.toFixed(2)}</strong>.
+                    {total > withExtra.total && <strong> Ahorras S/ {(total - withExtra.total).toFixed(2)} en total.</strong>}
+                  </p>
                   <button
                     type="button"
                     onClick={() => shopOpen && onAddToCart(freeDeliveryCloser.item)}
                     disabled={!shopOpen}
                     className="btn btn-primary free-delivery-closer"
                   >
-                    + {freeDeliveryCloser.label} · S/ {freeDeliveryCloser.item.price.toFixed(2)} <span>y tu delivery sale gratis</span>
+                    + {freeDeliveryCloser.label} · S/ {freeDeliveryCloser.item.price.toFixed(2)}
                   </button>
+                  </>
                 )}
               </div>
             </div>
@@ -761,7 +766,7 @@ export default function Cart({
           ))}
 
           {/* One suggestion at a time: free delivery first, then a pack, then extras */}
-          {recommendedPack && !deliveryUpsellActive && (
+          {recommendedPack && !deliveryUpsellActive && !zoneMissing && (
             <div className="glass-card cart-pack-suggestion" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)' }}>
               <div style={{ maxWidth: '75%' }}>
                 <strong style={{ fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '6px' }}><Icon name="gift" size={16} /> {recommendedPack.unlocksFreeDelivery ? 'Súmalo y tu delivery sale GRATIS' : 'Combo recomendado'}</strong>
@@ -779,7 +784,7 @@ export default function Cart({
             </div>
           )}
 
-          {!deliveryUpsellActive && extraItems.length > 0 && (
+          {!deliveryUpsellActive && !zoneMissing && !recommendedPack && extraItems.length > 0 && (
           <div className="impulse-cross-sells" style={{
             padding: '12px',
             marginTop: '10px',
@@ -905,6 +910,35 @@ export default function Cart({
               </div>
             )}
 
+            {orderType === 'Delivery' && deliveryZones.length > 0 && (
+              <div className="form-group">
+                <label htmlFor={FIELD_IDS.zone} style={{ fontSize: '0.8rem' }}>Zona de entrega</label>
+                <select
+                  id={FIELD_IDS.zone}
+                  className="form-control"
+                  value={deliveryZone}
+                  onChange={(e) => { setDeliveryZone(e.target.value); clearFieldError('zone'); }}
+                  aria-invalid={fieldErrors.zone ? 'true' : undefined}
+                  aria-describedby={fieldErrors.zone ? `${FIELD_IDS.zone}-error` : undefined}
+                  required
+                  disabled={!shopOpen}
+                >
+                  <option value="">Elige tu zona…</option>
+                  {deliveryZones.map(zone => <option key={zone.name} value={zone.name}>{zone.name} · {!isFreeDelivery && zone.fee > 0 ? `S/ ${zone.fee.toFixed(2)}` : 'gratis'}</option>)}
+                </select>
+                {fieldErrors.zone && <small id={`${FIELD_IDS.zone}-error`} className="checkout-field-error" role="alert">{fieldErrors.zone}</small>}
+              </div>
+            )}
+
+            {orderType === 'Delivery' && (
+              <div className="delivery-quote" aria-live="polite">
+                {zoneMissing ? 'Elige tu zona para ver el total con delivery.' : <>
+                  <span>Delivery {activeDeliveryFee ? `S/ ${activeDeliveryFee.toFixed(2)}` : 'gratis'}</span>
+                  <strong>Total S/ {total.toFixed(2)}</strong>
+                </>}
+              </div>
+            )}
+
             {!needsTable && (
               <>
                 <div className="form-group">
@@ -1009,26 +1043,6 @@ export default function Cart({
               </div>
             )}
 
-            {orderType === 'Delivery' && deliveryZones.length > 0 && (
-              <div className="form-group">
-                <label htmlFor={FIELD_IDS.zone} style={{ fontSize: '0.8rem' }}>Zona de entrega</label>
-                <select
-                  id={FIELD_IDS.zone}
-                  className="form-control"
-                  value={deliveryZone}
-                  onChange={(e) => { setDeliveryZone(e.target.value); clearFieldError('zone'); try { localStorage.setItem('friozo_delivery_zone', e.target.value); } catch { /* sin almacenamiento */ } }}
-                  aria-invalid={fieldErrors.zone ? 'true' : undefined}
-                  aria-describedby={fieldErrors.zone ? `${FIELD_IDS.zone}-error` : undefined}
-                  required
-                  disabled={!shopOpen}
-                >
-                  <option value="">Elige tu zona…</option>
-                  {deliveryZones.map(zone => <option key={zone.name} value={zone.name}>{zone.name} · {zone.fee > 0 ? `S/ ${zone.fee.toFixed(2)}` : 'gratis'}</option>)}
-                </select>
-                {fieldErrors.zone && <small id={`${FIELD_IDS.zone}-error`} className="checkout-field-error" role="alert">{fieldErrors.zone}</small>}
-              </div>
-            )}
-
             {orderType === 'Delivery' && (
               <>
                 <div className="form-group">
@@ -1082,6 +1096,17 @@ export default function Cart({
               </>
             )}
 
+            {!needsTable && (
+              <label className="save-customer">
+                <input type="checkbox" checked={remember} disabled={isSubmitting}
+                  onChange={event => {
+                    setRemember(event.target.checked);
+                    if (!event.target.checked) forgetCustomer();
+                  }} />
+                <span>Recordar mi nombre, WhatsApp{orderType === 'Delivery' ? ' y dirección' : ''} en este dispositivo durante 30 días.</span>
+              </label>
+            )}
+
             {(orderType === 'Barra' || orderType === 'Llevar') && (
               <div style={{
                 background: 'rgba(52, 152, 219, 0.1)',
@@ -1106,7 +1131,14 @@ export default function Cart({
                     type="button"
                     className={`payment-btn ${paymentMethod === method ? 'selected' : ''}`}
                     aria-pressed={paymentMethod === method}
-                    onClick={() => shopOpen && setPaymentMethod(method)}
+                    onClick={() => {
+                      if (method !== paymentMethod) {
+                        setPaymentMethod(method);
+                        setPaymentTiming('Al llegar');
+                        setOperationCode('');
+                        clearFieldError('operationCode');
+                      }
+                    }}
                     style={{ fontSize: '0.8rem', padding: '6px', opacity: !shopOpen ? 0.5 : 1, cursor: !shopOpen ? 'not-allowed' : 'pointer' }}
                     disabled={!shopOpen}
                   >
@@ -1121,7 +1153,7 @@ export default function Cart({
               )}
               {!enabledPaymentMethods.length && <p role="alert" style={{ fontSize: '0.875rem', margin: '8px 0', color: 'var(--danger)' }}>No hay métodos de pago disponibles. Intenta más tarde.</p>}
               {paymentMethod === 'Tarjeta' && <p style={{ fontSize: '0.875rem', margin: '8px 0', color: 'var(--text-light)' }}>Pago con tarjeta al recibir el pedido, mediante POS.</p>}
-              {paymentMethod === 'Efectivo' && !needsTable && (() => {
+              {!zoneMissing && paymentMethod === 'Efectivo' && !needsTable && (() => {
                 const bills = [20, 50, 100].filter(b => b > total);
                 return (
                   <div style={{ marginTop: '10px' }}>
@@ -1152,9 +1184,9 @@ export default function Cart({
                   </div>
                 );
               })()}
-              {isDigitalPayment && (
+              {isDigitalPayment && !zoneMissing && (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', marginTop: '10px' }}>
-                  <button type="button" className={`payment-btn ${paymentTiming === 'Al llegar' ? 'selected' : ''}`} aria-pressed={paymentTiming === 'Al llegar'} onClick={() => setPaymentTiming('Al llegar')}>
+                  <button type="button" className={`payment-btn ${paymentTiming === 'Al llegar' ? 'selected' : ''}`} aria-pressed={paymentTiming === 'Al llegar'} onClick={() => { setPaymentTiming('Al llegar'); setOperationCode(''); clearFieldError('operationCode'); }}>
                     <Icon name="scooter" size={18} /> Pagar al llegar
                   </button>
                   <button type="button" className={`payment-btn ${paymentTiming === 'Anticipado' ? 'selected' : ''}`} aria-pressed={paymentTiming === 'Anticipado'} onClick={() => setPaymentTiming('Anticipado')}>
@@ -1165,7 +1197,7 @@ export default function Cart({
             </div>
 
             {/* Cajón Interactivo para Pago Digital (Yape / Plin) */}
-            {(paymentMethod === 'Yape' || paymentMethod === 'Plin') && (
+            {!zoneMissing && paymentTiming === 'Anticipado' && (paymentMethod === 'Yape' || paymentMethod === 'Plin') && (
               <div className="payment-drawer-card" style={{
                 marginTop: '10px',
                 padding: '12px 14px',
@@ -1179,7 +1211,7 @@ export default function Cart({
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Icon name="phone" size={20} />
                     <strong style={{ fontSize: '0.85rem', color: paymentMethod === 'Yape' ? '#742284' : '#00a896' }}>
-                      {paymentTiming === 'Anticipado' ? `Paga con ${paymentMethod} a:` : `Número oficial ${paymentMethod} (al recibir):`}
+                      Paga con {paymentMethod} a:
                     </strong>
                   </div>
                   <span style={{
@@ -1203,7 +1235,7 @@ export default function Cart({
                   padding: '8px 12px',
                   borderRadius: '8px',
                   border: '1px dashed var(--border-color)',
-                  marginBottom: paymentTiming === 'Anticipado' && showOpCodeField ? '10px' : '0'
+                  marginBottom: showOpCodeField ? '10px' : '0'
                 }}>
                   <div>
                     <span style={{ fontSize: '0.8rem', color: 'var(--text-light)', display: 'block' }}>Número oficial:</span>
@@ -1231,7 +1263,7 @@ export default function Cart({
                   <p style={{ fontSize: '0.88rem', margin: '0 0 10px' }}>Te enviaremos el número para pagar apenas confirmes.</p>
                 )}
 
-                {paymentTiming === 'Anticipado' && showOpCodeField && (
+                {showOpCodeField && (
                   <div>
                     <label htmlFor="operation-code" style={{ fontSize: '0.85rem', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
                       N° de operación {paymentMethod}{requireOpCode ? ' (obligatorio)' : ' (opcional, acelera tu pedido)'}
@@ -1243,17 +1275,16 @@ export default function Cart({
                       className="form-control"
                       placeholder="Ej. 123456"
                       value={operationCode}
-                      onChange={(e) => setOperationCode(e.target.value.replace(/[^0-9A-Za-z]/g, ''))}
+                      aria-invalid={!!fieldErrors.operationCode}
+                      aria-describedby={fieldErrors.operationCode ? 'operation-error' : undefined}
+                      onChange={(e) => { clearFieldError('operationCode'); setOperationCode(e.target.value.replace(/[^0-9A-Za-z]/g, '')); }}
                       style={{ padding: '7px 10px', fontSize: '0.82rem', fontFamily: 'monospace' }}
                       maxLength={12}
                       disabled={!shopOpen}
                       required={requireOpCode}
                     />
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-light)', display: 'block', marginTop: '3px' }}>
-                      {requireOpCode
-                        ? 'Este campo es obligatorio para procesar tu pedido.'
-                        : 'Si aún no has pagado, puedes confirmarlo ahora y adjuntar la captura al WhatsApp.'}
-                    </span>
+                    {fieldErrors.operationCode && <small className="checkout-field-error" id="operation-error" role="alert">{fieldErrors.operationCode}</small>}
+                    <small>Solo el número del comprobante. Nunca compartas tu clave o PIN.</small>
                   </div>
                 )}
               </div>
@@ -1312,7 +1343,7 @@ export default function Cart({
             </div>
 
             {/* WhatsApp redirect checkbox */}
-            {!tableNumber && shopOpen && (
+            {!tableNumber && shopOpen && storePhone && shopConfig?.whatsappEnabled !== false && (
               <div className="whatsapp-toggle-container">
                 <input
                   type="checkbox"
@@ -1322,7 +1353,7 @@ export default function Cart({
                   className="whatsapp-toggle-checkbox"
                 />
                 <label htmlFor="whatsapp-redirect-checkbox" className="whatsapp-toggle-label">
-                  Enviar y chatear por WhatsApp
+                  Compartir también los datos del pedido con la tienda por WhatsApp
                 </label>
               </div>
             )}
@@ -1347,7 +1378,7 @@ export default function Cart({
               )}
               <div className="cart-summary-total" style={{ fontSize: '1.05rem', marginTop: '6px', paddingTop: '6px' }}>
                 <span>Total:</span>
-                <span style={{ color: 'var(--primary-color)' }}>S/ {total.toFixed(2)}</span>
+                <span style={{ color: 'var(--primary-color)' }}>{zoneMissing ? 'Por calcular' : `S/ ${total.toFixed(2)}`}</span>
               </div>
             </div>
 
@@ -1375,6 +1406,8 @@ export default function Cart({
                 'Tienda cerrada por ahora'
               ) : isSubmitting ? (
                 'Enviando tu pedido…'
+              ) : zoneMissing ? (
+                'Elegir zona de entrega'
               ) : !paymentMethod ? (
                 'Confirmar pedido'
               ) : (

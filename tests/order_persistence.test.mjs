@@ -624,3 +624,31 @@ test('non-admin operators cannot alter verified payment totals or switch order i
   const switchId = await post(db, { ...verified, id: 'PED-LOCK-2' }, { action: 'update', previous: verified });
   assert.equal(switchId.status, 400);
 });
+
+test('prepaid wallet references follow shop policy and never verify payment', async () => {
+  const config = { open: true, showOperationCodeField: true, requireOperationCode: true };
+  const checkout = (customer, settings = config) => post(database([{ key: 'shop_open', value: settings }]),
+    fixture({ customer: { ...fixture().customer, paymentTiming: 'Anticipado', ...customer } }));
+  for (const paymentMethod of ['Yape', 'Plin']) {
+    for (const operationCode of ['', '123-abc', '1234567891234', ['123']]) {
+      assert.equal((await checkout({ paymentMethod, operationCode })).status, 400);
+    }
+    const valid = await checkout({ paymentMethod, operationCode: '000123' });
+    assert.equal(valid.status, 200);
+    assert.equal((await valid.json()).order.paymentVerified, false);
+  }
+  assert.equal((await checkout({ paymentTiming: 'Al llegar' })).status, 200);
+  assert.equal((await checkout({}, { ...config, showOperationCodeField: false })).status, 200);
+});
+
+test('private tracking accepts a receipt header and keeps public status limited', async () => {
+  const order = fixture();
+  const db = database([{ key: 'order_' + order.id, value: order }]);
+  const read = async key => {
+    const request = new Request('https://shop.test/api/order?id=' + order.id, { headers: { Authorization: 'Receipt ' + key } });
+    const response = await onRequestGet({ request, env: {} }, async () => db);
+    return (await response.json()).order;
+  };
+  assert.equal((await read(order.submissionKey)).customer.phone, order.customer.phone);
+  assert.equal((await read('other')).customer.phone, undefined);
+});

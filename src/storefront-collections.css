@@ -191,3 +191,31 @@
   box-shadow: none;
 }
 .site-protected .atelier .atelier-cartbar-actions > button:not(.atelier-cartbar-keep, :disabled):hover { background: #ffe199; }
+
+/* El valle ilustrado ocupa el espacio detrás de la foto de temporada. */
+.site-protected .customer-shop .storefront-cover .hero-circle-bg {
+  width: 124% !important;
+  max-height: 110% !important;
+  mask-image: linear-gradient(to right, transparent, #000 12% 88%, transparent);
+  aspect-ratio: 2;
+  inset: auto;
+  background: url('/valle-andahuaylas.svg') center / contain no-repeat !important;
+  border-radius: 0;
+  pointer-events: none;
+}
+[data-theme="dark"] .site-protected .customer-shop .storefront-cover .hero-circle-bg { opacity: .46; }
+.site-protected .customer-shop .storefront-cover h1 { max-width: 14ch; }
+.site-protected .customer-shop .storefront-cover h1::first-line { color: var(--fz-berry-text); }
+.site-protected .customer-shop .storefront-cover .hero-goal { color: var(--fz-green); }
+.site-protected .customer-shop .featured-double:nth-child(2) { background: var(--fz-gold-tint) !important; }
+.site-protected .customer-shop .featured-double:nth-child(3) { background: var(--fz-green-tint) !important; }
+.site-protected .featured-double .featured-card-copy { width: 68%; padding-right: 0; }
+.site-protected .featured-double .featured-card-art { width: 38%; right: 1%; }
+.site-protected .featured-double .featured-card-copy > span { color: var(--fz-ink-soft); font-size: .9rem; }
+.site-protected .featured-double .featured-card-copy button { font-size: .9rem; padding-inline: 14px; min-height: 44px; }
+@media (max-width: 700px) {
+  .site-protected .customer-shop .cover-image-wide-mobile .hero-circle-bg { width: 134% !important; aspect-ratio: 2; }
+  .site-protected .customer-shop .cover-image-wide-mobile .hero-text h1 { max-width: 15ch; font-size: clamp(1.8rem, 9vw, 2.75rem) !important; }
+  .site-protected .customer-shop .storefront-cover .hero-status { font-size: .79rem; gap: 4px 6px; }
+  .site-protected .customer-shop .storefront-cover .hero-goal { flex-basis: 100%; text-align: center; }
+}

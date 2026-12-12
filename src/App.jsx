@@ -1,11 +1,12 @@
+import { enabledOrderChannels } from './utils/orderChannels';
+import { normalizeZones } from './utils/deliveryZones';
  
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   INITIAL_FLAVORS, 
   INITIAL_BASES, 
   INITIAL_TOPPINGS, 
-  INITIAL_PACKS, 
-  INITIAL_ORDERS 
+  INITIAL_PACKS
 } from './utils/mockData';
 import { ORIGINAL_POPSICLES, resolvePopsicles } from './utils/popsicleCatalog';
 import { fetchSyncedData, getLastSyncError, updateSyncedData, subscribeToSync, invalidateSyncCache } from './utils/supabaseSync';
@@ -399,9 +400,9 @@ export default function App() {
     return safeStorage.getJSON('helados_popsicles', ORIGINAL_POPSICLES);
   });
 
-  const [orders, setOrders] = useState(() => {
-    return safeStorage.getJSON('helados_orders', INITIAL_ORDERS);
-  });
+  // Full receipts and the operator's order list stay in memory. The API is authoritative.
+  const [orders, setOrders] = useState([]);
+  const [operatorOrdersLoaded, setOperatorOrdersLoaded] = useState(false);
 
   const [tableCalls, setTableCalls] = useState(() => {
     return safeStorage.getJSON('helados_table_calls', []);
@@ -702,6 +703,9 @@ export default function App() {
       const urlToken = String(params.get('token') || '').trim();
       if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(urlToken)) {
         checkoutStorage.setItem(`helados_order_token_${cleanTrackId}`, urlToken);
+        const cleaned = new URL(window.location.href);
+        cleaned.searchParams.delete('token');
+        window.history.replaceState(window.history.state, '', cleaned);
       }
       setActiveOrderId(cleanTrackId);
       safeStorage.setItem('helados_active_order_id', cleanTrackId);
@@ -770,6 +774,7 @@ export default function App() {
       });
       const finalOrders = Object.values(combinedMap).sort((a, b) => new Date(b.date) - new Date(a.date));
       setOrders(finalOrders);
+      setOperatorOrdersLoaded(true);
     }
 
     if (serverData.delivery_fee !== undefined) setDeliveryFee(parseFloat(serverData.delivery_fee) || 0);
@@ -953,6 +958,8 @@ export default function App() {
         // Solo responder a SIGNED_OUT para evitar que INITIAL_SESSION con sesión nula
         // cierre la sesión de usuarios autenticados mediante RPC fallback local
         if (!session && event === 'SIGNED_OUT') {
+          setOrders([]);
+          setOperatorOrdersLoaded(false);
           setIsLoggedIn(false);
           setCurrentUser(null);
         }
@@ -1005,6 +1012,7 @@ export default function App() {
         }
         const fresh = await fetchOperatorOrders(session);
         if (cancelled) return;
+        setOperatorOrdersLoaded(true);
         setOrders(current => {
           const merged = mergeOrders(current, fresh);
           return JSON.stringify(merged) === JSON.stringify(current) ? current : merged;
@@ -1124,9 +1132,6 @@ export default function App() {
   useSyncEffect('bases', bases, true);
   useSyncEffect('packs', packs, true);
   useSyncEffect('popsicles', popsicles, true);
-  // Los pedidos se guardan individualmente mediante /api/order. Mantener aquí
-  // solo la copia local evita reescribir y transferir todo el historial en cada cambio.
-  useSyncEffect('orders', orders, true, false);
   useSyncEffect('delivery_fee', deliveryFee, false);
   useSyncEffect('shop_open', shopConfig, true);
   useSyncEffect('free_delivery_threshold', freeDeliveryThreshold, false);
@@ -1406,7 +1411,7 @@ export default function App() {
 
   // Calcular automáticamente la lista de mesas ocupadas a partir de pedidos activos
   useEffect(() => {
-    if (!isLoggedIn) return;
+    if (!isLoggedIn || !operatorOrdersLoaded) return;
     
     const activeTableNumbers = Array.from(new Set(orders
       .filter(o => (o.customer?.orderType === 'Mesa' || o.customer?.orderType === 'Mesa_Llevar') && o.status !== 'Cancelado' && !o.tablePaid)
@@ -1419,7 +1424,7 @@ export default function App() {
         occupiedTables: activeTableNumbers
       }));
     }
-  }, [orders, isLoggedIn, shopConfig.occupiedTables]);
+  }, [orders, isLoggedIn, operatorOrdersLoaded, shopConfig.occupiedTables]);
 
   const handleLogoutRef = useRef(handleLogout);
   useEffect(() => {
@@ -1747,6 +1752,8 @@ export default function App() {
       }
     }
     sessionStorage.removeItem('helados_admin_login_timestamp');
+    setOrders([]);
+    setOperatorOrdersLoaded(false);
     setIsLoggedIn(false);
     setCurrentUser(null);
     setView(isVendorApp ? 'admin' : 'shop');
@@ -1759,18 +1766,27 @@ export default function App() {
   const showFloatingCart = cart.length > 0 && !['cart', 'admin', 'customizer', 'liter-customizer'].includes(view);
   const cartSubtotal = cart.reduce((sum, item) => sum + (Number(item.price) || 0) * item.quantity, 0);
   // Only nudge toward free delivery when the store offers it and the order is not at a table.
-  const freeDeliveryGoal = !tableNumber && shopConfig.freeDeliveryEnabled !== false && Number(deliveryFee) > 0
+  const freeDeliveryGoal = !tableNumber && enabledOrderChannels(shopConfig).Delivery && !normalizeZones(shopConfig.deliveryZones).length && shopConfig.freeDeliveryEnabled !== false && Number(deliveryFee) > 0
     ? Math.max(0, Number(freeDeliveryThreshold) || 0)
     : 0;
   const missingForFreeDelivery = Math.max(0, freeDeliveryGoal - cartSubtotal);
   const floatingCloser = showFloatingCart && freeDeliveryGoal > 0 && missingForFreeDelivery > 0 && effectiveShopOpen
     ? suggestFreeDeliveryCloser({ flavors, bases, popsicles, missingForFreeDelivery })
     : null;
+  const customerOrders = React.useMemo(() => {
+    // Never use a staff session's in-memory history to answer a public lookup.
+    const recent = safeStorage.getJSON('helados_recent_order_ids', []);
+    const receipts = new Set([activeOrderId, ...(Array.isArray(recent) ? recent.slice(0, 5) : [])]
+      .filter(id => typeof id === 'string')
+      .map(id => checkoutStorage.getItem(`helados_order_token_${id}`)).filter(Boolean));
+    return receipts.size ? orders.filter(order => receipts.has(order.submissionKey)) : [];
+  }, [orders, activeOrderId]);
   const activeCustomerOrder = (() => {
     const targetId = activeOrderId || safeStorage.getItem('helados_active_order_id');
     if (!targetId) return null;
-    const found = orders.find(o => String(o?.id || '').toUpperCase() === String(targetId).toUpperCase());
-    if (!found || ['Entregado', 'Cancelado'].includes(found.status)) return null;
+    const found = customerOrders.find(o => String(o?.id || '').toUpperCase() === String(targetId).toUpperCase());
+    if (!found) return checkoutStorage.getItem(`helados_order_token_${targetId}`) ? { id: targetId } : null;
+    if (['Entregado', 'Cancelado'].includes(found.status)) return null;
     return found;
   })();
 
@@ -2093,7 +2109,7 @@ export default function App() {
         {view === 'tracker' && (
           <OrderTracker 
               orderId={activeOrderId}
-              orders={orders}
+              orders={customerOrders}
               setView={setView}
               storePhone={storePhone}
               telegramToken={telegramToken}
