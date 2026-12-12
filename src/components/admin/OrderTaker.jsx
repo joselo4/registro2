@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import './ordertaker.css';
-import { generateOrderId } from '../../utils/orderId';
+import { generateOrderId, displayOrderCode } from '../../utils/orderId';
 import { resolvePopsicles } from '../../utils/popsicleCatalog';
 import { enabledOrderChannels } from '../../utils/orderChannels';
 import { normalizeZones, zoneDeliveryFee } from '../../utils/deliveryZones';
@@ -636,7 +636,7 @@ export default function OrderTaker({
       const saved = await onPlaceOrder(newOrder);
       const confirmedOrder = saved && typeof saved === 'object' ? { ...newOrder, ...saved } : newOrder;
       setLastCreatedOrder(confirmedOrder);
-      showAlert?.('Pedido registrado', `Pedido #${confirmedOrder.id} guardado (${initialStatus === 'Por Corroborar' ? 'Validando' : initialStatus === 'Entregado' ? 'Entregado' : 'En preparación'}).`, 'success');
+      showAlert?.('Pedido registrado', `Pedido #${displayOrderCode(confirmedOrder.id)} guardado (${initialStatus === 'Por Corroborar' ? 'Validando' : initialStatus === 'Entregado' ? 'Entregado' : 'En preparación'}).`, 'success');
       setCart([]);
       setActiveIceCream(null);
       setActiveLiter(null);
@@ -761,7 +761,7 @@ export default function OrderTaker({
         <div role="status" className="ot-banner-created">
           <div style={{ flex: '1 1 260px' }}>
             <div style={{ fontWeight: 800, fontSize: '0.96rem', color: 'var(--text-dark)' }}>
-              ✅ Pedido #{lastCreatedOrder.id} registrado ({lastCreatedOrder.customer?.name} · S/ {Number(lastCreatedOrder.grandTotal || 0).toFixed(2)})
+              ✅ Pedido #{displayOrderCode(lastCreatedOrder.id)} registrado ({lastCreatedOrder.customer?.name} · S/ {Number(lastCreatedOrder.grandTotal || 0).toFixed(2)})
             </div>
             <div style={{ fontSize: '0.78rem', marginTop: '2px', color: 'var(--text-light)' }}>
               Envía al cliente su código y seguimiento en vivo:

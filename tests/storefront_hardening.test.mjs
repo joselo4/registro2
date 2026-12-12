@@ -180,13 +180,19 @@ test('cart suggestions push towards free delivery and vary once it is reached', 
 });
 
 test('order codes are short, readable and accepted however the customer types them', async () => {
-  const { generateOrderId, normalizeOrderCode } = await import('../src/utils/orderId.js');
+  const { generateOrderId, normalizeOrderCode, displayOrderCode, trackingCode } = await import('../src/utils/orderId.js');
   const codes = new Set(Array.from({ length: 200 }, generateOrderId));
   for (const code of codes) {
-    assert.match(code, /^PED-[A-HJKMNP-Z]{3}-\d{3}$/);
+    assert.match(code, /^PED-\d{6}$/);
     assert.match(code, /^PED-[A-Z0-9-]{4,40}$/); // still valid for the order API
   }
   assert.ok(codes.size > 190);
+  for (const value of ['003482', '003 482', '#003-482', 'PED-003482', 'ped 003 482']) {
+    assert.equal(normalizeOrderCode(value), 'PED-003482');
+  }
+  assert.equal(displayOrderCode('PED-003482'), '003 482');
+  assert.equal(trackingCode('PED-003482'), '003482');
+  assert.equal(displayOrderCode('PED-WA-AB12-7'), 'PED-WA-AB12-7');
   assert.equal(normalizeOrderCode('kmr482'), 'PED-KMR-482');
   assert.equal(normalizeOrderCode(' kmr-482 '), 'PED-KMR-482');
   assert.equal(normalizeOrderCode('PED-KMR-482'), 'PED-KMR-482');

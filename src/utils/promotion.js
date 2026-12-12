@@ -1,6 +1,8 @@
 export const DEFAULT_PROMOTION = {
   enabled: true,
   showWelcome: true,
+  giftLabel: '',
+  opening: 'auto',
   offerLabel: '',
   originalPrice: '',
   salePrice: '',
@@ -60,6 +62,8 @@ export function normalizePromotion(value = {}, baseDefaults = DEFAULT_PROMOTION)
   for (const key of ['eyebrow', 'title', 'description', 'buttonText', 'terms', 'coupon', 'imageAlt', 'offerLabel', 'originalPrice', 'salePrice']) {
     if (typeof value[key] === 'string') result[key] = value[key].slice(0, key === 'description' || key === 'terms' ? 500 : 120);
   }
+  if (typeof value.giftLabel === 'string') result.giftLabel = value.giftLabel.trim().slice(0, 24);
+  if (['auto', 'manual', 'entry'].includes(value.opening)) result.opening = value.opening;
   for (const key of ['background', 'textColor', 'buttonColor', 'buttonTextColor']) {
     if (/^#[\da-f]{6}$/i.test(value[key])) result[key] = value[key];
   }

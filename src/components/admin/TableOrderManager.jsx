@@ -305,7 +305,7 @@ export default function TableOrderManager({
       return;
     }
 
-    const orderId = generateOrderId();
+    const orderId = generateOrderId(orders);
     const isBarra = selectedTable === 'Barra';
     const finalClient = newOrderClient.trim() || (isBarra ? `Barra` : `Mesa ${selectedTable}`);
     const subtotal = newOrderItems.reduce((sum, i) => sum + (i.price * i.quantity), 0);

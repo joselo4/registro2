@@ -1,4 +1,4 @@
-import { createAdminClient, fail, hasActiveStaffRecord, json, sameOriginRequest } from './_security.js';
+import { createAdminClient, tooManyRequests, fail, hasActiveStaffRecord, json, sameOriginRequest } from './_security.js';
 import { saveOrderChange, fetchAllSyncRows } from '../../src/utils/orderRepository.js';
 import { mergeOrders, normalizeOrderStatus, orderPaymentTiming, trackingExpired } from '../../src/utils/orderLifecycle.js';
 import { orderStaffRole, driverOwnsOrder, allowedOrderChange, readStaffPermissions, staffCanOpen, hasFullOrderScope } from './_orderAccess.js';
@@ -258,6 +258,10 @@ export async function onRequestGet({ request, env }, makeClient = createAdminCli
     }
     const id = cleanOrderId(url.searchParams.get('id'));
     if (!ORDER_ID_RE.test(id)) return fail(400, 'input', 'Codigo de pedido invalido.');
+    // Public status refreshes every ten seconds. Bound repeated lookups of short codes.
+    if (/^PED-\d{6}$/.test(id) && tooManyRequests(request, 'tracking', 60, 60_000)) {
+      return fail(429, 'rate', 'Demasiadas consultas. Espera un minuto y vuelve a intentarlo.');
+    }
     // Older apps still send the receipt in the query string.
     const receiptToken = request.headers.get('Authorization')?.match(/^Receipt (.+)$/i)?.[1] || url.searchParams.get('token');
 

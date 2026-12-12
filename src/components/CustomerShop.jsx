@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { displayOrderCode } from '../utils/orderId';
 import { checkoutStorage } from '../utils/checkout';
 import DessertPreview from './DessertPreview';
 import PromotionBanner from './PromotionBanner';
 import WelcomePromotion from './WelcomePromotion';
-import PackPhoto, { LiterPhoto } from './PackPhoto';
+import ProductPhoto from './ProductPhoto';
 import Icon from './Icon';
 import useDialogFocus from '../utils/useDialogFocus';
-import { preferWebp } from '../utils/imageUrl';
 import { normalizePromotion, DEFAULT_POPUP_PROMOTION, DEFAULT_WEB_PROMOTION } from '../utils/promotion';
 import { updateSyncedData } from '../utils/supabaseSync';
 import { sanitizeHTML } from '../utils/security';
@@ -58,6 +58,7 @@ export default function CustomerShop({
   onRepeatLastOrder,
   shopConfig = {},
   promotionReady = true,
+  onCoupon,
   testimonials = [],
   storeHeroImage = '',
   storeLayout = null,
@@ -128,6 +129,8 @@ export default function CustomerShop({
 
   const handlePromotionAction = (action) => {
     if (action === 'customizer') { setView('customizer'); return; }
+    setCatalogSearch('');
+    setCatalogBudget('');
     const category = ['popsicles', 'classic', 'liter', 'packs'].includes(action) ? action : 'all';
     setFilter(tableNumber && category !== 'all' && !tableCategories.includes(category) ? 'all' : category);
     focusCatalog();
@@ -690,16 +693,7 @@ export default function CustomerShop({
                       {popsicle.badge || '100% natural'}
                     </span>
                     <div className="product-illustration popsicle-illustration is-clickable" onClick={() => openQuickView('popsicle', popsicle)}>
-                      {popsicle.image ? (
-                        <img
-                          src={preferWebp(popsicle.image)}
-                          alt={`Paleta artesanal ${popsicle.name}`}
-                          width="160"
-                          height="220"
-                          loading="lazy"
-                          decoding="async"
-                        />
-                      ) : <span className="popsicle-placeholder" aria-hidden="true"><Icon name="popsicle" size={56} /></span>}
+                      <ProductPhoto kind="popsicle" item={popsicle} />
                     </div>
                     <div className="product-info">
                       <div>
@@ -725,16 +719,7 @@ export default function CustomerShop({
                   <div className="glass-card product-card">
                     <span className="product-badge badge-familiar">Familiar 1 L</span>
                     <div className="product-illustration is-clickable" onClick={() => setView('liter-customizer')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '120px' }}>
-                      {literConfig?.image ? (
-                        <img 
-                          src={preferWebp(literConfig.image)} 
-                          alt="Pote de helado de 1 litro" 
-                          width="200"
-                          height="160"
-                          decoding="async"
-                          loading="lazy"
-                        />
-                      ) : <LiterPhoto />}
+                      <ProductPhoto kind="liter" item={literConfig} />
                     </div>
                     <div className="product-info">
                       <div>
@@ -772,19 +757,7 @@ export default function CustomerShop({
                       ) : null}
                       
                       <div className="product-illustration is-clickable" onClick={() => openQuickView('classic', flavor)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '120px', ...(/^#[0-9a-f]{3,8}$/i.test(String(flavor.color || '')) ? { '--tone': flavor.color } : {}) }}>
-                        {flavor.image ? (
-                          <img 
-                            src={preferWebp(flavor.image)} 
-                            alt={flavor.name} 
-                            width="200"
-                            height="110"
-                            decoding="async"
-                            style={{ width: '100%', height: '110px', objectFit: 'contain', borderRadius: '8px' }} 
-                            loading="lazy"
-                          />
-                        ) : (
-                          <DessertPreview compact base={{id: "cono", name: "Cono"}} scoops={[flavor]} />
-                        )}
+                        <ProductPhoto kind="classic" item={flavor} />
                       </div>
 
                       <div className="product-info">
@@ -825,19 +798,7 @@ export default function CustomerShop({
                       </span>
                       
                       <div className="product-illustration pack-illustration is-clickable" onClick={() => openQuickView('pack', pack)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '120px' }}>
-                        {pack.image ? (
-                          <img 
-                            src={preferWebp(pack.image)} 
-                            alt={pack.name} 
-                            width="200"
-                            height="100"
-                            decoding="async"
-                            style={{ width: '100%', height: '100px', objectFit: 'contain', borderRadius: '8px' }} 
-                            loading="lazy"
-                          />
-                        ) : (
-                          <PackPhoto pack={pack} />
-                        )}
+                        <ProductPhoto kind="pack" item={pack} />
                       </div>
                       <div className="product-info">
                         <div>
@@ -947,11 +908,11 @@ export default function CustomerShop({
         <>
           {/* Banner Fijo en la Tienda Web (Solo si está activado) */}
           {webPromotion.enabled && webPromotion.position === 'above-hero' && (
-            <PromotionBanner promotion={webPromotion} tableNumber={tableNumber} onAction={handlePromotionAction} />
+            <PromotionBanner promotion={webPromotion} tableNumber={tableNumber} onAction={handlePromotionAction} onCoupon={onCoupon} />
           )}
           {activeOrder && !tableNumber && (
             <button type="button" className="active-order-pill" onClick={() => setView('tracker')}>
-              <span>Pedido <strong>{activeOrder.id}</strong></span>
+              <span>Pedido <strong>{displayOrderCode(activeOrder.id)}</strong></span>
               <span>Ver estado en vivo →</span>
             </button>
           )}
@@ -1067,7 +1028,7 @@ export default function CustomerShop({
                 <Icon name="pin" size={16} /> Ver carritos cercanos
               </button>
             )}
-            <WelcomePromotion promotion={popupPromotion} tableNumber={tableNumber} onAction={handlePromotionAction} ready={isActive && promotionReady && cart.length === 0 && (typeof window === 'undefined' || window.location.pathname === '/')} />
+            <WelcomePromotion promotion={popupPromotion} tableNumber={tableNumber} onAction={handlePromotionAction} onCoupon={onCoupon} allowAuto={cart.length === 0} ready={isActive && promotionReady && (typeof window === 'undefined' || window.location.pathname === '/')} />
           </div>
         </div>
         <div className="hero-image-container">
@@ -1122,7 +1083,7 @@ export default function CustomerShop({
         return <div className="product-quick-backdrop" onClick={() => setQuickView(null)}>
         <div ref={quickDialogRef} tabIndex={-1} className="product-quick-dialog" role="dialog" aria-modal="true" aria-label={`Detalles de ${quickView.product.name}`} onClick={event => event.stopPropagation()}>
           <button type="button" className="product-quick-close" aria-label="Cerrar detalles" onClick={() => setQuickView(null)}>×</button>
-          <div className="product-quick-art">{quickView.product.image ? <img src={preferWebp(quickView.product.image)} alt={quickView.product.name} /> : quickView.kind === 'classic' ? <DessertPreview compact base={{ id: 'cono', name: 'Cono' }} scoops={[quickView.product]} /> : quickView.kind === 'pack' ? <PackPhoto pack={quickView.product} /> : quickView.kind === 'liter' ? <LiterPhoto /> : <Icon name="popsicle" size={72} />}</div>
+          <div className="product-quick-art"><ProductPhoto kind={quickView.kind} item={quickView.product} eager /></div>
           <div className="product-quick-copy">
             <h2>{quickView.product.name}</h2>
             <p>{houseMoney(quickView.product.description) || (quickView.kind === 'liter' ? 'Combina tus sabores favoritos en un pote para compartir.' : 'Preparado con el sabor de nuestra carta artesanal.')}</p>
@@ -1211,29 +1172,26 @@ export default function CustomerShop({
             </div>
             <a href="#catalog" onClick={event => openCollection(event, 'all')}>Ver toda la carta <Icon name="arrow" size={16} /></a>
           </div>
-          <div className="featured-list">
+          <div className={showDoubles ? 'double-shelf' : 'featured-list'}>
             {featuredProducts.map(({ kind, item }) => {
               if (kind === 'double') {
-                const label = item.scoops.map(s => s.name).join(' + ');
                 return (
-                  <article className="featured-card featured-double" key={item.id}>
-                    <div className="featured-card-copy">
-                      <h3>{label}</h3>
-                      <span>{item.base.name}</span>
-                      <button type="button" aria-label={`Agregar ${item.name} por S/ ${item.price.toFixed(2)}`}
-                        onClick={() => handleAddToCartWrapped(quickScoopItem(item.scoops, bases))}>
-                        Agregar · S/ {item.price.toFixed(2)}
-                      </button>
-                    </div>
-                    <div className="featured-card-art" aria-hidden="true">
+                  <article className="featured-double" key={item.id}>
+                    <div className="double-art" aria-hidden="true">
                       <DessertPreview compact base={item.base} scoops={item.scoops} />
                     </div>
+                    <h3>{item.scoops.map(s => s.name).join(' + ')}</h3>
+                    <span className="double-base">{item.base.name}</span>
+                    <strong>S/ {item.price.toFixed(2)}</strong>
+                    <button type="button" className="btn btn-primary" aria-label={`Agregar ${item.name} por S/ ${item.price.toFixed(2)}`}
+                      onClick={() => handleAddToCartWrapped(quickScoopItem(item.scoops, bases))}>
+                      Agregar
+                    </button>
                   </article>
                 );
               }
               const name = kind === 'liter' ? 'Helado familiar de 1 litro' : item.name;
               const price = kind === 'classic' ? quickScoopItem(item, bases).price : Number(item.price ?? (kind === 'liter' ? 15 : 0));
-              const image = item.image || '';
               return (
                 <article className={`featured-card featured-card-${kind}`} key={`${kind}-${item.id || 'featured'}`}>
                   <div className="featured-card-copy">
@@ -1247,7 +1205,7 @@ export default function CustomerShop({
                     }}>{kind === 'liter' ? 'Personalizar' : addButtonLabel(kind, item.id)}</button>
                   </div>
                   <div className="featured-card-art" aria-hidden="true">
-                    {image ? <img src={preferWebp(image)} alt="" loading="lazy" decoding="async" /> : kind === 'classic' ? <DessertPreview compact base={{ id: 'cono', name: 'Cono' }} scoops={[item]} /> : kind === 'liter' ? <LiterPhoto /> : <PackPhoto pack={item} />}
+                    <ProductPhoto kind={kind} item={item} />
                   </div>
                 </article>
               );
@@ -1283,7 +1241,7 @@ export default function CustomerShop({
 
       catalog: <>
       {webPromotion.enabled && webPromotion.position === 'above-catalog' && (
-        <PromotionBanner promotion={webPromotion} tableNumber={tableNumber} onAction={handlePromotionAction} />
+        <PromotionBanner promotion={webPromotion} tableNumber={tableNumber} onAction={handlePromotionAction} onCoupon={onCoupon} />
       )}
       <section id="catalog" ref={catalogRef} className="catalog-section" tabIndex={-1} aria-labelledby="catalog-title">
         <div className="catalog-heading">

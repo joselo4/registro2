@@ -60,3 +60,14 @@
   .promotion-editor-grid { grid-template-columns: 1fr; }
   .promotion-editor { padding: 18px; }
 }
+.promotion-banner .promotion-coupon {
+  color: var(--promo-text);
+  background: transparent;
+  min-height: 46px;
+  font: 700 .97rem/1.35 var(--fz-sans, inherit);
+  padding: 10px 14px;
+  cursor: pointer;
+}
+.promotion-banner .promotion-coupon strong { color: inherit; letter-spacing: .04em; }
+.promotion-banner .promotion-coupon:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+.promotion-banner .promotion-image img { object-position: center; display: block; }

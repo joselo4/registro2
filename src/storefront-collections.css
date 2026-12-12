@@ -207,15 +207,79 @@
 .site-protected .customer-shop .storefront-cover h1 { max-width: 14ch; }
 .site-protected .customer-shop .storefront-cover h1::first-line { color: var(--fz-berry-text); }
 .site-protected .customer-shop .storefront-cover .hero-goal { color: var(--fz-green); }
-.site-protected .customer-shop .featured-double:nth-child(2) { background: var(--fz-gold-tint) !important; }
-.site-protected .customer-shop .featured-double:nth-child(3) { background: var(--fz-green-tint) !important; }
-.site-protected .featured-double .featured-card-copy { width: 68%; padding-right: 0; }
-.site-protected .featured-double .featured-card-art { width: 38%; right: 1%; }
-.site-protected .featured-double .featured-card-copy > span { color: var(--fz-ink-soft); font-size: .9rem; }
-.site-protected .featured-double .featured-card-copy button { font-size: .9rem; padding-inline: 14px; min-height: 44px; }
 @media (max-width: 700px) {
   .site-protected .customer-shop .cover-image-wide-mobile .hero-circle-bg { width: 134% !important; aspect-ratio: 2; }
   .site-protected .customer-shop .cover-image-wide-mobile .hero-text h1 { max-width: 15ch; font-size: clamp(1.8rem, 9vw, 2.75rem) !important; }
   .site-protected .customer-shop .storefront-cover .hero-status { font-size: .79rem; gap: 4px 6px; }
   .site-protected .customer-shop .storefront-cover .hero-goal { flex-basis: 100%; text-align: center; }
+}
+
+/* Las tres combinaciones se ven juntas, incluso en teléfonos pequeños. */
+.double-shelf {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 1.5vw, 18px);
+}
+.featured-double {
+  --shelf-tone: var(--fz-berry-tint);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+  padding: clamp(10px, 1.6vw, 20px) clamp(4px, 1.3vw, 16px);
+  border-radius: clamp(14px, 2vw, 24px);
+  background: var(--shelf-tone);
+}
+.featured-double:nth-child(2) { --shelf-tone: var(--fz-gold-tint); }
+.featured-double:nth-child(3) { --shelf-tone: var(--fz-green-tint); }
+.double-art {
+  height: clamp(132px, 32vw, 206px);
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+.site-protected .double-art > .dessert-preview.compact {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  filter: drop-shadow(0 6px 5px #64261824);
+}
+.site-protected .featured-double h3 {
+  margin: 10px 0 5px;
+  font: 400 clamp(1rem, 2vw, 1.55rem)/1.17 var(--fz-serif) !important;
+  color: var(--fz-ink);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.double-base { font-size: .91rem; color: var(--fz-ink-soft); margin-bottom: 6px; }
+.featured-double strong { margin-top: auto; padding: 6px 0 10px; font-size: 1.08rem; color: var(--fz-ink); }
+.site-protected .featured-double .btn { min-height: 44px; width: min(100%, 184px); padding: 8px 2px; }
+@media (max-width: 600px) {
+  .site-protected .featured-double h3 {
+    font: 800 clamp(.78rem, 3.45vw, 1rem)/1.23 var(--fz-sans) !important;
+    margin-block: 6px 0;
+  }
+  .double-base { display: none; }
+  .featured-double strong { font-size: .92rem; }
+  .site-protected .featured-double .btn { font-size: .83rem !important; }
+}
+.site-protected .customer-shop :is(.product-illustration, .product-quick-art, .featured-card-art, .shop-collection-art) > img,
+.site-protected .cart-product-preview > img {
+  display: block;
+  width: 100% !important;
+  object-fit: contain;
+  object-position: center;
+  transform: none !important;
+  margin: auto;
+}
+.site-protected .customer-shop .product-card:has(.product-badge) .product-illustration { padding-top: 38px !important; }
+.site-protected .customer-shop .product-illustration > .dessert-preview { height: 100%; width: 100%; }
+.site-protected .customer-shop .featured-card-art { right: 0; top: 0; width: 40%; height: 100%; padding: 8px; }
+.site-protected .customer-shop .featured-card-art > :is(img, .dessert-preview) { height: 100%; transform: none; }
+.site-protected .cart-container .cart-product-preview > img { max-width: 100%; max-height: 100%; }
+@media (max-width: 700px) {
+  .site-protected .customer-shop .catalog-group[aria-labelledby="catalog-group-liter"] .catalog-grid > .product-card { flex-basis: 100%; }
+  .site-protected .customer-shop .product-quick-art > :is(.dessert-preview,.liter-photo,.pack-photo) { height: 200px; }
 }

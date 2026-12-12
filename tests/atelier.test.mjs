@@ -75,3 +75,12 @@ test('CSV exports quote commas, line breaks and formula-like customer input',()=
   const csv=ordersCSV([{id:'A-1',date:'2026-09-04T18:00:00Z',status:'Pendiente',customer:{name:'=HYPERLINK("bad")\nnext'},grandTotal:3}]);
   assert.ok(csv.startsWith('\uFEFF'));assert.ok(csv.includes('"\'=HYPERLINK(""bad"")\nnext"'));assert.ok(csv.includes('"3"'));
 });
+
+test('both scoops on each double cone share its vertical center', () => {
+  for (const id of ['cono', 'cono-artesanal']) {
+    const base = baseVisual({id});
+    const coords = scoopLayout(2, base);
+    for (const scoop of coords) assert.equal(scoop.x, base.x + base.w / 2);
+    assert.ok(coords[0].y - coords[1].y > coords[0].r);
+  }
+});

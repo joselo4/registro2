@@ -812,6 +812,7 @@ export default function SettingsManager({
       </div>
       <div id="settings-promotions" className="settings-detail-section">
       <PromotionEditor
+        coupons={coupons}
         popupValue={localShopConfig.popupPromotion || (localShopConfig.promotion ? {
           ...localShopConfig.promotion,
           enabled: localShopConfig.promotion.showWelcome ?? localShopConfig.promotion.enabled ?? false

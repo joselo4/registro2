@@ -1,3 +1,4 @@
+import { trackingCode } from './orderId.js';
 import { customerGpsInfo, normalizeOrderStatus, orderStatusLabel, paymentDescription } from './orderLifecycle.js';
 
 export const ORDER_STATUSES = [
@@ -22,7 +23,7 @@ export const formatTrackingShareMessage = ({ order, storeName = 'Friozo', origin
   const id = String(order?.id || '').trim();
   const url = buildOrderTrackingUrl(order, origin);
   const name = order?.customer?.name ? ` ${order.customer.name}` : '';
-  return `¡Hola${name}! 🍦 Aquí puedes seguir tu pedido *${id}* de *${storeName}* en tiempo real:\n${url}`;
+  return `¡Hola${name}! 🍦 Aquí puedes seguir tu pedido *${trackingCode(id)}* de *${storeName}* en tiempo real:\n${url}`;
 };
 
 export const DEFAULT_SMS_TEMPLATES = {
@@ -46,7 +47,7 @@ export const formatOrderStatusMessage = ({ template, order, status, storeName })
   const driverPhone = String(order?.assignedDriver?.phone || '').trim();
   const values = {
     cliente: customer.name || 'cliente',
-    pedido: order?.id || '',
+    pedido: trackingCode(order?.id),
     estado: orderStatusLabel(normalizedStatus),
     tienda: storeName || 'la tienda',
     total: Number(order?.grandTotal || 0).toFixed(2),

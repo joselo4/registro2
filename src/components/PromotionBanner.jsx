@@ -1,12 +1,25 @@
 import { useEffect, useState } from 'react';
 import { isPromotionVisible, normalizePromotion } from '../utils/promotion';
+import { checkCoupon } from '../utils/apiClient';
 import { preferWebp } from '../utils/imageUrl';
 import './promotion.css';
 
-export default function PromotionBanner({ promotion, tableNumber, onAction, preview = false, eager = false }) {
+export default function PromotionBanner({ promotion, tableNumber, onAction, onCoupon, onClaimed, preview = false, eager = false }) {
   const [now, setNow] = useState(Date.now);
   const [failedImage, setFailedImage] = useState('');
   const p = normalizePromotion(promotion);
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState('');
+  const claim = async () => {
+    if (checking || !onCoupon) return;
+    setChecking(true);
+    setError('');
+    const result = await checkCoupon(p.coupon.trim().toUpperCase());
+    setChecking(false);
+    if (!result.coupon) { setError(result.error); return; }
+    onCoupon(result.coupon);
+    onClaimed?.();
+  };
   useEffect(() => {
     if (preview || (!p.startsAt && !p.endsAt)) return;
     // Start and end times have minute precision; checking twice a minute is enough.
@@ -34,8 +47,12 @@ export default function PromotionBanner({ promotion, tableNumber, onAction, prev
           {p.buttonText && (p.action === 'link' && p.link
             ? <a className="promotion-button" href={preview ? undefined : p.link} aria-disabled={preview || undefined}>{p.buttonText} <span aria-hidden="true">↗</span></a>
             : <button type="button" className="promotion-button" disabled={preview} onClick={() => onAction?.(p.action)}>{p.buttonText} <span aria-hidden="true">→</span></button>)}
-          {p.coupon && <span className="promotion-coupon">Código: <strong>{p.coupon}</strong></span>}
+          {p.coupon && <button type="button" className="promotion-coupon" disabled={preview || checking || !onCoupon}
+            aria-busy={checking} onClick={claim}>
+            {checking ? 'Comprobando…' : 'Usar cupón'} <strong>{p.coupon}</strong>
+          </button>}
         </div>
+        {error && <p role="alert">{error}</p>}
         {p.terms && <small className="promotion-terms">{p.terms}</small>}
       </div>
       {hasImage && <div className="promotion-image"><img src={preferWebp(p.image)} alt={p.imageAlt} loading={eager ? 'eager' : 'lazy'} decoding="async" style={{ objectFit: p.imageFit }} onError={() => setFailedImage(p.image)} /></div>}

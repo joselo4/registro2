@@ -5,13 +5,14 @@ import { mergeOrders, isDeliveryOrder, normalizeOrderStatus, orderStatusLabel, p
 import { sanitizeText, safeStorage } from '../utils/security';
 import { buildWhatsAppHref } from '../utils/orderMessaging';
 import { checkoutStorage } from '../utils/checkout';
-import { normalizeOrderCode } from '../utils/orderId';
+import { normalizeOrderCode, displayOrderCode, trackingCode } from '../utils/orderId';
 import './tracker.css';
 
 
 
 export default function OrderTracker({ orderId, orders, setView, storePhone, onClearActiveOrder, onOrderCorrected, onRepeatOrder }) {
-  const [inputVal, setInputVal] = useState(orderId || '');
+  const [inputVal, setInputVal] = useState(() => displayOrderCode(orderId));
+  const [legacyKeyboard, setLegacyKeyboard] = useState(false);
   const [activeSearchId, setActiveSearchId] = useState(orderId || '');
   const [searchNonce, setSearchNonce] = useState(0);
   const [hasSearched, setHasSearched] = useState(false);
@@ -24,23 +25,15 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
   const [loadingOrder, setLoadingOrder] = useState(false);
   const [trackingError, setTrackingError] = useState('');
 
-  // Sincronizar reactivamente si cambia orderId desde la URL o el estado global
   useEffect(() => {
-    if (orderId) {
-      const clean = String(orderId).replace(/\s+/g, '').toUpperCase();
-      setInputVal(clean);
+    const id = orderId || safeStorage.getItem('helados_active_order_id');
+    if (id) {
+      const clean = normalizeOrderCode(id);
+      setInputVal(displayOrderCode(clean));
       setActiveSearchId(clean);
       setHasSearched(true);
-    } else {
-      const saved = safeStorage.getItem('helados_active_order_id');
-      if (saved && !activeSearchId) {
-        const cleanSaved = String(saved).replace(/\s+/g, '').toUpperCase();
-        setInputVal(cleanSaved);
-        setActiveSearchId(cleanSaved);
-        setHasSearched(true);
-      }
     }
-  }, [orderId, activeSearchId]);
+  }, [orderId]);
 
   // --- ESTADOS Y LÓGICA PARA LA ENCUESTA DE SATISFACCIÓN ---
   const [rating, setRating] = useState(0);
@@ -230,7 +223,9 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
             setTrackingError('');
             // Si el pedido existe en local pero la API retornó 404, podría estar 'Por Corroborar'
           } else {
-            if (error.status === 410) {
+            if (error.status === 429) {
+              setTrackingError(error.message);
+            } else if (error.status === 410) {
               setTrackingError(error.message || 'El seguimiento de este pedido ya terminó.');
             } else if (error.status === 404 || error.status === 400) {
               // Verificar si hay alguna orden local con ese código en estado 'Por Corroborar'
@@ -329,7 +324,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
     if (!cleanId) return;
     setLoadingOrder(false);
     setActiveSearchId(cleanId);
-    setInputVal(cleanId);
+    setInputVal(displayOrderCode(cleanId));
     setHasSearched(true);
     setSearchNonce((value) => value + 1);
   };
@@ -344,8 +339,8 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
           </h2>
           <p style={{ color: 'var(--text-light)', fontSize: '0.85rem', marginTop: '5px', lineHeight: '1.4' }}>
             {expiredOrder 
-              ? `El código de seguimiento ${expiredOrder.id} ha superado el límite de 72 horas. Puedes ingresar otro código a continuación o contactar a soporte.`
-              : 'Ingresa el código único de tu compra para ver su estado actual de preparación y envío.'}
+              ? `El código de seguimiento ${displayOrderCode(expiredOrder.id)} ha superado el límite de 72 horas. Puedes ingresar otro código a continuación o contactar a soporte.`
+              : 'Escribe los seis números que recibiste al confirmar tu pedido.'}
           </p>
         </div>
 
@@ -365,7 +360,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
             <span>¿Tienes alguna duda sobre tu entrega? Nuestro equipo puede ayudarte:</span>
             {storePhone && (
             <a 
-              href={buildWhatsAppHref(storePhone || '', `Hola, tengo una consulta sobre mi pedido ${expiredOrder.id}`)}
+              href={buildWhatsAppHref(storePhone || '', `Hola, tengo una consulta sobre mi pedido ${displayOrderCode(expiredOrder.id)}`)}
               target="_blank" 
               rel="noopener noreferrer" 
               className="btn btn-primary"
@@ -383,17 +378,35 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
             <input aria-label="Código de Pedido"
               type="text"
               className="form-control"
-              placeholder="Ej: KMR-482"
+              placeholder={legacyKeyboard ? 'KMR-482' : '482 915'}
+              inputMode={legacyKeyboard ? 'text' : 'numeric'}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={50}
+              id="tracking-code"
               value={inputVal}
-              onChange={(e) => setInputVal(e.target.value)}
+              onChange={event => {
+                const value = event.target.value;
+                if (/[a-z]/i.test(value)) setLegacyKeyboard(true);
+                setInputVal(value);
+              }}
               style={{ textTransform: 'uppercase', padding: '12px', fontSize: '1rem', letterSpacing: '1px' }}
               required
             />
           </div>
 
+          <button type="button" className="tracker-link" onClick={() => {
+            setLegacyKeyboard(value => !value);
+            setInputVal('');
+            setActiveSearchId('');
+            setTrackingError('');
+            requestAnimationFrame(() => document.getElementById('tracking-code')?.focus());
+          }}>{legacyKeyboard ? 'Usar código de seis números' : 'Mi código tiene letras'}</button>
+
           {loadingOrder && activeSearchId && (
             <div style={{ textAlign: 'center', fontSize: '0.85rem', color: 'var(--primary-color)', fontWeight: 'bold' }}>
-              ⏳ Buscando en la nube...
+              Buscando tu pedido…
             </div>
           )}
 
@@ -429,7 +442,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
                     key={id}
                     onClick={() => {
                       setActiveSearchId(id);
-                      setInputVal(id);
+                      setInputVal(displayOrderCode(id));
                       setHasSearched(true);
                       setSearchNonce((value) => value + 1);
                     }}
@@ -446,7 +459,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
                       borderColor: 'var(--border-color)'
                     }}
                   >
-                    <span><strong>{id}</strong> <span style={{ color: 'var(--text-light)', marginLeft: '5px' }}>{statusTag}</span></span>
+                    <span><strong>{displayOrderCode(id)}</strong> <span style={{ color: 'var(--text-light)', marginLeft: '5px' }}>{statusTag}</span></span>
                     <Icon name="arrow" size={16} />
                   </button>
                 );
@@ -556,8 +569,8 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
     <div className="tracker">
       <header className="tracker-head">
         <div>
-          <h1>Pedido <span className="allow-select">{currentOrder.id}</span></h1>
-          <button type="button" className="tracker-copy" onClick={() => copyText(currentOrder.id, 'code')}>{copiedField === 'code' ? 'Código copiado' : 'Copiar código'}</button>
+          <h1>Pedido <span className="allow-select">{displayOrderCode(currentOrder.id)}</span></h1>
+          <button type="button" className="tracker-copy" onClick={() => copyText(trackingCode(currentOrder.id), 'code')}>{copiedField === 'code' ? 'Código copiado' : 'Copiar código'}</button>
           {currentOrder.customer?.tableNumber && <span className="tracker-chip">Mesa {currentOrder.customer.tableNumber}</span>}
         </div>
         <button type="button" className="tracker-link" onClick={resetSearch}>Buscar otro</button>
@@ -630,7 +643,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
           </div>
           {driverPhone && <div className="tracker-driver-actions">
             <a href={`tel:${driverPhone}`}><Icon name="phone" size={16} /> Llamar</a>
-            <a href={buildWhatsAppHref(driverPhone, `¡Hola ${currentOrder.assignedDriver.name || ''}! Te escribo sobre mi pedido #${currentOrder.id} 🍦`)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            <a href={buildWhatsAppHref(driverPhone, `¡Hola ${currentOrder.assignedDriver.name || ''}! Te escribo sobre mi pedido #${trackingCode(currentOrder.id)} 🍦`)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
           </div>}
         </section>
       )}
@@ -701,7 +714,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
         )}
         {storePhone && (
         <a
-          href={buildWhatsAppHref(storePhone || '', `¡Hola! Quisiera consultar mi pedido #${currentOrder.id} a nombre de ${currentOrder.customer?.name || 'Cliente'} 🍦`)}
+          href={buildWhatsAppHref(storePhone || '', `¡Hola! Quisiera consultar mi pedido #${trackingCode(currentOrder.id)} a nombre de ${currentOrder.customer?.name || 'Cliente'} 🍦`)}
           target="_blank"
           rel="noopener noreferrer"
           className="btn tracker-whatsapp"

@@ -3,7 +3,7 @@ import Icon from './Icon';
 import { findZone, normalizeZones, zoneDeliveryFee } from '../utils/deliveryZones';
 import CartItemPreview from './CartItemPreview';
 import './checkout.css';
-import { generateOrderId } from '../utils/orderId';
+import { generateOrderId, trackingCode } from '../utils/orderId';
 import { getEnabledPaymentMethods, selectPaymentMethod, operationCodePolicy, operationCodeError } from '../utils/paymentMethods';
 import { buildWhatsAppHref } from '../utils/orderMessaging';
 import { sanitizeHTML, sanitizeText } from '../utils/security';
@@ -22,7 +22,9 @@ export default function Cart({
   onUpdateQuantity, 
   onRemoveFromCart, 
   onEditItem,
-  onPlaceOrder, 
+  onPlaceOrder,
+  appliedCoupon = null,
+  setAppliedCoupon,
   deliveryFee = 0, 
   setView, 
   onAddToCart, 
@@ -174,8 +176,7 @@ export default function Cart({
 
   // Estados para Cupones de Descuento
   const [couponInput, setCouponInput] = useState('');
-  const [couponExpanded, setCouponExpanded] = useState(false);
-  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponExpanded, setCouponExpanded] = useState(Boolean(appliedCoupon));
   const [couponError, setCouponError] = useState('');
 
 
@@ -426,7 +427,7 @@ export default function Cart({
       const gpsLine = orderType === 'Delivery' && gps ? `\n*Ubicación GPS:* https://www.google.com/maps?q=${gps.lat},${gps.lng}` : '';
       const cashNoteLine = cashNote ? `\n*Nota:* ${cashNote}` : '';
       const trackerLink = `\n\n*Sigue tu pedido en vivo aquí:*\n${window.location.origin}${window.location.pathname}?track=${encodeURIComponent(orderId)}`;
-      let whatsappMessage = `${whatsappGreeting}\n\n*Código:* ${orderId}\n*Cliente:* ${finalName}\n${destLine}${gpsLine}\n*WhatsApp:* ${finalPhone}\n*Pago:* ${paymentMethod} · ${effectivePaymentTiming}${cashNoteLine}\n\n*Pedido:*\n${itemsText}\n\n*Subtotal:* S/ ${cartSubtotal.toFixed(2)}${couponLine}\n*Delivery:* S/ ${activeDeliveryFee.toFixed(2)}\n*Total:* S/ ${total.toFixed(2)}${trackerLink}\n\n${whatsappFooter}`;
+      let whatsappMessage = `${whatsappGreeting}\n\n*Código:* ${trackingCode(orderId)}\n*Cliente:* ${finalName}\n${destLine}${gpsLine}\n*WhatsApp:* ${finalPhone}\n*Pago:* ${paymentMethod} · ${effectivePaymentTiming}${cashNoteLine}\n\n*Pedido:*\n${itemsText}\n\n*Subtotal:* S/ ${cartSubtotal.toFixed(2)}${couponLine}\n*Delivery:* S/ ${activeDeliveryFee.toFixed(2)}\n*Total:* S/ ${total.toFixed(2)}${trackerLink}\n\n${whatsappFooter}`;
       
       let whatsappUrl = buildWhatsAppHref(storePhone, whatsappMessage);
       // If the web can't save the order, the customer can still send it by WhatsApp (without the tracking link).
@@ -446,7 +447,7 @@ export default function Cart({
           newOrder.id = pendingSubmissionRef.current.id;
           newOrder.submissionKey = pendingSubmissionRef.current.key;
           orderId = newOrder.id;
-          whatsappMessage = whatsappMessage.replace(`*Código:* ${previousId}`, `*Código:* ${orderId}`).replace(`?track=${encodeURIComponent(previousId)}`, `?track=${encodeURIComponent(orderId)}`);
+          whatsappMessage = whatsappMessage.replace(`*Código:* ${trackingCode(previousId)}`, `*Código:* ${trackingCode(orderId)}`).replace(`?track=${encodeURIComponent(previousId)}`, `?track=${encodeURIComponent(orderId)}`);
           whatsappUrl = buildWhatsAppHref(storePhone, whatsappMessage);
         }
       }
@@ -496,6 +497,10 @@ export default function Cart({
         // Permitimos volver a enviar después de abrir WhatsApp por si acaso
         setTimeout(() => { submittingRef.current = false; setIsSubmitting(false); }, 2000);
     } catch (err) {
+      if (appliedCoupon && err.status === 400 && /cupón/i.test(err.message)) {
+        setAppliedCoupon(null);
+        setCouponExpanded(true);
+      }
       console.error("Fallo al enviar pedido:", err);
       setSubmitError({ message: friendlyOrderError(err), whatsappUrl: fallbackWhatsApp });
       setIsSubmitting(false);
@@ -730,6 +735,10 @@ export default function Cart({
         </div>
       )}
 
+      {appliedCoupon && <div className="delivery-quote" role="status">
+        <strong>Cupón {appliedCoupon.code}</strong>
+        <span>{appliedCoupon.description}</span>
+      </div>}
       {undoBar}
 
       <div className="cart-layout">

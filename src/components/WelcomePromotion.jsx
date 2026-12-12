@@ -24,22 +24,23 @@ const rememberDismissal = key => {
   safeStorage.setJSON(DISMISSED_KEY, { ...recentDismissals(), [campaignId(key)]: Date.now() });
 };
 
-export default function WelcomePromotion({ promotion, tableNumber, onAction, ready = true }) {
+export default function WelcomePromotion({ promotion, tableNumber, onAction, onCoupon, ready = true, allowAuto = true }) {
   const p = normalizePromotion(promotion, DEFAULT_POPUP_PROMOTION);
   const campaignKey = JSON.stringify(p);
   const [now, setNow] = useState(Date.now);
   // El saludo de fábrica repite la portada. Mantenerlo disponible a petición
   // y reservar la apertura automática para campañas personalizadas.
   const greeting = Object.entries(DEFAULT_POPUP_PROMOTION).every(([key, value]) =>
-    key === 'enabled' || (key === 'image' ? preferWebp(p.image) : p[key]) === value
+    ['enabled', 'opening', 'giftLabel'].includes(key) || (key === 'image' ? preferWebp(p.image) : p[key]) === value
   );
-  const [dismissed, setDismissed] = useState(() => greeting || wasDismissed(campaignKey));
+  const manual = !allowAuto || p.opening === 'manual' || (p.opening === 'auto' && greeting);
+  const [dismissed, setDismissed] = useState(() => manual || wasDismissed(campaignKey));
   const dialog = useRef(null);
   const visible = ready && p.enabled && p.showWelcome !== false && isPromotionVisible(p, { tableNumber, now });
 
   useEffect(() => {
-    setDismissed(greeting || wasDismissed(campaignKey));
-  }, [campaignKey, greeting]);
+    setDismissed(manual || wasDismissed(campaignKey));
+  }, [campaignKey, manual]);
 
   useEffect(() => {
     if (!p.startsAt && !p.endsAt) return;
@@ -86,10 +87,10 @@ export default function WelcomePromotion({ promotion, tableNumber, onAction, rea
   if (!visible) return null;
 
   return <>
-    {dismissed && <button type="button" className="hero-text-link promotion-reopen" aria-haspopup="dialog" onClick={() => { dismissedCampaigns.delete(campaignKey); setDismissed(false); }}><Icon name="gift" size={18} /> {greeting ? 'Bienvenida' : 'Ver promoción'}</button>}
+    {dismissed && <button type="button" className="hero-text-link promotion-reopen" aria-haspopup="dialog" onClick={() => { dismissedCampaigns.delete(campaignKey); setDismissed(false); }}><Icon name="gift" size={18} /> {p.giftLabel || (greeting ? 'Bienvenida' : 'Ver promoción')}</button>}
     <dialog ref={dialog} className="promotion-dialog" aria-label={p.title || 'Promoción de bienvenida'} onCancel={close} onClick={e => { if (e.target === e.currentTarget) close(); }}>
       <button className="promotion-dialog-close" autoFocus aria-label="Cerrar promoción y ver la tienda" onClick={close}>×</button>
-      <PromotionBanner promotion={p} tableNumber={tableNumber} eager={!dismissed} onAction={action => { close(); onAction?.(action); }} />
+      <PromotionBanner promotion={p} tableNumber={tableNumber} eager={!dismissed} onCoupon={onCoupon} onClaimed={() => { close(); onAction?.('catalog'); }} onAction={action => { close(); onAction?.(action); }} />
       <button className="promotion-continue" onClick={close}>Seguir viendo la tienda →</button>
     </dialog>
   </>;

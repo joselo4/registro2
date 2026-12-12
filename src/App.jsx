@@ -661,6 +661,7 @@ export default function App() {
   }, [locationFeatureVisible, view, isVendorApp]);
 
   const [cart, setCart] = useState(readCartDraft);
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
   useEffect(() => {
     checkoutStorage.setItem('helados_cart_draft', JSON.stringify(cart));
   }, [cart]);
@@ -1592,6 +1593,7 @@ export default function App() {
     setOrders(prev => [savedOrder, ...prev.filter(order => order.id !== savedOrder.id)]);
     if (!newOrder.isOperator) {
       if (savedOrder.submissionKey) checkoutStorage.setItem(`helados_order_token_${savedOrder.id}`, savedOrder.submissionKey);
+      setAppliedCoupon(null);
       rememberLastOrder(newOrder.items, savedOrder.grandTotal);
       setCart(current => subtractOrderedItems(current, newOrder.items || []));
       setActiveOrderId(savedOrder.id);
@@ -1766,7 +1768,7 @@ export default function App() {
   const showFloatingCart = cart.length > 0 && !['cart', 'admin', 'customizer', 'liter-customizer'].includes(view);
   const cartSubtotal = cart.reduce((sum, item) => sum + (Number(item.price) || 0) * item.quantity, 0);
   // Only nudge toward free delivery when the store offers it and the order is not at a table.
-  const freeDeliveryGoal = !tableNumber && enabledOrderChannels(shopConfig).Delivery && !normalizeZones(shopConfig.deliveryZones).length && shopConfig.freeDeliveryEnabled !== false && Number(deliveryFee) > 0
+  const freeDeliveryGoal = appliedCoupon?.type !== 'free_delivery' && !tableNumber && enabledOrderChannels(shopConfig).Delivery && !normalizeZones(shopConfig.deliveryZones).length && shopConfig.freeDeliveryEnabled !== false && Number(deliveryFee) > 0
     ? Math.max(0, Number(freeDeliveryThreshold) || 0)
     : 0;
   const missingForFreeDelivery = Math.max(0, freeDeliveryGoal - cartSubtotal);
@@ -1982,7 +1984,11 @@ export default function App() {
               instead of rebuilding every card and photo. */}
           {(view === 'shop' || shopMounted) && (
           <div hidden={view !== 'shop'}>
-          <CustomerShop 
+          <CustomerShop
+            onCoupon={coupon => {
+              setAppliedCoupon(coupon);
+              setSuccessToast({ title: `Cupón ${coupon.code} aplicado`, message: coupon.description || 'Verás el descuento en tu pedido.' });
+            }}
             lastOrder={lastOrder}
             isActive={view === 'shop'}
             onRemoveOneFromCart={handleRemoveOneFromCart}
@@ -2070,7 +2076,9 @@ export default function App() {
         )}
 
         {view === 'cart' && (
-          <Cart 
+          <Cart
+            appliedCoupon={appliedCoupon}
+            setAppliedCoupon={setAppliedCoupon}
             cart={cart}
             onUpdateQuantity={handleUpdateCartQuantity}
             onRemoveFromCart={handleRemoveFromCart}

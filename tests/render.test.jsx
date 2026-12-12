@@ -84,3 +84,19 @@ test('admin and customer container thumbnails use the same photographed asset',(
     assert.ok(creation.includes(admin.match(/href="([^"]+)"/)[1]));
   }
 });
+
+test('home gift supports custom labels, manual opening, offers and valid coupon selection', () => {
+  const promotion = { enabled: true, title: 'Para compartir', giftLabel: 'Mi regalo', opening: 'manual', coupon: 'DOS' };
+  const html = renderToStaticMarkup(<WelcomePromotion promotion={promotion} />);
+  assert.match(html, /promotion-reopen.*Mi regalo/s);
+  assert.match(html, /Usar cupón.*DOS/s);
+  assert.doesNotMatch(renderToStaticMarkup(<WelcomePromotion promotion={{enabled:true, opening:'entry'}} />), /promotion-reopen/);
+  const editor = renderToStaticMarkup(<PromotionEditor popupValue={promotion} coupons={[
+    {code:'DOS', active:true}, {code:'AGOTADO', limit:3, usedCount:3}, {code:'INACTIVO',active:false},
+    {code:'VENCIDO', expiresOn:'2020-01-01'}
+  ]} />);
+  assert.match(editor, /Texto junto al regalo/);
+  assert.match(editor, /Solo al tocar el regalo/);
+  assert.match(editor, /value="DOS"/);
+  assert.doesNotMatch(editor, /AGOTADO|INACTIVO|VENCIDO/);
+});

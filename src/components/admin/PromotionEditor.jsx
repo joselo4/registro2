@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { couponIsCurrent } from '../../utils/orderPricing';
 import PromotionBanner from '../PromotionBanner';
 import { DEFAULT_POPUP_PROMOTION, DEFAULT_WEB_PROMOTION, validatePromotion } from '../../utils/promotion';
 import { AdminImagePreview, AdminImageUpload } from './AdminImageControl';
@@ -14,6 +15,7 @@ export default function PromotionEditor({
   onChange,
   onUpload,
   onSave,
+  coupons = [],
   popupValue,
   webValue,
   onPopupChange,
@@ -83,6 +85,8 @@ export default function PromotionEditor({
     </label>
   );
 
+  const availableCoupons = coupons.filter(c => c?.code && c.active !== false && couponIsCurrent(c) &&
+    (!(Number(c.limit) > 0) || Number(c.usedCount || 0) < Number(c.limit)));
   const popupError = validatePromotion(popup);
   const webError = validatePromotion(web);
   const activeError = activeTab === 'popup' ? popupError : webError;
@@ -90,9 +94,7 @@ export default function PromotionEditor({
   return (
     <section className="promotion-editor">
       <h3>Banner de ofertas y promociones</h3>
-      <p>
-        Personaliza los anuncios de tu tienda. Ahora puedes controlar de forma <strong>100% independiente</strong> el pop-up que se abre al entrar y el banner fijo de la tienda.
-      </p>
+      <p>El regalo de la portada y el banner fijo tienen mensajes, ofertas y fechas independientes.</p>
 
       {/* Selector de Pestañas Independientes */}
       <div className="promotion-tabs" role="tablist" aria-label="Seleccionar anuncio para editar">
@@ -103,7 +105,7 @@ export default function PromotionEditor({
           className={`promotion-tab-btn ${activeTab === 'popup' ? 'active' : ''}`}
           onClick={() => setActiveTab('popup')}
         >
-          <span>🌟 Banner Emergente (Pop-up)</span>
+          <span>🎁 Regalo de portada</span>
           <span className={`promotion-badge ${popup.enabled ? 'active' : 'inactive'}`}>
             {popup.enabled ? 'Activado' : 'Desactivado'}
           </span>
@@ -116,7 +118,7 @@ export default function PromotionEditor({
           className={`promotion-tab-btn ${activeTab === 'web' ? 'active' : ''}`}
           onClick={() => setActiveTab('web')}
         >
-          <span>📌 Banner en la Web (Tienda)</span>
+          <span>Banner fijo</span>
           <span className={`promotion-badge ${web.enabled ? 'active' : 'inactive'}`}>
             {web.enabled ? 'Activado' : 'Desactivado'}
           </span>
@@ -126,22 +128,23 @@ export default function PromotionEditor({
       {/* Contenido del Tab Activo */}
       {activeTab === 'popup' ? (
         <div>
-          <div style={{ background: 'rgba(255, 207, 50, 0.12)', padding: '14px 18px', borderRadius: '12px', marginBottom: '18px', border: '1px solid rgba(255, 207, 50, 0.4)' }}>
-            <h4 style={{ margin: '0 0 6px', fontSize: '1.05rem', color: 'var(--text-dark)' }}>🌟 Configuración de la Ventana Emergente (Pop-up)</h4>
-            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-light)', lineHeight: '1.5' }}>
-              Este anuncio aparece en una ventana modal al entrar al sitio web. <strong>No duplica ni invade la página</strong>; se abre por encima y el cliente puede cerrarlo fácilmente.
-            </p>
-          </div>
-
-          <label className="promotion-toggle" style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '1rem', fontWeight: 'bold' }}>
-            <input
-              type="checkbox"
-              role="switch"
-              checked={popup.enabled}
-              onChange={e => updateCurrent('enabled', e.target.checked)}
-            />
-            {popup.enabled ? '✅ Pop-up de bienvenida activado al ingresar' : '⚪ Pop-up de bienvenida desactivado'}
+          <label className="promotion-toggle">
+            <input type="checkbox" role="switch" checked={popup.enabled && popup.showWelcome !== false}
+              onChange={e => updateBatch({ enabled: e.target.checked, showWelcome: e.target.checked })} />
+            Mostrar el regalo en la pantalla principal
           </label>
+          <div className="promotion-editor-grid">
+            {field('giftLabel', 'Texto junto al regalo', 'text', { maxLength: 24, placeholder: 'Bienvenida' })}
+            {select('opening', '¿Cuándo mostrar el aviso?', [
+              ['auto', 'Automático según el contenido'],
+              ['manual', 'Solo al tocar el regalo'],
+              ['entry', 'Al entrar en la tienda']
+            ])}
+          </div>
+          <p className="promotion-notice">
+            En automático, el saludo original se abre al tocar el regalo. Los anuncios personalizados se abren al entrar.
+            Al cerrarlos, quedan disponibles en el regalo durante siete días sin volver a interrumpir al cliente.
+          </p>
         </div>
       ) : (
         <div>
@@ -219,15 +222,23 @@ export default function PromotionEditor({
           ['link', 'Enlace personalizado']
         ])}
         {currentPromo.action === 'link' && field('link', 'Enlace HTTPS o ruta de la app')}
-        {field('coupon', 'Código de cupón (opcional)', 'text', { maxLength: 120 })}
+        <label>
+          Cupón de la tienda
+          <select className="form-control" value={currentPromo.coupon || ''} onChange={e => updateCurrent('coupon', e.target.value)}>
+            <option value="">Sin cupón · aviso u oferta</option>
+            {currentPromo.coupon && !availableCoupons.some(c => c.code === currentPromo.coupon) &&
+              <option value={currentPromo.coupon}>{currentPromo.coupon} · revisa su vigencia</option>}
+            {availableCoupons.map(c => <option key={c.code} value={c.code}>{c.code} · {c.description}</option>)}
+          </select>
+        </label>
         {field('terms', 'Condiciones de la promoción', 'text', { maxLength: 500 })}
-        {field('offerLabel', 'Reclamo destacado (ej. 2×1, −20%, Nuevo)')}
+        {field('offerLabel', 'Oferta destacada (ej. 2×1, −20%, Nuevo)')}
         {field('originalPrice', 'Precio anterior (opcional, ej. S/ 18)')}
         {field('salePrice', 'Precio de oferta (opcional, ej. S/ 14)')}
       </div>
 
       <p className="promotion-notice">
-        El código de cupón solo se muestra en el banner. Crea o activa el descuento en la sección Cupones para que pueda aplicarse al pedido.
+        Elige un cupón activo para que el cliente pueda aplicarlo con un toque. Los precios escritos aquí solo se muestran en el aviso. Configura los descuentos en Cupones o actualiza el precio en la carta.
       </p>
 
       <details open>
@@ -308,7 +319,7 @@ export default function PromotionEditor({
       {activeError && <p className="promotion-notice promotion-error" role="alert">{activeError}</p>}
 
       <p className="promotion-notice">
-        Vista previa · Se muestra cómo se verá {activeTab === 'popup' ? 'el pop-up emergente' : 'el banner en la web'}. En móviles la imagen se adapta responsivamente.
+        Vista previa · Se muestra cómo se verá {activeTab === 'popup' ? 'el regalo de portada' : 'el banner en la web'}. En móviles la imagen se adapta responsivamente.
       </p>
 
       <PromotionBanner promotion={currentPromo} preview />
