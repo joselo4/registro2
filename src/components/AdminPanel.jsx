@@ -1275,6 +1275,7 @@ export default function AdminPanel({
 
         {storeServiceEnabled && activeTab === 'table_orders' && isTabAllowed('table_orders') && (
           <TableOrderManager
+            onPlaceOrder={onPlaceOrder}
             orders={orders}
             onUpdateOrders={onUpdateOrders}
             flavors={flavors}

@@ -79,7 +79,25 @@ test('IceCreamCustomizer pre-selects seeded flavor and starts at step 1', () => 
   assert.ok(html.includes('1/5 bolas'));
   assert.ok(html.includes('Quitar bola 1 de Fresa'));
   assert.ok(html.includes('Añadir al pedido'));
-  assert.ok(html.includes('+ Seguir viendo carta'));
+  assert.ok(html.includes('Añadir y seguir viendo la carta'));
+});
+
+test('Customizer shows the recipe price and never adds default extras to a catalog selection', () => {
+  const props = {
+    bases: [{ id: 'art', name: 'Artesanal', price: 1.5 }, { id: 'classic', name: 'Clásico', price: 0 }],
+    flavors: [{ id: 'fresa', name: 'Fresa', price: 1.5 }],
+    toppings: [{ id: 'nuts', category: 'solido', name: 'Maní', price: .5 }, { id: 'fudge', category: 'liquido', name: 'Fudge', price: .5 }],
+    shopConfig: { defaultCustomizer: { baseId: 'art', flavorId: 'fresa', toppingId: 'nuts', syrupId: 'fudge' } },
+  };
+  const initial = renderToStaticMarkup(<IceCreamCustomizer {...props} />);
+  assert.ok(initial.includes('Empezar de cero'));
+  assert.ok(initial.includes('Total por helado <strong>S/ 4.00'));
+  const single = renderToStaticMarkup(<IceCreamCustomizer {...props} seed={{ scoopIds: ['fresa'] }} />);
+  assert.ok(single.includes('Total por helado <strong>S/ 1.50'));
+  assert.ok(!single.includes('Quitar Maní') && !single.includes('Quitar Fudge'));
+  const preset = renderToStaticMarkup(<IceCreamCustomizer {...props} seed={{ scoopIds: ['fresa'], syrupId: 'fudge' }} />);
+  assert.ok(preset.includes('Quitar Fudge'));
+  assert.ok(preset.includes('Total por helado <strong>S/ 2.00'));
 });
 
 test('LiterCustomizer renders 1-tap quick combinations and flavor filter', () => {

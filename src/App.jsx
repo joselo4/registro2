@@ -23,7 +23,7 @@ import { readRememberedOperator } from './utils/rememberedOperator';
 import { publicCartLocations, readEmbeddedCatalog } from './utils/publicCatalogCache';
 import { reconcileCart } from './utils/cartRepricing';
 import { recordFunnelEvent, recordVisit } from './utils/storeAnalytics';
-import { normalizeOrderCode } from './utils/orderId';
+import { normalizeOrderCode, submitWithAvailableCode } from './utils/orderId';
 import { safeStorage } from './utils/security';
 import { isShopOpenCurrently, storeStatus } from './utils/storeHours';
 import { cleanTableParam, isKnownView, urlForView, viewFromHash } from './utils/viewHistory';
@@ -1586,7 +1586,7 @@ export default function App() {
     let savedOrder = newOrder;
     if (newOrder.isOperator) {
       if (!supabase) throw new Error('No hay conexión con la tienda. Reconecta antes de registrar el pedido.');
-      savedOrder = await createOperatorOrder(supabase, newOrder);
+      savedOrder = await submitWithAvailableCode(newOrder, order => createOperatorOrder(supabase, order), null, orders);
     } else {
       savedOrder = await createOrder(newOrder);
     }
@@ -2032,6 +2032,7 @@ export default function App() {
                 ? {
                     key: Date.now(),
                     baseId: preset.base?.id,
+                    syrupId: preset.syrup?.id,
                     scoopIds: (preset.scoops || []).map(s => s?.id || s).filter(Boolean),
                     toppingIds: (preset.toppings || []).map(t => t?.id || t).filter(Boolean),
                   }

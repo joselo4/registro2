@@ -181,12 +181,20 @@ test('cart suggestions push towards free delivery and vary once it is reached', 
 
 test('order codes are short, readable and accepted however the customer types them', async () => {
   const { generateOrderId, normalizeOrderCode, displayOrderCode, trackingCode } = await import('../src/utils/orderId.js');
-  const codes = new Set(Array.from({ length: 200 }, generateOrderId));
+  const codes = new Set(Array.from({ length: 200 }, () => generateOrderId()));
   for (const code of codes) {
-    assert.match(code, /^PED-\d{6}$/);
+    assert.match(code, /^PED-\d{4}$/);
     assert.match(code, /^PED-[A-Z0-9-]{4,40}$/); // still valid for the order API
   }
-  assert.ok(codes.size > 190);
+  for (const value of ['0042', '00 42', '#0042', 'PED-0042']) {
+    assert.equal(normalizeOrderCode(value), 'PED-0042');
+  }
+  assert.equal(displayOrderCode('PED-0042'), '0042');
+  assert.equal(trackingCode('PED-0042'), '0042');
+  assert.match(generateOrderId([], 1), /^PED-\d{5}$/);
+  assert.match(generateOrderId([], 2), /^PED-\d{6}$/);
+  const full = Array.from({length: 10000}, (_, i) => ({id: 'PED-' + String(i).padStart(4, '0')}));
+  assert.match(generateOrderId(full), /^PED-\d{5}$/);
   for (const value of ['003482', '003 482', '#003-482', 'PED-003482', 'ped 003 482']) {
     assert.equal(normalizeOrderCode(value), 'PED-003482');
   }
@@ -224,4 +232,23 @@ test('a stuck auth client surfaces as an error instead of a silent button', asyn
   if (!currentSession) return; // apiClient needs a browser build (Capacitor); covered by the view build.
   const stuck = { auth: { getSession: () => new Promise(() => {}) } };
   await assert.rejects(currentSession(stuck, 20), /La sesión no respondió/);
+});
+
+test('order retries persist a new code only for an explicit collision', async () => {
+  const { submitWithAvailableCode } = await import('../src/utils/orderId.js');
+  const first = { id: 'PED-0042', submissionKey: crypto.randomUUID() };
+  const retries = [];
+  const saved = await submitWithAvailableCode(first, async order => {
+    if (order === first) throw Object.assign(new Error('Este código ya pertenece a otro pedido.'), { status: 409, step: 'code_conflict' });
+    assert.equal(retries[0], order);
+    return order;
+  }, next => retries.push(next));
+  assert.match(saved.id, /^PED-\d{5}$/);
+  assert.notEqual(first.submissionKey, saved.submissionKey);
+  for (const status of [409, 503]) {
+    await assert.rejects(submitWithAvailableCode(first, async () => {
+      throw Object.assign(new Error('No se pudo confirmar el pedido'), { status });
+    }, next => retries.push(next)), /No se pudo confirmar/);
+  }
+  assert.equal(retries.length, 1);
 });

@@ -1,0 +1,124 @@
+/* Composición de la heladería. La foto y el precio acompañan cada cambio. */
+.sundae-builder .atelier-heading { margin: 4px 0 0; flex-wrap: wrap; gap: 8px 12px; }
+.sundae-builder .atelier-heading h1 { font: 400 clamp(1.5rem, 4vw, 2.55rem)/1.12 var(--fz-serif); }
+.builder-from { color: var(--fz-green); font-size: .92rem; font-weight: 750; }
+.builder-shortcuts { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; margin: 4px 0 10px; }
+.builder-shortcuts .atelier-quickstart { min-width: 0; max-width: 100%; margin: 0; }
+.builder-shortcuts :is(summary,button.builder-reset), .sundae-builder .builder-details, .builder-continue {
+  cursor: pointer;
+  color: var(--fz-berry-text);
+  font-size: .88rem;
+  font-weight: 750;
+  padding: 8px 0;
+  background: none;
+  border: none;
+  min-height: 40px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.builder-shortcuts summary { line-height: 24px; }
+.builder-shortcuts .atelier-quickstart[open] { flex: 1 0 100%; }
+.sundae-builder .builder-continue { display: block; width: 100%; margin-top: 6px; min-height: 44px; }
+.sundae-builder .atelier-layout, .sundae-builder .atelier-controls { scroll-margin-top: 86px; }
+.site-protected .atelier.sundae-builder .atelier-stage {
+  background: var(--fz-berry-tint) !important;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--fz-line);
+}
+.sundae-builder .atelier-stage-art {
+  position: relative;
+  background: url('/valle-andahuaylas.svg') center 70% / auto 86% no-repeat;
+  isolation: isolate;
+}
+.sundae-builder .atelier-stage-art::before {
+  position: absolute; content: ''; inset: 0; z-index: -1;
+  background: color-mix(in srgb, var(--fz-berry-tint) 55%, transparent);
+}
+.sundae-builder .atelier-stage-art > svg {
+  filter: drop-shadow(0 6px 6px #52211520);
+  height: 100%; width: 100%; max-height: inherit;
+}
+.sundae-builder .atelier-stage-meta { gap: 4px; padding: 10px 12px; overflow-wrap: anywhere; }
+.sundae-builder .atelier-stage-meta > strong { font: 400 1.28rem/1.18 var(--fz-serif); }
+.sundae-builder .atelier-stage-meta > small { font-size: .88rem; color: var(--fz-ink-soft); }
+.sundae-builder .atelier-stage-count { padding: 0; }
+.sundae-builder .builder-details { align-self: center; min-height: 36px; }
+.builder-receipt {
+  width: min(400px, 94vw); margin: auto; padding: 0; border: 0; border-radius: 20px;
+  background: var(--fz-surface); color: var(--fz-ink); max-height: 86dvh; overflow: auto;
+}
+.builder-receipt::backdrop { background: rgba(30, 16, 16, .58); }
+.builder-receipt > div { padding: 22px; }
+.builder-receipt h2 { margin: 0; font: 400 1.45rem/1.2 var(--fz-serif); }
+.recipe-items { padding: 0; margin: 12px 0; list-style: none; }
+.recipe-items li {
+  display: grid; grid-template-columns: 1fr auto 40px; align-items: center; gap: 6px;
+  min-height: 48px; border-bottom: 1px solid var(--fz-line); font-size: .9rem; overflow-wrap: anywhere;
+}
+.recipe-items button { height: 40px; color: var(--fz-berry-text); background: none; border: none; font-size: 1.4rem; cursor: pointer; }
+.builder-receipt p { display: flex; justify-content: space-between; font-size: 1.08rem; }
+.builder-receipt .btn { width: 100%; margin-top: 14px; }
+.sundae-builder .atelier-bases { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.builder-base-art { height: clamp(110px, 20vh, 154px); width: 100%; display: block; }
+.builder-base-art svg.dessert-preview.compact { height: 100%; max-height: none; width: 100%; }
+.sundae-builder .atelier-base { align-items: center; text-wrap: balance; justify-content: start; }
+.sundae-builder .atelier-choice-check:empty { display: none; }
+.sundae-builder .atelier-price-tag { margin-top: auto; }
+.sundae-builder .atelier-base.selected .atelier-choice-check { z-index: 1; }
+.sundae-builder .atelier-flavor-tools { flex-wrap: wrap; }
+.sundae-builder .atelier-flavor-tools input { flex: 1 1 140px; }
+.sundae-builder .atelier-flavor-photo {
+  background: color-mix(in srgb, var(--flavor-tone) 22%, var(--fz-surface)) !important;
+  height: 94px;
+}
+.sundae-builder .scoop-photo { height: 84px; width: 90%; filter: drop-shadow(0 5px 4px #431c1826); }
+.sundae-builder .atelier-flavor-plus { top: 4px; right: 4px; }
+.sundae-builder .atelier-flavor-add strong { text-wrap: balance; }
+.sundae-builder .atelier-cartbar { margin-top: 12px; border-radius: 18px; padding: 8px 8px 8px 16px; }
+.sundae-builder .atelier-cartbar-actions > button { justify-content: center; }
+.sundae-builder .atelier-cartbar-copy small { font-size: .79rem; }
+.sundae-builder .atelier-cartbar-copy strong { font-variant-numeric: tabular-nums; }
+.sundae-builder :is(.atelier-base,.atelier-flavor,.atelier-topping,.atelier-syrups button) { scroll-margin-block: 245px 170px; }
+@media(min-width:760px) {
+  .sundae-builder .atelier-stage-art { height: clamp(280px, 40vh, 370px); padding: 12px; }
+  .sundae-builder .atelier-flavors { grid-template-columns: repeat(auto-fill,minmax(125px,1fr)); }
+  .sundae-builder .atelier-stage-meta { background: var(--fz-milk); padding-block: 15px; }
+  .sundae-builder .atelier-stage-count { background: transparent !important; }
+}
+@media(max-width:759px) {
+  .builder-from { display: none; }
+  .sundae-builder .atelier-stage { grid-template-columns: 36% minmax(0,1fr); }
+  .sundae-builder .atelier-stage-art { height: 144px; background-size: auto 75%; mask-image: linear-gradient(to left,transparent,#000 12%); }
+  .sundae-builder .atelier-stage-meta { padding: 9px 10px 6px 4px; }
+  .sundae-builder .atelier-stage-meta > strong, .sundae-builder .atelier-stage-meta > small {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  }
+  .sundae-builder .atelier-stage-meta > strong { font-size: 1.04rem; }
+  .sundae-builder .atelier-stage-meta > small { font-size: .79rem; }
+  .sundae-builder .builder-details { align-self: start; padding: 5px 0; font-size: .81rem; }
+  .sundae-builder .atelier-panel-heading { margin: 12px 0; }
+  .sundae-builder .atelier-layout { gap: 10px; }
+  .sundae-builder .atelier-steps { gap: 2px; }
+  .sundae-builder .atelier-steps button { gap: 4px; font-size: .78rem; }
+  .sundae-builder .atelier-base { padding: 6px 5px 10px; gap: 2px; }
+  .sundae-builder .atelier-base strong { font-size: .82rem; min-height: 2.5em; }
+  .builder-base-art { height: 94px; }
+  .sundae-builder .atelier-topping { grid-template-columns: 38px minmax(0,1fr); padding: 7px 23px 7px 5px; gap: 3px 6px; }
+  .sundae-builder .atelier-topping b { right: 4px; width: 18px; height: 18px; }
+  .sundae-builder .topping-photo { width: 38px; height: 44px; }
+  .sundae-builder .atelier-cartbar { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  .sundae-builder .atelier-cartbar-actions > button:not(.atelier-cartbar-keep) { padding: 0 13px; font-size: .88rem; gap: 4px; }
+  .sundae-builder .atelier-cartbar-copy strong { font-size: 1.24rem; }
+}
+@media(max-width:360px) {
+  .sundae-builder .atelier-toppings { grid-template-columns: 1fr; }
+  .sundae-builder .atelier-cartbar { padding-left: 10px; gap: 5px; }
+  .sundae-builder .atelier-cartbar-copy strong { font-size: 1.1rem; }
+  .sundae-builder .atelier-steps button { font-size: .75rem; padding-inline: 0; }
+  .sundae-builder .atelier-steps button > span { width: 18px; height: 18px; }
+}
+@media(max-height:630px) and (max-width:759px) {
+  .sundae-builder .atelier-stage { position: static; }
+}

@@ -8,6 +8,7 @@ import { buildSmsHref, formatOrderStatusMessage, normalizeSmsTemplates } from '.
 export default function TableOrderManager({
   orders,
   onUpdateOrders,
+  onPlaceOrder,
   onUpdateOrderStatus,
   flavors,
   toppings,
@@ -305,7 +306,6 @@ export default function TableOrderManager({
       return;
     }
 
-    const orderId = generateOrderId(orders);
     const isBarra = selectedTable === 'Barra';
     const finalClient = newOrderClient.trim() || (isBarra ? `Barra` : `Mesa ${selectedTable}`);
     const subtotal = newOrderItems.reduce((sum, i) => sum + (i.price * i.quantity), 0);
@@ -323,7 +323,7 @@ export default function TableOrderManager({
     }
 
     const newOrder = {
-      id: orderId,
+      isOperator: true,
       customer: {
         name: finalClient,
         phone: newOrderPhone.trim() || 'Sin teléfono',
@@ -350,10 +350,11 @@ export default function TableOrderManager({
 
     setIsCreatingOrder(true);
     try {
-      if (!await onUpdateOrders([newOrder, ...orders])) return;
+      const saved = await onPlaceOrder({ ...newOrder, id: generateOrderId(orders) });
+      const orderId = saved.id;
       // Sincronizar de inmediato
       if (isBarra) {
-        setSelectedBarraOrderId(newOrder.id);
+        setSelectedBarraOrderId(orderId);
       }
 
       const logMsg = isBarra
@@ -366,6 +367,8 @@ export default function TableOrderManager({
       setNewOrderPhone('');
       setNewOrderItems([]);
       setShowNewOrderForm(false);
+    } catch (error) {
+      alert(error.message || 'No se pudo registrar el pedido.', 'error');
     } finally {
       setIsCreatingOrder(false);
     }

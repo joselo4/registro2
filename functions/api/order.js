@@ -259,8 +259,9 @@ export async function onRequestGet({ request, env }, makeClient = createAdminCli
     const id = cleanOrderId(url.searchParams.get('id'));
     if (!ORDER_ID_RE.test(id)) return fail(400, 'input', 'Codigo de pedido invalido.');
     // Public status refreshes every ten seconds. Bound repeated lookups of short codes.
-    if (/^PED-\d{6}$/.test(id) && tooManyRequests(request, 'tracking', 60, 60_000)) {
-      return fail(429, 'rate', 'Demasiadas consultas. Espera un minuto y vuelve a intentarlo.');
+    if (tooManyRequests(request, 'tracking', 90, 60_000) ||
+        tooManyRequests(request, 'tracking-codes', 12, 5 * 60_000, Date.now(), id)) {
+      return fail(429, 'rate', 'Demasiadas consultas. Vuelve a intentarlo en unos minutos.');
     }
     // Older apps still send the receipt in the query string.
     const receiptToken = request.headers.get('Authorization')?.match(/^Receipt (.+)$/i)?.[1] || url.searchParams.get('token');
@@ -387,6 +388,13 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
       if (validationError) return fail(400, 'input', validationError);
 
       const id = cleanOrderId(order.id);
+      if (/^PED-\d{4,6}$/.test(id)) {
+        const { data: legacy, error } = await client.from('helados_sync').select('value').eq('key', 'orders').maybeSingle();
+        if (error) return fail(502, 'read', 'No se pudo verificar el código del pedido.');
+        if (Array.isArray(legacy?.value) && legacy.value.some(item => cleanOrderId(item?.id) === id)) {
+          return fail(409, 'code_conflict', 'Este código ya pertenece a otro pedido.');
+        }
+      }
       const normalizedStatus = normalizeOrderStatus(order.status);
       const isCourtesy = Number(order.grandTotal) === 0 && order.customer.paymentMethod === 'Cortesía/Gratis';
       const paymentError = await validatePaymentAvailability(client, null, order, { enforceStoreHours: false, enforceChannel: false, skipPayment: isCourtesy });
@@ -432,7 +440,7 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
         .insert({ key: `order_${id}`, value: nextOrder, updated_at: now })
         .select('value')
         .maybeSingle();
-      if (error?.code === '23505') return fail(409, 'conflict', 'Este código ya pertenece a otro pedido.');
+      if (error?.code === '23505') return fail(409, 'code_conflict', 'Este código ya pertenece a otro pedido.');
       if (error || !saved?.value) return fail(502, 'write', 'No se pudo guardar el pedido del operador.');
       await announceNewOrder(env, saved.value, waitUntil, client);
       return json({ ok: true, order: saved.value });
@@ -456,7 +464,7 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
         return json({ ok: true, order: existingRow.value });
       }
       const survey = sanitizeSurvey(order?.survey);
-      if (!survey) return fail(409, 'conflict', 'Este código ya pertenece a un pedido registrado.');
+      if (!survey) return fail(409, 'code_conflict', 'Este código ya pertenece a un pedido registrado.');
       if (!ownsReceipt(existingRow.value, order?.submissionKey)) return fail(403, 'auth', 'El enlace de este pedido es necesario para enviar la encuesta.');
       if (existingRow.value.survey) return fail(409, 'conflict', 'La encuesta de este pedido ya fue registrada.');
       if (existingRow.value.status !== 'Entregado') return fail(400, 'input', 'La encuesta está disponible después de la entrega.');
@@ -486,7 +494,7 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
       };
       const { data: legacy, error: legacyError } = await adminClient.from('helados_sync').select('value').eq('key', 'orders').maybeSingle();
       if (legacyError) return fail(502, 'read', 'No se pudo validar el historial.');
-      if (Array.isArray(legacy?.value) && legacy.value.some(item => cleanOrderId(item?.id) === id)) return fail(409, 'conflict', 'Este código ya pertenece a un pedido registrado.');
+      if (Array.isArray(legacy?.value) && legacy.value.some(item => cleanOrderId(item?.id) === id)) return fail(409, 'code_conflict', 'Este código ya pertenece a un pedido registrado.');
       nextOrder = {
         id,
         revision: 1,
@@ -521,7 +529,7 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
       if (couponError?.code === '23505') {
         const { data: concurrent } = await adminClient.from('helados_sync').select('value').eq('key', record.key).maybeSingle();
         if (order?.submissionKey && concurrent?.value?.submissionKey === order.submissionKey) return json({ ok: true, order: concurrent.value });
-        return fail(409, 'conflict', 'Este código ya pertenece a otro pedido.');
+        return fail(409, 'code_conflict', 'Este código ya pertenece a otro pedido.');
       }
       if (couponError?.code === '22023') return fail(409, 'coupon', 'El cupón ya no está disponible. Actualiza el carrito.');
       if (couponError || !savedCouponOrder?.id) return fail(502, 'write', 'No se pudo guardar el pedido con cupón. Inténtalo nuevamente.');
@@ -539,7 +547,7 @@ export async function onRequestPost(context, makeClient = createAdminClient) {
     if (writeError?.code === '23505') {
       const { data: concurrent } = await adminClient.from('helados_sync').select('value').eq('key', record.key).maybeSingle();
       if (order?.submissionKey && concurrent?.value?.submissionKey === order.submissionKey) return json({ ok: true, order: concurrent.value });
-      return fail(409, 'conflict', 'Este código ya pertenece a otro pedido.');
+      return fail(409, 'code_conflict', 'Este código ya pertenece a otro pedido.');
     }
     if (writeError) return fail(502, 'write', 'No se pudo guardar el pedido. Inténtalo nuevamente.');
     if (!saved?.value) return fail(409, 'conflict', 'El pedido cambió mientras guardabas. Inténtalo nuevamente.');

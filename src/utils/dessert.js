@@ -22,7 +22,7 @@ export function flavorColor(flavor) {
 export function flavorTone(flavor) {
   const rgb = flavorColor(flavor).slice(1).match(/.{2}/g).map(v => parseInt(v, 16) / 255);
   const lightness = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
-  return rgb.map(c => [c * .25, c * .52, c * .78, c * .97, Math.min(1, c + (1 - c) * (.12 + .36 * lightness))].map(v => v.toFixed(3)).join(' '));
+  return rgb.map(c => [c * .16, c * .39, c * .64, c * .94, Math.min(1, c + (1 - c) * (.21 + .40 * lightness))].map(v => v.toFixed(3)).join(' '));
 }
 export function baseVisual(base) {
   const name = `${base?.id} ${base?.name}`.toLowerCase();

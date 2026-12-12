@@ -652,3 +652,23 @@ test('private tracking accepts a receipt header and keeps public status limited'
   assert.equal((await read(order.submissionKey)).customer.phone, order.customer.phone);
   assert.equal((await read('other')).customer.phone, undefined);
 });
+
+test('short numeric tracking keeps the receipt private, handles conflicts and limits distinct lookups', async () => {
+  const db = database();
+  const order = fixture({ id: 'PED-0042' });
+  assert.equal((await post(db, order)).status, 200);
+  assert.equal((await post(db, order)).status, 200);
+  const conflict = await post(db, { ...order, submissionKey: crypto.randomUUID() });
+  assert.equal(conflict.status, 409);
+  assert.equal((await conflict.json()).step, 'code_conflict');
+  const read = id => onRequestGet({ request: new Request('https://shop.test/api/order?id=' + id, {
+    headers: { 'CF-Connecting-IP': '192.0.2.85' },
+  }), env: {} }, async () => db);
+  const publicOrder = (await (await read(order.id)).json()).order;
+  assert.equal(publicOrder.limited, true);
+  assert.deepEqual(Object.keys(publicOrder.customer), ['orderType']);
+  assert.equal(publicOrder.submissionKey, undefined);
+  for (let i = 0; i < 11; i++) assert.equal((await read('PED-' + (3210+i))).status, 404);
+  assert.equal((await read('PED-9999')).status, 429);
+  assert.equal((await read(order.id)).status, 200);
+});

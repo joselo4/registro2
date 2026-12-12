@@ -124,16 +124,18 @@ export const sniffImageType = (bytes) => {
 // Counters live in this server instance only, so a Cloudflare rate-limiting rule
 // is still the durable defence; this stops a single client from flooding the chat.
 const recentHits = new Map();
-export const tooManyRequests = (request, bucket, max, windowMs, now = Date.now()) => {
+export const tooManyRequests = (request, bucket, max, windowMs, now = Date.now(), distinctId = null) => {
   const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Real-IP') || '';
   if (!ip) return false;
   const key = `${bucket}:${ip}`;
-  const hits = (recentHits.get(key) || []).filter(time => now - time < windowMs);
+  const hits = (recentHits.get(key) || []).filter(hit => now - hit.time < windowMs);
+  // Reopening the same status page does not count as looking up another order.
+  if (distinctId !== null && hits.some(hit => hit.id === distinctId)) return false;
   if (hits.length >= max) {
     recentHits.set(key, hits);
     return true;
   }
-  hits.push(now);
+  hits.push({ time: now, id: distinctId });
   recentHits.set(key, hits);
   if (recentHits.size > 5000) recentHits.delete(recentHits.keys().next().value);
   return false;

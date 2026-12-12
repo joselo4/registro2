@@ -23,6 +23,7 @@ export async function requestOrder(path, options = {}) {
     if (!response.ok || !payload?.ok || !payload.order?.id) {
       const error = new Error(payload?.error || 'No se pudo confirmar el pedido con la tienda. Comprueba tu conexión e inténtalo de nuevo.');
       error.status = response.status;
+      error.step = payload?.step;
       throw error;
     }
     return payload.order;

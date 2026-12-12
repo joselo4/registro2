@@ -17,17 +17,6 @@ import {
 const cleanDigits = (value) => String(value || '').replace(/\D/g, '');
 const roundMoney = (value) => Math.round((Math.max(0, Number(value) || 0) + Number.EPSILON) * 100) / 100;
 
-const createReceiptUuid = () => {
-  if (typeof globalThis.crypto?.randomUUID === 'function') {
-    return globalThis.crypto.randomUUID();
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
-    const r = (Math.random() * 16) | 0;
-    const v = ch === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
-};
-
 export default function OrderTaker({
   catalog,
   onPlaceOrder,
@@ -562,8 +551,9 @@ export default function OrderTaker({
     }
 
     const isCourtesy = finalGrandTotal === 0;
-    const orderId = generateOrderId();
-    const submissionKey = createReceiptUuid();
+    const orderId = generateOrderId(orders);
+    // On older devices the order API generates the private receipt instead.
+    const submissionKey = globalThis.crypto?.randomUUID?.();
     const now = new Date().toISOString();
 
     let initialStatus = 'Preparando';

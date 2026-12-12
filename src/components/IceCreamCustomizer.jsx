@@ -1,28 +1,30 @@
 import { useState, useRef, useEffect } from 'react';
 import Icon from './Icon';
-import DessertPreview, { BasePhoto, ScoopPhoto, ToppingPhoto } from './DessertPreview';
-import { available, cleanName, creationTotal, money, resolveRecommendation } from '../utils/dessert';
+import DessertPreview, { ScoopPhoto, ToppingPhoto } from './DessertPreview';
+import { available, cleanName, creationTotal, flavorColor, money, quickScoopItem, resolveRecommendation } from '../utils/dessert';
 import { syrupColor } from '../utils/toppingKinds';
+import { normalizeSearchValue } from '../utils/catalogSearch';
 import './customizer.css';
+import './sundae.css';
 
 const MAX_SCOOPS = 5;
 const steps = [
-  { label: 'Envase', title: 'Elige tu envase', hint: 'Crujiente, práctico o para compartir a cucharadas.' },
+  { label: 'Envase', title: '¿En qué lo servimos?', hint: 'Toca un envase para elegir los sabores.' },
   { label: 'Sabores', title: '¿Qué sabores te provocan?', hint: `Toca un sabor para sumarlo. Hasta ${MAX_SCOOPS} bolas.` },
-  { label: 'Toppings', title: 'El toque final', hint: 'Opcional: algo crujiente y una salsa.' },
+  { label: 'Extras', title: '¿Algo más encima?', hint: 'Los toppings y la salsa son opcionales.' },
 ];
 const isFruity = flavor => /fresa|mango|maracu|lim[oó]n|frut|coco|pi[ñn]a|aguaymanto/.test(`${flavor.name} ${flavor.id}`.toLowerCase());
 
 export default function IceCreamCustomizer({bases = [], flavors = [], toppings = [], recommendations = [], onAddToCart, setView, showAlert, shopConfig, editingItem = null, seed = null, onSaveEdit, onCancelEdit}) {
   const isEditing = Boolean(editingItem && onSaveEdit);
-  const defaults = shopConfig?.defaultCustomizer || {};
+  const defaults = seed ? {} : (shopConfig?.defaultCustomizer || {});
   const activeBases = bases.filter(available);
   const activeFlavors = flavors.filter(available);
   const activeToppings = toppings.filter(t => available(t) && t.category === 'solido');
   const activeSyrups = toppings.filter(t => available(t) && t.category === 'liquido');
   // When editing a cart item, start from exactly what the customer built.
   const editedIds = list => (Array.isArray(list) ? list : []).map(entry => (typeof entry === 'string' ? entry : entry?.id)).filter(Boolean);
-  const [baseId, setBaseId] = useState(() => (isEditing && activeBases.find(b => b.id === editingItem.base?.id)?.id) || (!isEditing && seed?.baseId && activeBases.find(b => b.id === seed.baseId)?.id) || activeBases.find(b => b.id === defaults.baseId)?.id || activeBases[0]?.id);
+  const [baseId, setBaseId] = useState(() => (isEditing && activeBases.find(b => b.id === editingItem.base?.id)?.id) || (!isEditing && seed?.baseId && activeBases.find(b => b.id === seed.baseId)?.id) || activeBases.find(b => b.id === defaults.baseId)?.id || (seed && activeBases.length ? quickScoopItem([], activeBases).base.id : activeBases[0]?.id));
   const [scoopIds, setScoopIds] = useState(() => {
     if (isEditing) return editedIds(editingItem.scoops).filter(id => activeFlavors.some(f => f.id === id)).slice(0, MAX_SCOOPS);
     if (seed?.scoopIds?.length) return editedIds(seed.scoopIds).filter(id => activeFlavors.some(f => f.id === id)).slice(0, MAX_SCOOPS);
@@ -40,7 +42,7 @@ export default function IceCreamCustomizer({bases = [], flavors = [], toppings =
       const candidates = [editingItem.syrup?.id, ...editedIds(editingItem.toppings)];
       return activeSyrups.find(t => candidates.includes(t.id))?.id || null;
     }
-    return activeSyrups.find(t => t.id === defaults.syrupId)?.id || null;
+    return activeSyrups.find(t => t.id === (seed?.syrupId || defaults.syrupId))?.id || null;
   });
   const [step, setStep] = useState(isEditing || seed?.scoopIds?.length || seed?.baseId ? 1 : 0);
   const [query, setQuery] = useState('');
@@ -51,6 +53,8 @@ export default function IceCreamCustomizer({bases = [], flavors = [], toppings =
   const addingRef = useRef(false);
   const panelRef = useRef(null);
   const advanceTimer = useRef(null);
+  const detailsRef = useRef(null);
+  const presetRef = useRef(null);
   useEffect(() => () => window.clearTimeout(advanceTimer.current), []);
 
   const base = activeBases.find(b => b.id === baseId) || activeBases[0];
@@ -59,22 +63,31 @@ export default function IceCreamCustomizer({bases = [], flavors = [], toppings =
   const syrup = activeSyrups.find(t => t.id === syrupId) || null;
   const total = creationTotal(base, scoops, extras, syrup);
   const validPresets = recommendations.map(rec => ({...rec, resolved: resolveRecommendation(rec, bases, flavors, toppings)})).filter(rec => rec.resolved);
-  const search = query.trim().toLocaleLowerCase('es');
-  const visibleFlavors = activeFlavors.filter(f => f.name.toLocaleLowerCase('es').includes(search) && (family === 'Todos' || (family === 'Frutales' ? isFruity(f) : !isFruity(f))));
+  const search = normalizeSearchValue(query);
+  const visibleFlavors = activeFlavors.filter(f => normalizeSearchValue(f.name).includes(search) && (family === 'Todos' || (family === 'Frutales' ? isFruity(f) : !isFruity(f))));
   const cheapestScoop = activeFlavors.reduce((min, f) => Math.min(min, Number(f.price) || 0), Infinity);
-  const summary = [base?.name, scoops.length ? `${scoops.length} bola${scoops.length === 1 ? '' : 's'}` : null, extras.length + (syrup ? 1 : 0) ? `${extras.length + (syrup ? 1 : 0)} extra${extras.length + (syrup ? 1 : 0) === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ');
+  const summary = [base?.name, ...scoops.map(item => item.name)].filter(Boolean).join(' · ');
+  const garnish = [...extras, syrup].filter(Boolean);
+  const ready = Boolean(base && scoops.length);
+  const baseFrom = Math.min(...activeBases.map(item => Number(item.price)));
+  const startingPrice = Number.isFinite(cheapestScoop + baseFrom) ? money(cheapestScoop + baseFrom) : null;
 
   const changed = message => { setNotice(message); setPulse(value => value + 1); };
   const goToStep = next => {
     window.clearTimeout(advanceTimer.current);
     setStep(next);
-    // Keep the new step in view on phones, below the sticky preview.
-    window.requestAnimationFrame(() => panelRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+    window.requestAnimationFrame(() => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      const target = window.matchMedia('(max-width: 759px)').matches ? panel.parentElement : panel;
+      target?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+    });
   };
   function chooseBase(nextBase) {
+    window.clearTimeout(advanceTimer.current);
     setBaseId(nextBase.id);
     changed(`${nextBase.name} elegido.`);
-    if (step === 0) advanceTimer.current = window.setTimeout(() => goToStep(1), 450);
+    if (step === 0) advanceTimer.current = window.setTimeout(() => goToStep(1), 200);
   }
   function addScoop(flavor) {
     if (scoops.length >= MAX_SCOOPS) { setNotice(`Tu helado ya tiene ${MAX_SCOOPS} bolas. Quita una para probar otro sabor.`); return; }
@@ -88,10 +101,24 @@ export default function IceCreamCustomizer({bases = [], flavors = [], toppings =
   }
   function toggleTopping(topping) {
     const selected = toppingIds.includes(topping.id);
+    if (!selected && extras.length >= 5) { setNotice('Puedes elegir hasta cinco toppings. Quita uno para cambiarlo.'); return; }
     setToppingIds(selected ? toppingIds.filter(id => id !== topping.id) : [...toppingIds, topping.id]);
     changed(selected ? `${topping.name} retirado.` : `${topping.name} añadido.`);
   }
+  function startOver() {
+    setBaseId(activeBases.length ? quickScoopItem([], activeBases).base.id : null);
+    setScoopIds([]);
+    setToppingIds([]);
+    setSyrupId(null);
+    setQuery('');
+    setFamily('Todos');
+    changed('Elige el envase y los sabores para tu helado.');
+    goToStep(0);
+  }
   function applyPreset(rec) {
+    if (presetRef.current) presetRef.current.open = false;
+    setQuery('');
+    setFamily('Todos');
     const result = resolveRecommendation(rec, bases, flavors, toppings);
     if (!result) { setNotice('Esta combinación ya no está disponible. Elige otra.'); return; }
     setBaseId(result.base.id); setScoopIds(result.scoops.map(s => s.id)); setToppingIds(result.toppings.map(t => t.id)); setSyrupId(result.syrup?.id || null);
@@ -110,40 +137,56 @@ export default function IceCreamCustomizer({bases = [], flavors = [], toppings =
     } catch { addingRef.current = false; setAdding(false); if (showAlert) showAlert('No se pudo añadir', 'Intenta de nuevo. Tu combinación sigue aquí.', 'error'); else setNotice('No se pudo añadir. Intenta de nuevo.'); }
   }
   const tip = scoops.length === 1 && step === 1 && Number.isFinite(cheapestScoop)
-    ? `Tip: con 2 bolas se disfruta más. Suma otra desde ${money(cheapestScoop)}.`
+    ? `Añade otra bola desde ${money(cheapestScoop)}.`
     : '';
 
-  return <section className="atelier" aria-label="Crea tu helado">
+  return <section className="atelier sundae-builder" aria-label="Crea tu helado">
     <header className="atelier-heading">
       <button type="button" className="atelier-back" onClick={() => (isEditing ? onCancelEdit?.() : setView('shop'))}>{isEditing ? '← Mi pedido' : '← Carta'}</button>
-      <div>{isEditing
-        ? <><h1>Editando tu helado: <em>ajústalo a tu gusto.</em></h1></>
-        : <><h1>Un helado muy <em>tuyo.</em></h1></>}</div>
+      <h1>{isEditing ? 'Editando tu helado' : <>Crea tu <em>helado</em></>}</h1>
+      {!isEditing && startingPrice && <span className="builder-from">Desde {startingPrice}</span>}
     </header>
 
-    {isEditing && <p className="atelier-editing-note" role="status">Cambia lo que necesites y toca <strong>Guardar cambios</strong>. La cantidad en tu pedido se mantiene.</p>}
-    {!isEditing && validPresets.length > 0 && <div className="atelier-quickstart">
-      <p><strong>¿Sin ideas?</strong> Empieza con un favorito</p>
+    {isEditing && <p className="atelier-editing-note" role="status">Al guardar se mantiene la cantidad de tu pedido.</p>}
+    <div className="builder-shortcuts">
+    {!isEditing && validPresets.length > 0 && <details className="atelier-quickstart" ref={presetRef}>
+      <summary>Recetas de Friozo</summary>
       <div className="atelier-preset-row">{validPresets.map(rec => <button type="button" key={rec.id} onClick={() => applyPreset(rec)}>
         <span className="atelier-preset-art" aria-hidden="true"><DessertPreview compact base={rec.resolved.base} scoops={rec.resolved.scoops} toppings={rec.resolved.toppings} syrup={rec.resolved.syrup} /></span>
         <span className="atelier-preset-copy"><strong>{cleanName(rec.name)}</strong><small>{rec.resolved.scoops.map(s => s.name).join(' + ')}</small><b>{money(rec.resolved.price)}</b></span>
       </button>)}</div>
-    </div>}
+    </details>}
+    {(scoops.length > 0 || garnish.length > 0) && <button type="button" className="builder-reset" onClick={startOver}>Empezar de cero</button>}
+    </div>
 
     <div className="atelier-layout">
       <aside className="atelier-stage" aria-label="Tu helado">
-        <div key={pulse} className={`atelier-stage-art ${pulse ? 'is-changing' : ''}`}><DessertPreview base={base} scoops={scoops} toppings={extras} syrup={syrup} /></div>
+        <div key={pulse} className={`atelier-stage-art ${pulse ? 'is-changing' : ''}`}>
+          {base && <DessertPreview base={base} scoops={scoops} toppings={extras} syrup={syrup} />}
+        </div>
         <div className="atelier-stage-meta">
           <span className="atelier-stage-count">{scoops.length}/{MAX_SCOOPS} bolas</span>
-          <strong>{base?.name || 'Elige tu envase'}</strong>
-          <ul className="atelier-scoop-chips" aria-label="Sabores elegidos">
-            {scoops.map((s, i) => <li key={`${s.id}-${i}`}><span>{s.name}</span><button type="button" aria-label={`Quitar bola ${i + 1} de ${s.name}`} onClick={() => removeScoop(i)}>×</button></li>)}
-            {extras.map(t => <li key={t.id} className="is-extra"><span>{t.name}</span><button type="button" aria-label={`Quitar ${t.name}`} onClick={() => toggleTopping(t)}>×</button></li>)}
-            {syrup && <li className="is-extra"><span>{syrup.name}</span><button type="button" aria-label={`Quitar ${syrup.name}`} onClick={() => { setSyrupId(null); changed('Salsa retirada.'); }}>×</button></li>}
-          </ul>
-          {!scoops.length && <small>Tu primera bola te espera.</small>}
+          <strong>{scoops.length ? scoops.map(s => s.name).join(' + ') : base?.name || 'Elige tu envase'}</strong>
+          <small>{garnish.length ? garnish.map(t => t.name).join(' · ') : (scoops.length ? base?.name : 'Elige tu primer sabor')}</small>
+          <button type="button" className="builder-details" onClick={() => detailsRef.current?.showModal()}>Ver detalle y precios</button>
         </div>
       </aside>
+      <dialog ref={detailsRef} className="builder-receipt" aria-labelledby="builder-detail-title" onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+        <div>
+          <h2 id="builder-detail-title">Tu combinación</h2>
+          <ul className="recipe-items">
+            {base && <li><span>{base.name}</span><b>{money(base.price)}</b></li>}
+            {scoops.map((s,i) => <li key={`s-${i}`}><span>{s.name}</span><b>{money(s.price)}</b>
+              <button type="button" aria-label={`Quitar bola ${i+1} de ${s.name}`} onClick={() => removeScoop(i)}>×</button>
+            </li>)}
+            {garnish.map(t => <li key={t.id}><span>{t.name}</span><b>{money(t.price)}</b>
+              <button type="button" aria-label={`Quitar ${t.name}`} onClick={() => t === syrup ? setSyrupId(null) : toggleTopping(t)}>×</button>
+            </li>)}
+          </ul>
+          <p aria-live="polite">Total por helado <strong>{money(total)}</strong></p>
+          <button className="btn btn-primary" type="button" onClick={() => detailsRef.current.close()}>Volver a mi helado</button>
+        </div>
+      </dialog>
 
       <div className="atelier-controls" ref={panelRef}>
         <div className="atelier-steps" role="tablist" aria-label="Pasos de tu creación">{steps.map((item, i) => {
@@ -160,7 +203,9 @@ export default function IceCreamCustomizer({bases = [], flavors = [], toppings =
 
           {step === 0 && <div className="atelier-bases">{activeBases.map(b => <button type="button" key={b.id} className={`atelier-base ${base?.id === b.id ? 'selected' : ''}`} aria-pressed={base?.id === b.id} onClick={() => chooseBase(b)}>
             <span className="atelier-choice-check" aria-hidden="true">{base?.id === b.id ? <Icon name="check" size={14} /> : ''}</span>
-            <BasePhoto base={b} />
+            <span className="builder-base-art" aria-hidden="true">
+              <DessertPreview compact base={b} scoops={scoops} toppings={extras} syrup={syrup} />
+            </span>
             <strong>{b.name}</strong>
             <span className="atelier-price-tag">{Number(b.price) > 0 ? `+ ${money(b.price)}` : 'Incluido'}</span>
           </button>)}{!activeBases.length && <p>No hay envases disponibles por el momento.</p>}</div>}
@@ -173,9 +218,9 @@ export default function IceCreamCustomizer({bases = [], flavors = [], toppings =
             <div className="atelier-flavors">{visibleFlavors.map(flavor => {
               const quantity = scoops.filter(s => s.id === flavor.id).length;
               const full = scoops.length >= MAX_SCOOPS;
-              return <article className={`atelier-flavor ${quantity ? 'selected' : ''}`} key={flavor.id}>
+              return <article className={`atelier-flavor ${quantity ? 'selected' : ''}`} key={flavor.id} style={{ '--flavor-tone': flavorColor(flavor) }}>
                 <button type="button" className="atelier-flavor-add" disabled={full} onClick={() => addScoop(flavor)} aria-label={`Añadir una bola de ${flavor.name}, ${money(flavor.price)}`}>
-                  <span className="atelier-flavor-photo"><ScoopPhoto flavor={flavor} />{flavor.isPremium && <span className="atelier-flavor-badge">ESPECIAL</span>}</span>
+                  <span className="atelier-flavor-photo"><ScoopPhoto flavor={flavor} preferPhoto={false} /></span>
                   <strong>{flavor.name}</strong>
                   <span className="atelier-unit-price">{money(flavor.price)}</span>
                   {!quantity && <span className="atelier-flavor-plus" aria-hidden="true">+</span>}
@@ -187,7 +232,7 @@ export default function IceCreamCustomizer({bases = [], flavors = [], toppings =
                 </div>}
               </article>;
             })}</div>
-            {!visibleFlavors.length && <p className="atelier-empty-small">No encontramos ese sabor. Prueba otra búsqueda.</p>}
+            {!visibleFlavors.length && <p className="atelier-empty-small">No encontramos ese sabor. <button type="button" className="builder-details" onClick={() => { setQuery(''); setFamily('Todos'); }}>Ver todos</button></p>}
           </>}
 
           {step === 2 && <>
@@ -198,25 +243,24 @@ export default function IceCreamCustomizer({bases = [], flavors = [], toppings =
             <p className="atelier-allergen-note">¿Tienes alguna alergia? Consulta los ingredientes con la tienda antes de pedir.</p>
           </>}
 
-          <p className="atelier-live" role="status" aria-live="polite">{notice || tip || `${scoops.length} de ${MAX_SCOOPS} bolas elegidas.`}{notice && tip ? ` ${tip}` : ''}</p>
-          {step < 2 && <button type="button" className="atelier-next" onClick={() => goToStep(step + 1)}>Siguiente: {steps[step + 1].label.toLowerCase()} →</button>}
+          <p className="atelier-live" role="status" aria-live="polite">{notice || tip || `${scoops.length} de ${MAX_SCOOPS} bolas elegidas.`}</p>
+          {step < 2 && <button type="button" className="atelier-next" onClick={() => goToStep(step + 1)}>{step === 0 ? 'Elegir sabores' : 'Añadir toppings o salsa'} →</button>}
+          {!isEditing && ready && (
+            <button type="button" className="builder-continue" disabled={adding} onClick={() => addToCart({ stayInShop: true })}>
+              Añadir y seguir viendo la carta
+            </button>
+          )}
         </div>
       </div>
     </div>
-
     <div className="atelier-cartbar">
-      <div className="atelier-cartbar-copy">
-        <small>{!isEditing && !scoops.length && activeBases.length > 0 ? 'Falta elegir al menos 1 sabor' : (summary || 'Tu creación')}</small>
+      <div className="atelier-cartbar-copy" aria-live="polite" aria-atomic="true">
+        <small title={summary}>{ready ? 'Por helado' : 'Falta el sabor'}</small>
         <strong>{money(total)}</strong>
       </div>
       <div className="atelier-cartbar-actions">
-        {!isEditing && base && scoops.length > 0 && (
-          <button type="button" className="atelier-cartbar-keep" disabled={adding} onClick={() => addToCart({ stayInShop: true })}>
-            + Seguir viendo carta
-          </button>
-        )}
-        <button type="button" disabled={!base || !scoops.length || adding} onClick={() => addToCart()}>
-          {adding ? (isEditing ? 'Guardando…' : 'Añadiendo…') : isEditing ? 'Guardar cambios' : (!scoops.length && activeBases.length > 0 ? 'Elige 1 sabor para pedir' : 'Añadir al pedido')} <span aria-hidden="true">→</span>
+        <button type="button" disabled={!base || !activeFlavors.length || adding} onClick={() => ready ? addToCart() : goToStep(1)}>
+          {adding ? (isEditing ? 'Guardando…' : 'Añadiendo…') : !base || !activeFlavors.length ? 'No disponible' : !ready ? 'Elegir sabores' : isEditing ? 'Guardar cambios' : 'Añadir al pedido'} <span aria-hidden="true">→</span>
         </button>
       </div>
     </div>

@@ -206,8 +206,9 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
     setTrackingError('');
     let cancelled = false;
     let busy = false;
+    let stopped = false;
     const refresh = async (initial = false) => {
-      if (busy) return;
+      if (busy || stopped) return;
       busy = true;
       if (initial) setLoadingOrder(true);
       try {
@@ -218,6 +219,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
         saveToRecentOrders(id);
       } catch (error) {
         if (!cancelled) {
+          stopped = [400, 404, 410, 429].includes(error.status);
           const localOrder = ordersRef.current?.find(o => String(o.id || '').replace(/\s+/g, '').toUpperCase() === id);
           if (localOrder) {
             setTrackingError('');
@@ -340,7 +342,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
           <p style={{ color: 'var(--text-light)', fontSize: '0.85rem', marginTop: '5px', lineHeight: '1.4' }}>
             {expiredOrder 
               ? `El código de seguimiento ${displayOrderCode(expiredOrder.id)} ha superado el límite de 72 horas. Puedes ingresar otro código a continuación o contactar a soporte.`
-              : 'Escribe los seis números que recibiste al confirmar tu pedido.'}
+              : 'Escribe el número que recibiste al confirmar tu pedido.'}
           </p>
         </div>
 
@@ -374,13 +376,14 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
 
         <form onSubmit={handleSearchSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
           <div className="form-group">
-            <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Código de Pedido</label>
+            <label htmlFor="tracking-code" style={{ fontSize: '0.8rem', fontWeight: 600 }}>Código de Pedido</label>
             <input aria-label="Código de Pedido"
               type="text"
               className="form-control"
-              placeholder={legacyKeyboard ? 'KMR-482' : '482 915'}
+              placeholder={legacyKeyboard ? 'KMR-482' : '4829'}
               inputMode={legacyKeyboard ? 'text' : 'numeric'}
               autoComplete="off"
+              enterKeyHint="search"
               autoCapitalize="characters"
               spellCheck={false}
               maxLength={50}
@@ -402,7 +405,7 @@ export default function OrderTracker({ orderId, orders, setView, storePhone, onC
             setActiveSearchId('');
             setTrackingError('');
             requestAnimationFrame(() => document.getElementById('tracking-code')?.focus());
-          }}>{legacyKeyboard ? 'Usar código de seis números' : 'Mi código tiene letras'}</button>
+          }}>{legacyKeyboard ? 'Usar código numérico' : 'Mi código tiene letras'}</button>
 
           {loadingOrder && activeSearchId && (
             <div style={{ textAlign: 'center', fontSize: '0.85rem', color: 'var(--primary-color)', fontWeight: 'bold' }}>

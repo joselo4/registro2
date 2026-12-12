@@ -3,7 +3,7 @@ import Icon from './Icon';
 import { findZone, normalizeZones, zoneDeliveryFee } from '../utils/deliveryZones';
 import CartItemPreview from './CartItemPreview';
 import './checkout.css';
-import { generateOrderId, trackingCode } from '../utils/orderId';
+import { generateOrderId, trackingCode, submitWithAvailableCode } from '../utils/orderId';
 import { getEnabledPaymentMethods, selectPaymentMethod, operationCodePolicy, operationCodeError } from '../utils/paymentMethods';
 import { buildWhatsAppHref } from '../utils/orderMessaging';
 import { sanitizeHTML, sanitizeText } from '../utils/security';
@@ -426,31 +426,17 @@ export default function Cart({
       }
       const gpsLine = orderType === 'Delivery' && gps ? `\n*Ubicación GPS:* https://www.google.com/maps?q=${gps.lat},${gps.lng}` : '';
       const cashNoteLine = cashNote ? `\n*Nota:* ${cashNote}` : '';
+      const whatsappText = (code = '', trackerLink = '') =>
+        `${whatsappGreeting}\n\n${code ? `*Código:* ${trackingCode(code)}\n` : ''}*Cliente:* ${finalName}\n${destLine}${gpsLine}\n*WhatsApp:* ${finalPhone}\n*Pago:* ${paymentMethod} · ${effectivePaymentTiming}${cashNoteLine}\n\n*Pedido:*\n${itemsText}\n\n*Subtotal:* S/ ${cartSubtotal.toFixed(2)}${couponLine}\n*Delivery:* S/ ${activeDeliveryFee.toFixed(2)}\n*Total:* S/ ${total.toFixed(2)}${trackerLink}\n\n${whatsappFooter}`;
+      // A manual WhatsApp request must never contain an unconfirmed code.
+      fallbackWhatsApp = storePhone ? buildWhatsAppHref(storePhone, whatsappText()) : '';
+      await submitWithAvailableCode(newOrder, onPlaceOrder, retry => {
+        orderId = retry.id;
+        pendingSubmissionRef.current = { ...pendingSubmissionRef.current, id: orderId, key: retry.submissionKey };
+        checkoutStorage.setItem('pending_order_submission', JSON.stringify(pendingSubmissionRef.current));
+      });
       const trackerLink = `\n\n*Sigue tu pedido en vivo aquí:*\n${window.location.origin}${window.location.pathname}?track=${encodeURIComponent(orderId)}`;
-      let whatsappMessage = `${whatsappGreeting}\n\n*Código:* ${trackingCode(orderId)}\n*Cliente:* ${finalName}\n${destLine}${gpsLine}\n*WhatsApp:* ${finalPhone}\n*Pago:* ${paymentMethod} · ${effectivePaymentTiming}${cashNoteLine}\n\n*Pedido:*\n${itemsText}\n\n*Subtotal:* S/ ${cartSubtotal.toFixed(2)}${couponLine}\n*Delivery:* S/ ${activeDeliveryFee.toFixed(2)}\n*Total:* S/ ${total.toFixed(2)}${trackerLink}\n\n${whatsappFooter}`;
-      
-      let whatsappUrl = buildWhatsAppHref(storePhone, whatsappMessage);
-      // If the web can't save the order, the customer can still send it by WhatsApp (without the tracking link).
-      fallbackWhatsApp = storePhone ? buildWhatsAppHref(storePhone, whatsappMessage.replace(trackerLink, '')) : '';
-
-      // Registrar pedido en la base de datos (y esperar a que finalice la sincronización en Supabase)
-      for (let attempt = 0; ; attempt++) {
-        try {
-          await onPlaceOrder(newOrder);
-          break;
-        } catch (error) {
-          // Short codes can match an existing order: take another one and retry.
-          if (error?.status !== 409 || !/código/i.test(error.message || '') || attempt >= 3) throw error;
-          const previousId = newOrder.id;
-          pendingSubmissionRef.current = { ...pendingSubmissionRef.current, id: generateOrderId(), key: globalThis.crypto.randomUUID() };
-          checkoutStorage.setItem('pending_order_submission', JSON.stringify(pendingSubmissionRef.current));
-          newOrder.id = pendingSubmissionRef.current.id;
-          newOrder.submissionKey = pendingSubmissionRef.current.key;
-          orderId = newOrder.id;
-          whatsappMessage = whatsappMessage.replace(`*Código:* ${trackingCode(previousId)}`, `*Código:* ${trackingCode(orderId)}`).replace(`?track=${encodeURIComponent(previousId)}`, `?track=${encodeURIComponent(orderId)}`);
-          whatsappUrl = buildWhatsAppHref(storePhone, whatsappMessage);
-        }
-      }
+      const whatsappUrl = buildWhatsAppHref(storePhone, whatsappText(orderId, trackerLink));
       pendingSubmissionRef.current = null;
       checkoutStorage.removeItem('pending_order_submission');
       if (remember && !needsTable) {
@@ -478,7 +464,7 @@ export default function Cart({
          } else if (showAlert) {
            showAlert(
              'Pedido registrado',
-             `Tu código es ${orderId}. Toca el botón para enviarlo también por WhatsApp.`,
+             `Tu código es ${trackingCode(orderId)}. Toca el botón para enviarlo también por WhatsApp.`,
              'success',
              () => {
                const retryWindow = window.open(whatsappUrl, '_blank');

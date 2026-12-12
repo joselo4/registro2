@@ -84,25 +84,19 @@ export function ToppingScatter({ topping, cx, cy, rx, ry, unit, seed = 1, densit
   return <g aria-hidden="true">{pointsIn({ cx, cy, rx, ry, count: amount(10), rand }).map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={unit * .3} fill={color} />)}</g>;
 }
 
-/** A glossy drizzle across `width`, with a couple of drips. */
-export function SauceDrizzle({ syrup, cx, cy, width, stroke }) {
+/** A single ribbon with a soft edge and a narrow reflection along the top. */
+export function SauceDrizzle({ syrup, cx, cy, width, stroke, flip = false }) {
   const color = syrupColor(syrup);
-  const wave = (y, span, lift) => {
-    const left = cx - span / 2;
-    const step = span / 5;
-    return `M ${left} ${y} q ${step / 2} ${-lift} ${step} 0 t ${step} 0 t ${step} 0 t ${step} 0 t ${step} 0`;
-  };
-  const upper = wave(cy, width * .8, stroke * .9);
-  const lower = wave(cy + stroke * 2.4, width, stroke * .9);
-  const drips = [cx - width * .36, cx - width * .05, cx + width * .3];
+  const ribbon = 'M-30 3 C-14 -5 26 -10 32 -5 S-49 8 -48 18 S31 1 48 12 C55 20 -14 26 -25 39';
+  const drops = 'M-25 39 C-28 43 -25 51 -27 56 M34 20 Q37 23 36 33';
   return (
-    <g aria-hidden="true">
-      <path d={upper} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" />
-      <path d={lower} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" />
-      {drips.map((x, i) => (
-        <path key={i} d={`M ${x} ${cy + stroke * 2.4} v ${stroke * (1.8 + i * .6)}`} stroke={color} strokeWidth={stroke * .85} strokeLinecap="round" />
-      ))}
-      <path d={upper} fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth={stroke * .28} strokeLinecap="round" transform={`translate(0 ${-stroke * .22})`} />
+    <g aria-hidden="true" transform={`translate(${cx} ${cy}) scale(${(flip ? -width : width) / 100} ${stroke / 7})`} fill="none" strokeLinecap="round">
+      <path d={ribbon} stroke="#411813" strokeOpacity=".22" strokeWidth="8" transform="translate(0 2)" />
+      <path d={ribbon} stroke={color} strokeWidth="7" />
+      <path d={drops} stroke={color} strokeWidth="5.4" />
+      <circle cx="-27" cy="56" r="3.4" fill={color} />
+      <path d={ribbon} stroke="#fff" strokeOpacity=".42" strokeWidth="1.5" transform="translate(0 -1.7)" />
+      <path d={drops} stroke="#fff" strokeOpacity=".35" strokeWidth="1.2" transform="translate(-1 0)" />
     </g>
   );
 }

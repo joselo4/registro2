@@ -55,10 +55,10 @@ export default function DessertPreview({base, scoops = [], toppings = [], syrup 
       // Extras belong to their scoop and are occluded by the next scoop.
       const extras = toppings.filter((_, ti) => ti % visibleScoops.length === (visibleScoops.length - 1 - i));
       const size = c.r * 2.4;
-      return <g key={`${scoop.id}-${i}`}>
+      return <g key={`${scoop.id}-${i}`} filter={!compact && i > 0 ? `url(#${uid}-shadow)` : undefined}>
         <image x={c.x-size/2} y={c.y-size/2} width={size} height={size} href={customizerAsset('gelato-scoop-neutral')} filter={`url(#${uid}-flavor-${i})`} />
-        {syrup && <SauceDrizzle syrup={syrup} cx={c.x} cy={c.y - c.r * .55} width={c.r * 1.55} stroke={c.r * .1} />}
-        {extras.map((topping, ti) => <ToppingScatter key={topping.id || ti} topping={topping} cx={c.x} cy={c.y - c.r * .28} rx={c.r * .78} ry={c.r * .5} unit={c.r * .17} seed={ti + i * 7 + 1} density={1 / Math.sqrt(extras.length)} />)}
+        {syrup && <SauceDrizzle syrup={syrup} cx={c.x} cy={c.y - c.r * .55} width={c.r * 1.55} stroke={c.r * .105} flip={i % 2 === 1} />}
+        {extras.map((topping, ti) => <ToppingScatter key={topping.id || ti} topping={topping} cx={c.x} cy={c.y - c.r * .28} rx={c.r * .78} ry={c.r * .5} unit={c.r * .20} seed={ti + i * 7 + 1} density={1 / Math.sqrt(extras.length)} />)}
       </g>;
     })}
     </g>
