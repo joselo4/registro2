@@ -1808,6 +1808,23 @@ export default function App() {
             )}
           </a>
 
+          {!isVendorApp && view === 'shop' && !tableNumber && (
+            <button
+              type="button"
+              className="catalog-shortcut"
+              aria-label="Buscar en la carta"
+              aria-controls="catalog-search"
+              onClick={() => {
+                const input = document.getElementById('catalog-search');
+                input?.focus({ preventScroll: true });
+                input?.scrollIntoView({ block: 'start', behavior: 'instant' });
+              }}
+            >
+              <Icon name="search" size={20} />
+              <span>Buscar en la carta</span>
+            </button>
+          )}
+
           {/* Menú de Navegación para Escritorio */}
           {!isVendorApp && (
             <div className="nav-links desktop-only">
@@ -1856,7 +1873,7 @@ export default function App() {
                 onClick={(e) => { e.preventDefault(); setView('tracker'); }}
                 style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
               >
-                <Icon name="search" size={18} />
+                <Icon name="scooter" size={18} />
                 <span>Rastrear</span>
               </a>
               
@@ -1919,6 +1936,11 @@ export default function App() {
               </button>
             )}
           </div>
+          {!isVendorApp && !['admin', 'customizer', 'liter-customizer', 'cart'].includes(view) && (
+            <React.Suspense fallback={null}>
+              <LiveChatTelegramBridge />
+            </React.Suspense>
+          )}
         </div>
       </nav>
 
@@ -2308,7 +2330,7 @@ export default function App() {
             onClick={(e) => { e.preventDefault(); setView('tracker'); }}
             style={{ textDecoration: 'none' }}
           >
-            <span className="tab-icon"><Icon name="search" size={22} /></span>
+            <span className="tab-icon"><Icon name="scooter" size={22} /></span>
             <span className="tab-label">Rastrear</span>
           </a>
           {isLoggedIn && (
@@ -2323,20 +2345,6 @@ export default function App() {
             </a>
           )}
         </nav>
-      )}
-
-      {/* 💬 Burbuja de Chat Puente a Telegram (oculta en los armadores y en el checkout, que tienen su propia acción principal) */}
-      {!isVendorApp && !showFloatingCart && !['customizer', 'liter-customizer', 'cart'].includes(view) && (
-        <React.Suspense fallback={null}>
-          <LiveChatTelegramBridge
-            telegramToken={telegramToken}
-            telegramChatId={telegramChatId}
-            storePhone={storePhone}
-            storeName={storeName}
-            view={view}
-            hasFloatingCart={showFloatingCart}
-          />
-        </React.Suspense>
       )}
 
       {/* Floating Cart Toast/Window */}

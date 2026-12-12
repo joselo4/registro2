@@ -22,6 +22,17 @@ test('welcome announcement respects activation, schedule and loading state', () 
   assert.ok(html.includes('S/ 10'));
 });
 
+test('default greeting opens on demand while custom campaigns keep automatic display', () => {
+  const render = overrides => renderToStaticMarkup(<WelcomePromotion promotion={{enabled:true, ...overrides}} />);
+  for (const overrides of [{}, {image:'/paletas/paleta-fresa-crema.png'}]) {
+    assert.match(render(overrides), /aria-haspopup="dialog".*Bienvenida/s);
+  }
+  for (const overrides of [{coupon:'FRESA'}, {title:'Fin de semana'}, {image:'/foto.webp'}, {action:'packs'}]) {
+    assert.doesNotMatch(render(overrides), /promotion-reopen/);
+    assert.match(render(overrides), /<dialog/);
+  }
+});
+
 test('banner renders customer content safely and respects disabled state', () => {
   assert.equal(renderToStaticMarkup(<PromotionBanner promotion={{enabled:false}} />), '');
   const html = renderToStaticMarkup(<PromotionBanner promotion={{title:'<script>oferta</script>', image:'', coupon:'HELADO', action:'link', link:'https://example.com/oferta'}} />);

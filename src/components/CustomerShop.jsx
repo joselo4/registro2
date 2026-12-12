@@ -118,11 +118,17 @@ export default function CustomerShop({
     DEFAULT_WEB_PROMOTION
   );
 
+  const catalogRef = useRef(null);
+  const focusCatalog = () => {
+    catalogRef.current?.focus({ preventScroll: true });
+    catalogRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  };
+
   const handlePromotionAction = (action) => {
     if (action === 'customizer') { setView('customizer'); return; }
     const category = ['popsicles', 'classic', 'liter', 'packs'].includes(action) ? action : 'all';
     setFilter(tableNumber && category !== 'all' && !tableCategories.includes(category) ? 'all' : category);
-    document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+    focusCatalog();
   };
 
   const activeFlavors = useMemo(() => flavors.filter(isAvailableProduct), [flavors]);
@@ -161,13 +167,12 @@ export default function CustomerShop({
     : freeDeliveryEnabled && Number(freeDeliveryThreshold) > 0
       ? `Delivery S/ ${deliveryPrice.toFixed(2)} · Gratis desde S/ ${Number(freeDeliveryThreshold).toFixed(2)}`
       : `Delivery S/ ${deliveryPrice.toFixed(2)}`;
-  const catalogRef = useRef(null);
   const hasCollections = !tableNumber && (typeof window === 'undefined' || window.location.pathname === '/');
   const collections = hasCollections ? storeCollections(visibleCategories, {
-    classic: activeFlavors.length > 0,
-    popsicles: activePopsicles.length > 0,
-    liter: literConfig?.active !== false,
-    packs: activePacks.length > 0,
+    classic: activeFlavors,
+    popsicles: activePopsicles,
+    liter: literConfig?.active === false ? [] : [literConfig],
+    packs: activePacks,
   }) : [];
   const openCollection = (event, category) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -175,8 +180,7 @@ export default function CustomerShop({
     setCatalogSearch('');
     setCatalogBudget('');
     setFilter(category);
-    catalogRef.current?.focus({ preventScroll: true });
-    catalogRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    focusCatalog();
   };
   const catalogViewedRef = useRef(false);
   const catalogItems = useMemo(() => !trackEvent ? [] : visibleCategories
@@ -936,8 +940,6 @@ export default function CustomerShop({
         </div>
       ) : (
         <>
-          {/* Pop-up Banner Emergente de Bienvenida al ingresar */}
-          <WelcomePromotion promotion={popupPromotion} tableNumber={tableNumber} onAction={handlePromotionAction} ready={isActive && promotionReady && cart.length === 0 && (typeof window === 'undefined' || window.location.pathname === '/')} />
           {/* Banner Fijo en la Tienda Web (Solo si está activado) */}
           {webPromotion.enabled && webPromotion.position === 'above-hero' && (
             <PromotionBanner promotion={webPromotion} tableNumber={tableNumber} onAction={handlePromotionAction} />
@@ -1020,7 +1022,7 @@ export default function CustomerShop({
               className="btn btn-primary hero-primary-cta"
               onClick={(e) => {
                 e.preventDefault();
-                document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+                focusCatalog();
               }}
             >
               Pedir ahora <Icon name="arrow" size={18} />
@@ -1052,7 +1054,7 @@ export default function CustomerShop({
               <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
                 <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.455L0 24zm6.59-4.846c1.66.986 3.284 1.447 4.74 1.448 5.4 0 9.792-4.393 9.795-9.79.002-2.615-1.012-5.074-2.855-6.918C16.483 2.05 14.032.99 11.417.99c-5.402 0-9.794 4.393-9.797 9.79-.001 1.733.456 3.238 1.411 4.887L2.03 20.485l4.616-1.331zM16.518 14.1c-.266-.134-1.577-.777-1.821-.866-.245-.09-.423-.134-.6.134-.178.266-.689.866-.844 1.04-.155.178-.312.2-.578.066-.266-.134-1.124-.414-2.141-1.32-.79-.705-1.326-1.577-1.482-1.844-.155-.266-.017-.41.117-.543.12-.12.266-.312.4-.467.135-.156.18-.266.27-.444.09-.178.045-.334-.022-.467-.067-.134-.6-1.446-.823-1.979-.217-.523-.454-.452-.6-.452h-.51c-.178 0-.467.067-.71.334-.244.267-.933.912-.933 2.224 0 1.312.955 2.58 1.088 2.757.135.178 1.88 2.87 4.554 4.024.637.275 1.13.438 1.517.56.64.204 1.22.175 1.68.107.513-.075 1.577-.644 1.8-.1.223-.545.223-1.013.156-1.1zm-.058-.058v.058-.058z"/>
               </svg>
-              <span>Preguntar por WhatsApp</span>
+              <span>WhatsApp</span>
             </button>
             )}
             {shopConfig?.locationTrackingEnabled !== false && (
@@ -1060,6 +1062,7 @@ export default function CustomerShop({
                 <Icon name="pin" size={16} /> Ver carritos cercanos
               </button>
             )}
+            <WelcomePromotion promotion={popupPromotion} tableNumber={tableNumber} onAction={handlePromotionAction} ready={isActive && promotionReady && cart.length === 0 && (typeof window === 'undefined' || window.location.pathname === '/')} />
           </div>
         </div>
         <div className="hero-image-container">
@@ -1092,9 +1095,14 @@ export default function CustomerShop({
           </button>}
         </div>
         <ul>
-          {collections.map(({ id, label, text, path, image }) => <li key={id}>
+          {collections.map(({ id, label, text, path, image, fallback }) => <li key={id}>
             <a href={path} className={`shop-collection shop-collection-${id}`} onClick={event => openCollection(event, id)}>
-              <div className="shop-collection-art"><img src={image} alt="" width="224" height="128" loading="lazy" decoding="async" /></div>
+              <div className="shop-collection-art">
+                <img src={image} alt="" width="224" height="128" loading="lazy" decoding="async"
+                  onError={({ currentTarget }) => {
+                    if (currentTarget.getAttribute('src') !== fallback) currentTarget.src = fallback;
+                  }} />
+              </div>
               <div className="shop-collection-copy"><strong>{label}</strong><span>{text}</span></div>
               <Icon name="arrow" size={17} />
             </a>
@@ -1196,7 +1204,7 @@ export default function CustomerShop({
             <div>
               <h2 id="featured-title">¿Empezamos por aquí?</h2>
             </div>
-            <a href="#catalog" onClick={(event) => { event.preventDefault(); document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' }); }}>Ver toda la carta <Icon name="arrow" size={16} /></a>
+            <a href="#catalog" onClick={event => openCollection(event, 'all')}>Ver toda la carta <Icon name="arrow" size={16} /></a>
           </div>
           <div className="featured-list">
             {featuredProducts.map(({ kind, item }) => {
@@ -1241,7 +1249,7 @@ export default function CustomerShop({
             className="delivery-banner-action"
             onClick={(e) => {
               e.preventDefault();
-              document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+              focusCatalog();
             }}
           >
             <span>Ver carta</span>
@@ -1267,7 +1275,7 @@ export default function CustomerShop({
             <label htmlFor="catalog-search">Busca en la carta</label>
             <div className="catalog-search-field">
               <span aria-hidden="true"><Icon name="search" size={18} /></span>
-              <input id="catalog-search" type="search" value={catalogSearch} onChange={event => setCatalogSearch(event.target.value)} placeholder="Prueba con chocolate, fresa o un pack…" autoComplete="off" />
+              <input id="catalog-search" type="search" enterKeyHint="search" value={catalogSearch} onChange={event => setCatalogSearch(event.target.value)} placeholder="Prueba con chocolate, fresa o un pack…" autoComplete="off" />
               {catalogSearch && <button type="button" aria-label="Limpiar búsqueda" onClick={() => setCatalogSearch('')}>×</button>}
             </div>
             <span role="status">{visibleCount} {visibleCount === 1 ? 'opción' : 'opciones'}</span>
@@ -1662,7 +1670,7 @@ export default function CustomerShop({
                     <div className="catalog-empty" role="status">
                       <h4>No hay sabores disponibles para recomendar</h4>
                       <p>Explora la carta para ver las opciones que tenemos ahora.</p>
-                      <button type="button" className="btn btn-secondary" onClick={() => { setShowWizard(false); document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' }); }}>Ver la carta</button>
+                      <button type="button" className="btn btn-secondary" onClick={() => { setShowWizard(false); focusCatalog(); }}>Ver la carta</button>
                     </div>
                   )}
                 </>

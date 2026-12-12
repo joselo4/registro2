@@ -1,13 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { sendSupportMessage } from '../utils/supportMessaging';
 import Icon from './Icon';
 import { sanitizeText, sanitizePhone } from '../utils/security';
 
-export default function LiveChatTelegramBridge({ 
-  view, 
-  hasFloatingCart,
-  showAlert
-}) {
+export default function LiveChatTelegramBridge() {
+  const trigger = useRef(null);
   const [isOpen, setIsOpen] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -17,17 +14,30 @@ export default function LiveChatTelegramBridge({
   const [sendError, setSendError] = useState('');
   const sendingRef = useRef(false);
 
-  if (view === 'admin') return null;
-
-  const triggerAlert = (msg, isError = true) => {
-    if (showAlert) {
-      const type = isError ? 'warning' : 'success';
-      const title = isError ? 'Error de Envío' : 'Mensaje Enviado';
-      showAlert(title, msg, type);
-    } else {
-      window.alert(msg);
-    }
+  const close = () => {
+    setIsOpen(false);
+    trigger.current?.focus();
   };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const dismissOutside = event => {
+      if (!trigger.current?.contains(event.target) && !document.getElementById('support-chat')?.contains(event.target)) {
+        setIsOpen(false);
+      }
+    };
+    const onKey = event => {
+      if (event.key === 'Escape') close();
+    };
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('focusin', dismissOutside);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('focusin', dismissOutside);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [isOpen]);
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -39,12 +49,12 @@ export default function LiveChatTelegramBridge({
     const cleanMessage = sanitizeText(message, 1000);
 
     if (cleanPhone.replace(/\D/g, '').length < 7) {
-      triggerAlert("El número de teléfono es obligatorio y debe tener al menos 7 dígitos.");
+      setSendError("El número de teléfono es obligatorio y debe tener al menos 7 dígitos.");
       return;
     }
 
     if (!cleanMessage) {
-      triggerAlert("El mensaje no puede estar vacío.");
+      setSendError("El mensaje no puede estar vacío.");
       return;
     }
 
@@ -66,42 +76,23 @@ export default function LiveChatTelegramBridge({
 
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: `
+      <style>{`
         .live-chat-bubble {
-          position: fixed;
-          bottom: ${hasFloatingCart ? '145px' : '85px'};
-          right: 20px;
-          width: 56px;
-          height: 56px;
-          background: var(--primary-color);
+          width: 44px;
+          height: 44px;
+          flex: none;
           border: 0;
           border-radius: 50%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: white;
-          font-size: 1.6rem;
+          display: grid;
+          place-items: center;
           cursor: pointer;
-          box-shadow: 0 6px 16px rgba(83, 20, 42, 0.28);
-          z-index: 9999;
-          transition: bottom 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease;
-        }
-        @media (hover: hover) {
-          .live-chat-bubble:hover {
-            transform: scale(1.06);
-            box-shadow: 0 8px 20px rgba(83, 20, 42, 0.34);
-          }
-        }
-        .live-chat-bubble:focus-visible {
-          outline: 3px solid var(--primary-color);
-          outline-offset: 3px;
         }
         .live-chat-window {
-          position: fixed;
-          bottom: ${hasFloatingCart ? '215px' : '155px'};
-          right: 20px;
-          width: 320px;
-          max-width: calc(100vw - 40px);
+          position: absolute;
+          top: calc(100% + 8px);
+          right: 14px;
+          width: min(340px, 100vw - 28px);
+          max-height: calc(100dvh - 170px - env(safe-area-inset-bottom, 0px));
           background: var(--glass-bg, rgba(255, 255, 255, 0.9));
           backdrop-filter: blur(12px);
           -webkit-backdrop-filter: blur(12px);
@@ -109,10 +100,9 @@ export default function LiveChatTelegramBridge({
           border-radius: 16px;
           box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
           z-index: 9998;
-          overflow: hidden;
+          overflow-y: auto;
           display: flex;
           flex-direction: column;
-          transition: bottom 0.3s cubic-bezier(0.16, 1, 0.3, 1);
           animation: slideUpIn 0.3s cubic-bezier(0.165, 0.84, 0.44, 1);
         }
         @keyframes slideUpIn {
@@ -120,8 +110,8 @@ export default function LiveChatTelegramBridge({
           to { opacity: 1; transform: translateY(0); }
         }
         .live-chat-header {
-          padding: 12px 16px;
-          background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+          padding: 2px 6px 2px 16px;
+          background: var(--fz-berry);
           color: white;
           display: flex;
           justify-content: space-between;
@@ -136,6 +126,8 @@ export default function LiveChatTelegramBridge({
           gap: 6px;
         }
         .live-chat-close {
+          width: 44px;
+          height: 44px;
           background: none;
           border: none;
           color: white;
@@ -191,38 +183,21 @@ export default function LiveChatTelegramBridge({
           0% { transform: scale(0.5); }
           100% { transform: scale(1); }
         }
-        /* Phones: a smaller bubble that sits above the tab bar and, when the cart
-           reminder is open, above it too, so it never covers "Ver mi pedido". */
-        @media (max-width: 600px) {
-          .live-chat-bubble {
-            right: 14px;
-            width: 48px;
-            height: 48px;
-            font-size: 1.3rem;
-            bottom: calc(${hasFloatingCart ? '182px' : '80px'} + env(safe-area-inset-bottom, 0px));
-          }
-          .live-chat-window {
-            right: 14px;
-            max-width: calc(100vw - 28px);
-            bottom: calc(${hasFloatingCart ? '242px' : '140px'} + env(safe-area-inset-bottom, 0px));
-            max-height: calc(100dvh - ${hasFloatingCart ? '318px' : '216px'} - env(safe-area-inset-bottom, 0px));
-          }
-        }
         @media (prefers-reduced-motion: reduce) {
           .live-chat-bubble, .live-chat-window { transition: none; animation: none; }
         }
-      ` }} />
+      `}</style>
 
-      {/* Burbuja flotante */}
       <button type="button"
+        ref={trigger}
         className="live-chat-bubble"
         onClick={() => setIsOpen(!isOpen)}
         title="Consultar sobre mi pedido"
         aria-label={isOpen ? 'Cerrar chat' : 'Consultar sobre mi pedido'}
         aria-expanded={isOpen}
-        aria-controls="support-chat"
+        aria-controls={isOpen ? "support-chat" : undefined}
       >
-        <Icon name={isOpen ? 'close' : 'chat'} size={26} />
+        <Icon name={isOpen ? 'close' : 'chat'} size={20} />
       </button>
 
       {/* Ventana de chat */}
@@ -230,7 +205,7 @@ export default function LiveChatTelegramBridge({
         <div className="live-chat-window" id="support-chat" role="region" aria-label="Consulta sobre tu pedido">
           <div className="live-chat-header">
             <h4>Atención por chat</h4>
-            <button className="live-chat-close" aria-label="Cerrar chat" onClick={() => setIsOpen(false)}>✕</button>
+            <button className="live-chat-close" aria-label="Cerrar chat" onClick={close}><Icon name="close" size={18} /></button>
           </div>
           
           {sent ? (

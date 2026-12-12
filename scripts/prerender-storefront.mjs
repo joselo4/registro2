@@ -109,8 +109,9 @@ export async function prerenderStorefront(directory = 'dist', options = {}) {
   const catalog = await publicCatalog(env, options.fetchImpl || fetch);
   const sections = CATEGORIES.map(category => ({ ...category, items: catalog[category.key].filter(available) }));
   const collections = storeCollections(catalog.catalog_order || ['popsicles', 'classic', 'liter', 'packs'], {
-    classic: catalog.flavors.some(available), popsicles: catalog.popsicles.some(available),
-    packs: catalog.packs.some(available), liter: catalog.liter_config?.active !== false,
+    classic: catalog.flavors.filter(available), popsicles: catalog.popsicles.filter(available),
+    packs: catalog.packs.filter(available),
+    liter: catalog.liter_config?.active === false ? [] : [catalog.liter_config],
   });
   const fee = Number(catalog.delivery_fee);
   const threshold = Number(catalog.free_delivery_threshold);

@@ -25,6 +25,17 @@ test('home hero uses separate desktop and mobile dimensions without changing the
   assert.match(html, /--cover-image-desktop:570px;--cover-image-mobile:240px/);
   assert.ok(html.includes(`src="${storeHeroImage}"`));
 });
+test('category tiles use available products, fall back safely and follow catalog order', () => {
+  const html = renderToStaticMarkup(<CustomerShop {...shop}
+    flavors={[{ id:'1', name:'Fresa', price:2, image:'/agotado.webp', active:false },
+      { id:'2', name:'Coco', price:3, image:'https://example.test/coco.webp' }]}
+    packs={[{ id:'3', name:'Dúo', price:8 }]}
+    literConfig={{active:false}} catalogOrder={['packs','classic','liter','popsicles']} />);
+  const tiles = html.match(/<section class="shop-collections".*?<\/section>/s)?.[0];
+  assert.match(tiles, /shop-collection-packs.*waffle-bowl.webp.*shop-collection-classic.*coco.webp/s);
+  assert.doesNotMatch(tiles, /agotado.webp|shop-collection-liter|shop-collection-popsicles/);
+});
+
 test('storefront shows the delivery offer once and hides it for tables', () => {
   const deliveryShop = renderToStaticMarkup(<CustomerShop {...shop} deliveryFee={4} freeDeliveryThreshold={10} freeDeliveryEnabled />);
   assert.equal((deliveryShop.match(/class="delivery-banner"/g) || []).length, 1);
