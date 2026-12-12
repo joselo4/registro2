@@ -861,7 +861,7 @@ body:has(.site-protected) { background: var(--fz-ground, #fff); }
 .site-protected .customer-shop .catalog-filters {
   display: flex; width: auto; margin-bottom: 24px; padding: 12px 0; border: 0 !important; border-radius: 0;
   background: transparent !important;
-  border-image: linear-gradient(to bottom, var(--fz-ground) calc(100% - 1px), var(--fz-line) 0) fill 0 / / 0 100vmax;
+  border-image: linear-gradient(to bottom, var(--fz-ground) calc(100% - 1px), var(--fz-line) 0) fill 0 / 0 / 0 100vmax;
 }
 [data-theme="dark"] .site-protected .customer-shop .catalog-filters { background: transparent !important; }
 
