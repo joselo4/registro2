@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { sendSupportMessage } from '../utils/supportMessaging';
+import Icon from './Icon';
 import { sanitizeText, sanitizePhone } from '../utils/security';
 
 export default function LiveChatTelegramBridge({ 
@@ -221,7 +222,7 @@ export default function LiveChatTelegramBridge({
         aria-expanded={isOpen}
         aria-controls="support-chat"
       >
-        {isOpen ? '✕' : '💬'}
+        <Icon name={isOpen ? 'close' : 'chat'} size={26} />
       </button>
 
       {/* Ventana de chat */}
